@@ -1,0 +1,32 @@
+<h2 mat-dialog-title>{{ isEditMode() ? 'Edit Card' : 'Add Card' }}</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" (input)="onInput()" class="flex flex-col gap-2">
+    <mat-form-field appearance="outline" class="w-full">
+      <mat-label>Title</mat-label>
+      <input matInput formControlName="title" placeholder="Card title" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="w-full">
+      <mat-label>Definition</mat-label>
+      <textarea matInput formControlName="definition" placeholder="Definition" rows="3"></textarea>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="w-full">
+      <mat-label>Notes</mat-label>
+      <textarea matInput formControlName="notes" placeholder="Notes (optional)" rows="2"></textarea>
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cancel</button>
+  <button
+    mat-flat-button
+    color="primary"
+    [mat-dialog-close]="result"
+    [disabled]="!isValid()"
+  >
+    {{ isEditMode() ? 'Save' : 'Add' }}
+  </button>
+</mat-dialog-actions>

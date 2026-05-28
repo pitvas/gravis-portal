@@ -1,0 +1,67 @@
+@use 'tailwindcss';
+@use '@angular/material' as mat;
+
+html {
+  height: 100%;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$violet-palette,
+        tertiary: mat.$green-palette,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+}
+
+body {
+  color-scheme: light;
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  margin: 0;
+  height: 100%;
+}
+
+@theme {
+  /* Primary - Purple/Violet from gravis.png */
+  --color-primary-50: #f5f3ff;
+  --color-primary-100: #ede9fe;
+  --color-primary-200: #ddd6fe;
+  --color-primary-300: #c4b5fd;
+  --color-primary-400: #a78bfa;
+  --color-primary-500: #7c3aed;
+  --color-primary-600: #6d28d9;
+  --color-primary-700: #5b21b6;
+  --color-primary-800: #4c1d95;
+  --color-primary-900: #3b0764;
+
+  /* Accent - Green */
+  --color-accent-500: #10b981;
+  --color-accent-600: #059669;
+
+  /* Background */
+  --color-bg-main: #f8f8fb;
+  --color-bg-card: #ffffff;
+
+  /* Sidebar */
+  --color-sidebar-bg: #ffffff;
+  --color-sidebar-active: #7c3aed;
+  --color-sidebar-text: #6b7280;
+  --color-sidebar-active-text: #ffffff;
+
+  /* Text */
+  --color-text-primary: #1f2937;
+  --color-text-secondary: #6b7280;
+  --color-text-muted: #9ca3af;
+
+  /* Danger */
+  --color-danger-500: #ef4444;
+
+  /* Success */
+  --color-success-500: #22c55e;
+
+  /* Error */
+  --color-error-500: #ef4444;
+}

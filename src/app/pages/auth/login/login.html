@@ -1,0 +1,54 @@
+<div class="flex items-center justify-center min-h-screen bg-bg-main p-4">
+  <mat-card class="w-full max-w-md">
+    <mat-card-header>
+      <mat-card-title>Welcome back</mat-card-title>
+      <mat-card-subtitle>Log in to your Gravis account</mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content class="mt-4">
+      <form [formGroup]="form" class="flex flex-col gap-2">
+        <mat-form-field appearance="outline" class="w-full">
+          <mat-label>Email</mat-label>
+          <input
+            matInput
+            type="email"
+            formControlName="email"
+            placeholder="you@example.com"
+            autocomplete="email"
+          />
+          @if (form.controls.email.hasError('required') && form.controls.email.touched) {
+            <mat-error>Email is required</mat-error>
+          }
+          @if (form.controls.email.hasError('pattern') && form.controls.email.touched) {
+            <mat-error>Enter a valid email address</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="w-full">
+          <mat-label>Password</mat-label>
+          <input
+            matInput
+            type="password"
+            formControlName="password"
+            autocomplete="current-password"
+          />
+          @if (form.controls.password.hasError('required') && form.controls.password.touched) {
+            <mat-error>Password is required</mat-error>
+          }
+        </mat-form-field>
+      </form>
+    </mat-card-content>
+
+    <mat-card-actions align="end" class="flex items-center justify-between">
+      <a mat-button routerLink="/auth/register/email">Create account</a>
+      <button
+        mat-flat-button
+        color="primary"
+        [disabled]="form.invalid || isSubmitting()"
+        (click)="onLogin()"
+      >
+        Log in
+      </button>
+    </mat-card-actions>
+  </mat-card>
+</div>

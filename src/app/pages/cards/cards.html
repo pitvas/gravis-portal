@@ -1,0 +1,76 @@
+<div class="flex items-center justify-between mb-6">
+  <h1 class="text-2xl font-semibold text-text-primary">Cards</h1>
+  <div class="flex items-center gap-3">
+    <button
+      [matMenuTriggerFor]="playMenu"
+      [disabled]="!canPlay()"
+      class="flex items-center gap-2 px-4 py-2.5 bg-accent-500 text-white rounded-lg hover:bg-accent-600 transition-colors text-sm font-medium shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+    >
+      <mat-icon class="!text-lg !w-[18px] !h-[18px] !leading-[18px]">play_arrow</mat-icon>
+      Play
+    </button>
+    <mat-menu #playMenu="matMenu">
+      <button mat-menu-item (click)="onPlayModeFirst()">Mode First</button>
+      <button mat-menu-item (click)="onPlayModeSecond()">Mode Second</button>
+      <button mat-menu-item (click)="onPlayModeThird()">Mode Third</button>
+    </mat-menu>
+    <button
+      (click)="onAddCard()"
+      class="flex items-center gap-2 px-4 py-2.5 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors text-sm font-medium shadow-sm"
+    >
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+      </svg>
+      Add Card
+    </button>
+  </div>
+</div>
+
+@if (isEmpty()) {
+  <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6">
+    <p class="text-text-secondary text-sm">No cards yet. Click "Add Card" to create one.</p>
+  </div>
+} @else {
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    @for (entry of cardsService.cards() | keyvalue; track entry.key) {
+      <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-5 flex flex-col relative">
+        <button
+          mat-icon-button
+          (click)="onEditCard(entry.key, entry.value)"
+          class="!absolute !top-2 !right-12 !text-text-muted hover:!text-primary-500"
+        >
+          <mat-icon>edit</mat-icon>
+        </button>
+        <button
+          mat-icon-button
+          (click)="onDeleteCard(entry.key, entry.value.title)"
+          class="!absolute !top-2 !right-2 !text-text-muted hover:!text-danger-500"
+        >
+          <mat-icon>delete_outline</mat-icon>
+        </button>
+        <h3 class="text-base font-bold text-text-primary mb-2 pr-20">{{ entry.value.title }}</h3>
+        <p class="text-sm text-text-secondary flex-1">{{ entry.value.definition }}</p>
+
+        @if (entry.value.notes) {
+          <div class="mt-4 border-t border-gray-100 pt-3">
+            <button
+              (click)="toggleNotes(entry.key)"
+              class="flex items-center gap-1 text-xs font-medium text-primary-500 hover:text-primary-600 transition-colors"
+            >
+              <mat-icon class="!text-base">
+                {{ isExpanded(entry.key) ? 'expand_less' : 'expand_more' }}
+              </mat-icon>
+              {{ isExpanded(entry.key) ? 'Hide Notes' : 'Show Notes' }}
+            </button>
+
+            @if (isExpanded(entry.key)) {
+              <div class="mt-2 text-xs text-text-muted bg-bg-main rounded-lg p-3">
+                {{ entry.value.notes }}
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+}

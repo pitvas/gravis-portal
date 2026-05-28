@@ -1,0 +1,8 @@
+.active-link {
+  background-color: var(--color-primary-500) !important;
+  color: #ffffff !important;
+
+  &:hover {
+    background-color: var(--color-primary-600) !important;
+  }
+}
