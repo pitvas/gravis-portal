@@ -36,7 +36,8 @@ export class Cards implements OnInit {
 
   onAddCard(): void {
     const dialogRef = this.dialog.open(AddCardDialog, {
-      width: '500px',
+      width: '90vw',
+      maxWidth: '500px',
     });
 
     dialogRef.afterClosed().subscribe((result: Card | undefined) => {
@@ -48,7 +49,8 @@ export class Cards implements OnInit {
 
   onDeleteCard(cardId: string, title: string): void {
     const dialogRef = this.dialog.open(ConfirmDialog, {
-      width: '400px',
+      width: '90vw',
+      maxWidth: '400px',
       data: {
         title: 'Delete Card',
         message: `Are you sure you want to delete "${title}"?`,
@@ -72,7 +74,8 @@ export class Cards implements OnInit {
 
   onEditCard(cardId: string, card: Card): void {
     const dialogRef = this.dialog.open(AddCardDialog, {
-      width: '500px',
+      width: '90vw',
+      maxWidth: '500px',
       data: card,
     });
 

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -12,6 +12,10 @@ import { AuthService } from '../../services/auth';
 })
 export class Header {
   private auth = inject(AuthService);
+
+  // Кнопку-гамбургер показываем только там, где есть сайдбар (MainLayout).
+  showMenuButton = input(false);
+  menuToggle = output<void>();
 
   appName = signal('Gravis');
   user = this.auth.currentUser;
