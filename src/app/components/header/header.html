@@ -1,6 +1,18 @@
-<header class="flex items-center justify-between bg-bg-card px-6 py-4 border-b border-gray-200">
+<header class="flex items-center justify-between bg-bg-card px-4 md:px-6 py-4 border-b border-gray-200">
   <div class="flex items-center gap-3">
-    <div class="w-8 h-8 rounded-full bg-primary-500 flex items-center justify-center">
+    @if (showMenuButton()) {
+      <button
+        type="button"
+        (click)="menuToggle.emit()"
+        class="md:hidden w-9 h-9 rounded-lg flex items-center justify-center text-text-secondary hover:bg-gray-100 border-0 bg-transparent cursor-pointer"
+        aria-label="Toggle navigation menu"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+    }
+    <div class="hidden md:flex w-8 h-8 rounded-full bg-primary-500 items-center justify-center">
       <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
       </svg>
@@ -8,12 +20,12 @@
     <span class="text-xl font-semibold text-text-primary">{{ appName() }}</span>
   </div>
 
-  <div class="flex items-center gap-4">
-    <div class="relative">
+  <div class="flex items-center gap-3 md:gap-4">
+    <div class="relative hidden md:block">
       <input
         type="text"
         placeholder="Search..."
-        class="pl-10 pr-4 py-2 rounded-lg bg-bg-main border border-gray-200 text-sm text-text-secondary focus:outline-none focus:border-primary-500 w-64"
+        class="pl-10 pr-4 py-2 rounded-lg bg-bg-main border border-gray-200 text-sm text-text-secondary focus:outline-none focus:border-primary-500 w-48 lg:w-64"
       />
       <svg class="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>

@@ -1,14 +1,19 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, provideBrowserGlobalErrorListeners, provideAppInitializer, inject } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 
 import { routes } from './app.routes';
 import { authInterceptor } from './services/auth.interceptor';
+import { AuthService } from './services/auth';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withInterceptors([authInterceptor])),
-    provideRouter(routes)
+    provideRouter(routes),
+    // Тихий /refresh при старте: восстанавливает access-токен из httpOnly-cookie
+    // до того как guards запустят навигацию. Без этого перезагрузка выкидывала бы
+    // авторизованного пользователя на /auth/login (токен в памяти пуст после reload).
+    provideAppInitializer(() => inject(AuthService).init()),
   ]
 };

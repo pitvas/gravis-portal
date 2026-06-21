@@ -1,12 +1,32 @@
-<aside class="flex flex-col w-60 bg-sidebar-bg h-full border-r border-gray-200 py-6">
+@if (open()) {
+  <div class="fixed inset-0 z-40 bg-black/40 md:hidden" (click)="close.emit()"></div>
+}
+
+<aside
+  class="fixed inset-y-0 left-0 z-50 flex flex-col w-60 h-full bg-sidebar-bg border-r border-gray-200 py-6 transform transition-transform duration-200 md:static md:z-auto md:translate-x-0"
+  [class.translate-x-0]="open()"
+  [class.-translate-x-full]="!open()"
+>
   <div class="px-6 mb-8">
-    <div class="flex items-center gap-2">
-      <div class="w-8 h-8 rounded-full bg-primary-500 flex items-center justify-center">
-        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-        </svg>
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-full bg-primary-500 flex items-center justify-center">
+          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+        </div>
+        <span class="text-lg font-bold text-text-primary">Gravis</span>
       </div>
-      <span class="text-lg font-bold text-text-primary">Gravis</span>
+      <button
+        type="button"
+        (click)="close.emit()"
+        class="md:hidden flex items-center justify-center text-text-muted hover:text-text-primary border-0 bg-transparent cursor-pointer"
+        aria-label="Close menu"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
     </div>
   </div>
 
@@ -16,6 +36,7 @@
       <a
         [routerLink]="item.route"
         routerLinkActive="active-link"
+        (click)="close.emit()"
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg mb-1 cursor-pointer transition-colors text-sidebar-text hover:bg-gray-100"
       >
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
