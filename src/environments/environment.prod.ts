@@ -4,5 +4,5 @@
 // 'https://gravis-api.duckdns.org' — БЕЗ хвостового слэша и без /api.
 export const environment = {
   production: true,
-  apiBaseUrl: 'https://YOUR-API.duckdns.org',
+  apiBaseUrl: 'https://gravis-api.duckdns.org',
 };
