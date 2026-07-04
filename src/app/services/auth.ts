@@ -1,8 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
+import { environment } from '../../environments/environment';
 
-const API_URL = 'http://localhost:3000/api/auth';
+const API_URL = `${environment.apiBaseUrl}/api/auth`;
 const USER_KEY = 'gravis.user';
 
 export interface RegisterDetails {

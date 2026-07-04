@@ -3,14 +3,15 @@
 // Если refresh не удался — logout + редирект на /auth/login.
 // Защита от гонки: параллельные 401 используют один общий refresh-запрос.
 
-import { HttpInterceptorFn, HttpRequest, HttpHandlerFn } from '@angular/common/http';
+import { HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { BehaviorSubject, catchError, filter, switchMap, take, throwError } from 'rxjs';
 import { AuthService, AuthResponse } from './auth';
 import { HttpClient } from '@angular/common/http';
+import { environment } from '../../environments/environment';
 
-const API_URL = 'http://localhost:3000/api/auth';
+const API_URL = `${environment.apiBaseUrl}/api/auth`;
 
 // Глобальный лок: пока идёт refresh — все 401 ждут его результата.
 let isRefreshing = false;
