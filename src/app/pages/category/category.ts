@@ -29,7 +29,8 @@ export class Category implements OnInit {
 
   onAddCategory(): void {
     const dialogRef = this.dialog.open(AddCategoryDialog, {
-      width: '400px',
+      width: '90vw',
+      maxWidth: '400px',
     });
 
     dialogRef.afterClosed().subscribe((name: string | undefined) => {
@@ -44,7 +45,8 @@ export class Category implements OnInit {
     event.stopPropagation();
 
     const dialogRef = this.dialog.open(AddCategoryDialog, {
-      width: '400px',
+      width: '90vw',
+      maxWidth: '400px',
       data: { name },
     });
 
@@ -68,7 +70,8 @@ export class Category implements OnInit {
     event.stopPropagation();
 
     const dialogRef = this.dialog.open(ConfirmDialog, {
-      width: '400px',
+      width: '90vw',
+      maxWidth: '400px',
       data: {
         title: 'Delete Category',
         message: `Are you sure you want to delete "${name}"? All cards in this category will also be deleted.`,

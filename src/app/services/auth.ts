@@ -1,9 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
+import { environment } from '../../environments/environment';
 
-const API_URL = 'http://localhost:3000/api/auth';
-const TOKEN_KEY = 'gravis.token';
+const API_URL = `${environment.apiBaseUrl}/api/auth`;
 const USER_KEY = 'gravis.user';
 
 export interface RegisterDetails {
@@ -33,21 +33,49 @@ export class AuthService {
   // Промежуточное состояние двухшагового регистра.
   pendingEmail = signal('');
 
-  // Источник истины — localStorage. Sigals читают/пишут его.
-  token = signal<string | null>(localStorage.getItem(TOKEN_KEY));
+  // Access-токен хранится в памяти (не localStorage) — JS других вкладок
+  // его не читает. При перезагрузке восстанавливается через /refresh (cookie).
+  token = signal<string | null>(null);
+
+  // Профиль пользователя — в localStorage только как кэш для UI, не для авторизации.
   currentUser = signal<AuthUser | null>(readUser());
+
   isAuthenticated = computed(() => this.token() !== null);
+
+  // Тихий refresh при старте — восстанавливает access-токен из httpOnly-cookie.
+  // Возвращает Promise, чтобы provideAppInitializer мог дождаться.
+  init(): Promise<void> {
+    return new Promise((resolve) => {
+      this.http
+        .post<AuthResponse>(`${API_URL}/refresh`, {}, { withCredentials: true })
+        .subscribe({
+          next: (res) => {
+            this.token.set(res.token);
+            this.currentUser.set(res.user);
+            localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+            resolve();
+          },
+          error: () => {
+            // Нет валидной cookie — пользователь не авторизован, это нормально.
+            this.token.set(null);
+            this.currentUser.set(null);
+            localStorage.removeItem(USER_KEY);
+            resolve();
+          },
+        });
+    });
+  }
 
   sendCode(email: string): Observable<{ success: boolean }> {
     this.pendingEmail.set(email);
-    return this.http.post<{ success: boolean }>(`${API_URL}/send-code`, { email });
+    return this.http.post<{ success: boolean }>(`${API_URL}/send-code`, { email }, { withCredentials: true });
   }
 
   verifyCode(code: string): Observable<{ verified: boolean }> {
     return this.http.post<{ verified: boolean }>(`${API_URL}/verify-code`, {
       email: this.pendingEmail(),
       code,
-    });
+    }, { withCredentials: true });
   }
 
   register(details: RegisterDetails): Observable<AuthResponse> {
@@ -55,30 +83,40 @@ export class AuthService {
       .post<AuthResponse>(`${API_URL}/register`, {
         email: this.pendingEmail(),
         ...details,
-      })
+      }, { withCredentials: true })
       .pipe(tap((res) => this.persistSession(res)));
   }
 
   login(email: string, password: string): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>(`${API_URL}/login`, { email, password })
+      .post<AuthResponse>(`${API_URL}/login`, { email, password }, { withCredentials: true })
       .pipe(tap((res) => this.persistSession(res)));
   }
 
-  // Локальный logout. Без обращения к бэку — JWT stateless.
   logout(): void {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    // Сообщаем серверу — он удалит refresh-цепочку из БД и очистит cookie.
+    this.http.post(`${API_URL}/logout`, {}, { withCredentials: true }).subscribe();
+    this.clearSession();
+  }
+
+  // Обновляем access-токен из нового ответа /refresh (вызывается из interceptor).
+  setAccessToken(token: string, user: AuthUser): void {
+    this.token.set(token);
+    this.currentUser.set(user);
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+  }
+
+  clearSession(): void {
     this.token.set(null);
     this.currentUser.set(null);
     this.pendingEmail.set('');
+    localStorage.removeItem(USER_KEY);
   }
 
   private persistSession(res: AuthResponse): void {
-    localStorage.setItem(TOKEN_KEY, res.token);
-    localStorage.setItem(USER_KEY, JSON.stringify(res.user));
     this.token.set(res.token);
     this.currentUser.set(res.user);
+    localStorage.setItem(USER_KEY, JSON.stringify(res.user));
     this.pendingEmail.set('');
   }
 }

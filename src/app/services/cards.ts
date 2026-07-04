@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
 
 export interface Card {
   title: string;
@@ -8,7 +9,7 @@ export interface Card {
   notes: string;
 }
 
-const API_URL = 'http://localhost:3000/api/cards';
+const API_URL = `${environment.apiBaseUrl}/api/cards`;
 
 @Injectable({
   providedIn: 'root',
