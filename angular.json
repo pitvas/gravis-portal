@@ -7,7 +7,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "gravis-app": {
+    "gravis-portal": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -95,10 +95,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "gravis-app:build:production"
+              "buildTarget": "gravis-portal:build:production"
             },
             "development": {
-              "buildTarget": "gravis-app:build:development"
+              "buildTarget": "gravis-portal:build:development"
             }
           },
           "defaultConfiguration": "development"
