@@ -44,6 +44,10 @@ SPA для изучения слов карточками: категории �
   типы, сверяйся с `../gravis-api/src/services/*.service.ts` и `src/middleware/validate.ts`.
 - Material — для диалогов, snackbar, меню, карточек; Tailwind — для раскладки.
 - Комментарии — на русском и объясняют «зачем», а не «что».
+- Известный баг в проде фиксируем тестом с ПРАВИЛЬНЫМ поведением, помеченным `it.fails(...)` и
+  комментарием `// BUG: …` (как в `../gravis-api`); код не чиним, пока координатор не решит.
+- В unit-тестах глобальный `localStorage` недоступен (Node 26): подменяйте через `stubWebStorage()`
+  из `src/app/testing/memory-storage.ts` и снимайте `vi.unstubAllGlobals()` в `afterEach`.
 - Не «чинить» сборку повышением бюджетов в `angular.json` — уменьшать initial-чанк.
 
 ## Спеки
