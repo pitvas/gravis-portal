@@ -1,12 +1,14 @@
 // HTTP-интерцептор: добавляет Bearer-токен ко всем запросам, кроме /api/auth/*.
 // На 401 от защищённого эндпоинта — пробует /refresh, повторяет исходный запрос.
-// Если refresh не удался — logout + редирект на /auth/login.
+// Если refresh не удался — logout + редирект на /auth/login. Ошибка самого
+// повторного запроса (500, 404, повторный 401 …) разлогинивать не должна:
+// токен уже обновлён, ошибка уходит вызывающему как есть, без второго refresh.
 // Защита от гонки: параллельные 401 используют один общий refresh-запрос.
 
 import { HttpClient, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { Subject, catchError, switchMap, take, throwError } from 'rxjs';
+import { Subject, catchError, switchMap, take, tap, throwError } from 'rxjs';
 import { AuthService, AuthResponse } from './auth';
 import { environment } from '../../environments/environment';
 
@@ -46,12 +48,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         isRefreshing = true;
 
         return http.post<AuthResponse>(`${API_URL}/refresh`, {}, { withCredentials: true }).pipe(
-          switchMap((res) => {
+          tap((res) => {
             isRefreshing = false;
             auth.setAccessToken(res.token, res.user);
             refreshResult$.next({ token: res.token });
-            return next(addBearer(req, res.token));
           }),
+          // catchError стоит ДО switchMap с повтором: он видит только ошибки самого
+          // /refresh. Иначе любая ошибка повтора выглядела бы как провал refresh
+          // и выкидывала бы пользователя на логин при свежем токене.
           catchError((refreshErr) => {
             isRefreshing = false;
             refreshResult$.next({ error: refreshErr });
@@ -59,6 +63,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             router.navigate(['/auth/login']);
             return throwError(() => refreshErr);
           }),
+          // Повтор идёт через next (ниже по цепочке), а не через этот интерцептор,
+          // поэтому повторный 401 не запускает новый refresh — просто уходит вызывающему.
+          switchMap((res) => next(addBearer(req, res.token))),
         );
       }
 
