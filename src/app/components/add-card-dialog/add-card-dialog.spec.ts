@@ -1,12 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Card } from '../../services/cards';
-import { AddCardDialog } from './add-card-dialog';
+import { Subject } from 'rxjs';
+import { AddCardDialog, AddCardDialogData } from './add-card-dialog';
 
 describe('AddCardDialog', () => {
   let fixture: ComponentFixture<AddCardDialog>;
   let component: AddCardDialog;
   let close: ReturnType<typeof vi.fn>;
+  let save: ReturnType<typeof vi.fn<AddCardDialogData['save']>>;
+  let request: Subject<unknown>;
+  let dialogRef: { close: ReturnType<typeof vi.fn>; disableClose: boolean };
 
   const el = () => fixture.nativeElement as HTMLElement;
   const form = () => el().querySelector('form')!;
@@ -20,11 +24,15 @@ describe('AddCardDialog', () => {
     fixture.detectChanges();
   };
 
-  function create(data: Card | null = null): void {
+  function create(card?: Card): void {
     close = vi.fn();
+    request = new Subject<unknown>();
+    save = vi.fn<AddCardDialogData['save']>(() => request);
+    dialogRef = { close, disableClose: false };
+    const data: AddCardDialogData = { card, save };
     TestBed.configureTestingModule({
       providers: [
-        { provide: MatDialogRef, useValue: { close } },
+        { provide: MatDialogRef, useValue: dialogRef },
         { provide: MAT_DIALOG_DATA, useValue: data },
       ],
     });
@@ -47,10 +55,13 @@ describe('AddCardDialog', () => {
       });
   });
 
-  it('валидная форма: submit закрывает диалог со значением (notes необязательно)', () => {
+  it('валидная форма: submit вызывает save, закрытие — только после успеха', () => {
     create();
     fill({ title: 'T', definition: 'D' });
     submit();
+    expect(save).toHaveBeenCalledWith({ title: 'T', definition: 'D', notes: '' });
+    expect(close).not.toHaveBeenCalled();
+    request.next({});
     expect(close).toHaveBeenCalledWith({ title: 'T', definition: 'D', notes: '' });
   });
 
@@ -58,6 +69,7 @@ describe('AddCardDialog', () => {
     create();
     fill({ title: 'T' });
     submit();
+    expect(save).not.toHaveBeenCalled();
     expect(close).not.toHaveBeenCalled();
     expect(component.form.controls.definition.touched).toBe(true);
     expect(document.activeElement).toBe(el().querySelector('textarea'));
@@ -108,6 +120,106 @@ describe('AddCardDialog', () => {
     expect(el().querySelector('h2')!.textContent).toContain('Edit Card');
     expect(submitButton().textContent).toContain('Save');
     submit();
-    expect(close).toHaveBeenCalledWith({ title: 'T', definition: 'D', notes: 'N' });
+    expect(save).toHaveBeenCalledWith({ title: 'T', definition: 'D', notes: 'N' });
+  });
+
+  describe('сохранение', () => {
+    const cancelButton = () => el().querySelector<HTMLButtonElement>('button[mat-dialog-close]')!;
+    const alert = () => el().querySelector('[role="alert"]')!;
+    const content = () => el().querySelector('mat-dialog-content')!;
+    const live = () => el().querySelector('[role="status"]')!;
+    const titleInput = () => el().querySelector<HTMLInputElement>('input')!;
+
+    it('во время запроса: оверлей со спиннером, блокировки, статус', () => {
+      create();
+      fill({ title: 'T', definition: 'D' });
+      expect(el().querySelector('.dialog-saving-overlay')).toBeNull();
+      expect(live().textContent!.trim()).toBe('');
+      titleInput().focus();
+      submit();
+
+      const overlay = el().querySelector('.dialog-saving-overlay')!;
+      expect(overlay.querySelector('mat-progress-spinner')!.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+      expect(dialogRef.disableClose).toBe(true);
+      expect(cancelButton().disabled).toBe(true);
+      el()
+        .querySelectorAll<HTMLInputElement>('input, textarea')
+        .forEach((f) => expect(f.readOnly).toBe(true));
+      expect(live().textContent!.trim()).toBe('Saving…');
+      expect(submitButton().textContent).toContain('Add');
+      expect(document.activeElement).toBe(titleInput());
+    });
+
+    it('повторный submit во время запроса не вызывает save второй раз', () => {
+      create();
+      fill({ title: 'T', definition: 'D' });
+      submit();
+      submit();
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it('ошибка: диалог открыт, текст в role=alert, значения сохранены, блокировки сняты', () => {
+      create();
+      fill({ title: 'T', definition: 'D', notes: 'N' });
+      titleInput().focus();
+      submit();
+      request.error(new Error('500'));
+      fixture.detectChanges();
+
+      expect(close).not.toHaveBeenCalled();
+      expect(alert().textContent!.trim()).toBe('Failed to add card. Please try again.');
+      expect(component.form.getRawValue()).toEqual({ title: 'T', definition: 'D', notes: 'N' });
+      expect(dialogRef.disableClose).toBe(false);
+      expect(component.isSaving()).toBe(false);
+      expect(el().querySelector('.dialog-saving-overlay')).toBeNull();
+      expect(cancelButton().disabled).toBe(false);
+      expect(titleInput().readOnly).toBe(false);
+      expect(live().textContent!.trim()).toBe('');
+      expect(document.activeElement).toBe(titleInput());
+    });
+
+    it('алерт вне прокручиваемого content', () => {
+      create();
+      expect(alert()).not.toBeNull();
+      expect(content().contains(alert())).toBe(false);
+    });
+
+    it('режим правки: текст ошибки про update', () => {
+      create({ title: 'T', definition: 'D', notes: '' });
+      submit();
+      request.error(new Error('500'));
+      fixture.detectChanges();
+      expect(alert().textContent!.trim()).toBe('Failed to update card. Please try again.');
+    });
+
+    it('изменение поля очищает ошибку; новая отправка тоже', () => {
+      create();
+      fill({ title: 'T', definition: 'D' });
+      submit();
+      request.error(new Error('500'));
+      fixture.detectChanges();
+      fill({ notes: 'x' });
+      expect(alert().textContent!.trim()).toBe('');
+
+      request = new Subject<unknown>();
+      submit();
+      request.error(new Error('500'));
+      fixture.detectChanges();
+      expect(alert().textContent!.trim()).not.toBe('');
+      request = new Subject<unknown>();
+      submit();
+      expect(alert().textContent!.trim()).toBe('');
+    });
+
+    it('ответ после уничтожения диалога не закрывает его повторно и не падает', () => {
+      create();
+      fill({ title: 'T', definition: 'D' });
+      submit();
+      fixture.destroy();
+      request.next({});
+      expect(close).not.toHaveBeenCalled();
+    });
   });
 });

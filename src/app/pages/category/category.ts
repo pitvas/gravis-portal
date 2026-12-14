@@ -19,8 +19,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { filter } from 'rxjs';
-import { AddCategoryDialog } from '../../components/add-category-dialog/add-category-dialog';
+import { filter, tap } from 'rxjs';
+import {
+  AddCategoryDialog,
+  AddCategoryDialogData,
+} from '../../components/add-category-dialog/add-category-dialog';
 import { ConfirmDialog, confirmDialogConfig } from '../../components/confirm-dialog/confirm-dialog';
 import { CategoryService } from '../../services/category';
 import { neighborId } from '../../services/list-focus';
@@ -80,50 +83,37 @@ export class Category implements OnInit {
   }
 
   onAddCategory(): void {
-    this.dialog
-      .open(AddCategoryDialog, { width: '90vw', maxWidth: '400px' })
-      .afterClosed()
-      .pipe(
-        filter((name: string | undefined): name is string => !!name),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((name) => {
-        // Без takeUntilDestroyed: отписка от HttpClient обрывает запрос
-        // (xhr.abort), и уход со страницы отменял бы уже отправленную запись —
-        // категория не создалась бы, а пользователь не увидел бы ни ошибки,
-        // ни успеха. Отменять можно чтение, но не запись.
-        this.categoryService.addCategory(name).subscribe({
-          next: (res) => {
+    // Запись выполняет сам диалог (save): он закрывается только после успеха, а при
+    // ошибке остаётся открытым с введённым именем и показывает inline-ошибку.
+    // Стор и snackbar обновляем в tap — они отработают, даже если диалог успели
+    // закрыть до ответа (closeOnNavigation). Подписка живёт в диалоге без
+    // takeUntilDestroyed: отписка от HttpClient обрывает запрос (xhr.abort), а
+    // отменять можно чтение, но не запись.
+    const data: AddCategoryDialogData = {
+      save: (name) =>
+        this.categoryService.addCategory(name).pipe(
+          tap((res) => {
             this.categoryService.addCategoryToState(res.id, res.name);
             this.notify.success('Category added successfully');
-          },
-          error: () => {
-            this.notify.error('Failed to add category');
-          },
-        });
-      });
+          }),
+        ),
+    };
+    this.dialog.open(AddCategoryDialog, { width: '90vw', maxWidth: '400px', data });
   }
 
   onEditCategory(id: string, name: string): void {
-    this.dialog
-      .open(AddCategoryDialog, { width: '90vw', maxWidth: '400px', data: { name } })
-      .afterClosed()
-      .pipe(
-        filter((newName: string | undefined): newName is string => !!newName),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((newName) => {
-        // Запись не привязываем к времени жизни вида — см. onAddCategory.
-        this.categoryService.updateCategory(id, newName).subscribe({
-          next: () => {
+    // Запись не привязываем к времени жизни вида — см. onAddCategory.
+    const data: AddCategoryDialogData = {
+      name,
+      save: (newName) =>
+        this.categoryService.updateCategory(id, newName).pipe(
+          tap(() => {
             this.categoryService.updateCategoryInState(id, newName);
             this.notify.success('Category updated successfully');
-          },
-          error: () => {
-            this.notify.error('Failed to update category');
-          },
-        });
-      });
+          }),
+        ),
+    };
+    this.dialog.open(AddCategoryDialog, { width: '90vw', maxWidth: '400px', data });
   }
 
   onDeleteCategory(id: string, name: string): void {
