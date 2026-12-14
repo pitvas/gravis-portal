@@ -1,18 +1,38 @@
 <h2 mat-dialog-title>{{ isEditMode ? 'Edit Category' : 'Add Category' }}</h2>
 
 <mat-dialog-content class="dialog-form-content">
-  <mat-form-field appearance="outline" class="w-full">
-    <mat-label>Name</mat-label>
-    <input matInput [formControl]="nameControl" placeholder="Category name" />
-  </mat-form-field>
+  <form #formEl id="category-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+    <mat-form-field appearance="outline" class="w-full">
+      <mat-label>Name</mat-label>
+      <input matInput formControlName="name" autocomplete="off" />
+      @if (form.controls.name.hasError('required')) {
+        <mat-error>Name is required</mat-error>
+      }
+      @if (form.controls.name.hasError('pattern')) {
+        <mat-error>Name can't consist of spaces only</mat-error>
+      }
+      @if (form.controls.name.hasError('maxlength')) {
+        <mat-error>Max {{ nameMax }} characters</mat-error>
+      }
+      <!-- «6/100» скринридер читает как дробь: визуальный счётчик скрыт от AT, вместо него sr-only текст -->
+      <mat-hint align="end"
+        ><span aria-hidden="true">{{ nameLength() }}/{{ nameMax }}</span
+        ><span class="sr-only">{{ nameLength() }} of {{ nameMax }} characters</span></mat-hint
+      >
+    </mat-form-field>
+  </form>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
   <button mat-button mat-dialog-close>Cancel</button>
+  <!-- Кнопка вне <form> (раскладка диалога), связь — атрибутом form. disabledInteractive:
+       выглядит disabled, но остаётся в фокусе, а Enter отправляет валидную форму. -->
   <button
     mat-flat-button
     color="primary"
-    [mat-dialog-close]="nameControl.value"
+    type="submit"
+    form="category-form"
+    disabledInteractive
     [disabled]="!isValid()"
   >
     {{ isEditMode ? 'Save' : 'Add' }}

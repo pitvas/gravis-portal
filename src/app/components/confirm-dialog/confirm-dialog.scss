@@ -1,0 +1,9 @@
+// color="warn" в Material 3 игнорируется, поэтому красим через токены кнопки.
+// Деструктивное действие должно отличаться от основного (фиолетового) —
+// иначе Delete и Add выглядят одинаково. Белый на error-700 — 6.47:1.
+.confirm-delete {
+  --mat-button-filled-container-color: var(--color-error-700);
+  --mat-button-filled-label-text-color: #fff;
+  --mat-button-filled-state-layer-color: #fff;
+  --mat-button-filled-ripple-color: rgb(255 255 255 / 10%);
+}

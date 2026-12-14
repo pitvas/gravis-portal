@@ -4,16 +4,19 @@ import {
   DestroyRef,
   computed,
   ElementRef,
+  Injector,
+  afterNextRender,
   inject,
   OnInit,
   signal,
+  untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { KeyValuePipe } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -21,8 +24,10 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { filter } from 'rxjs';
 import { CardsService, Card } from '../../services/cards';
 import { AddCardDialog } from '../../components/add-card-dialog/add-card-dialog';
-import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
+import { ConfirmDialog, confirmDialogConfig } from '../../components/confirm-dialog/confirm-dialog';
 import { PlayDialog } from '../../components/play-dialog/play-dialog';
+import { neighborId } from '../../services/list-focus';
+import { NotifyService } from '../../services/notify';
 
 // Играть можно только когда набралось достаточно карточек.
 const MIN_CARDS_TO_PLAY = 10;
@@ -37,11 +42,18 @@ const MIN_CARDS_TO_PLAY = 10;
 export class Cards implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly notify = inject(NotifyService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private destroyed = false;
   readonly cardsService = inject(CardsService);
 
   private readonly playButton = viewChild<ElementRef<HTMLElement>>('playButton');
+  private readonly addButton = viewChild<ElementRef<HTMLElement>>('addButton');
+  private readonly results = viewChild<ElementRef<HTMLElement>>('results');
+  private readonly editButtons = viewChildren('editButton', { read: ElementRef<HTMLElement> });
+
+  readonly playHintId = 'play-hint';
 
   readonly categoryId = signal('');
   readonly expandedCards = signal<ReadonlySet<string>>(new Set());
@@ -50,15 +62,24 @@ export class Cards implements OnInit {
     () => Object.keys(this.cardsService.cards()).length >= MIN_CARDS_TO_PLAY,
   );
 
-  // Текст для постоянного live-региона — см. комментарий в шаблоне.
+  // Подсказку «почему Play недоступна» показываем только на загруженном списке.
+  readonly showPlayHint = computed(
+    () => !this.cardsService.isLoading() && !this.cardsService.hasError() && !this.canPlay(),
+  );
+
+  // Текст для постоянного live-региона — см. комментарий в шаблоне. Число читаем
+  // через untracked: сообщение меняется только со статусом загрузки, иначе каждое
+  // add/delete дублировало бы snackbar в скринридере.
   readonly statusMessage = computed(() => {
     if (this.cardsService.isLoading()) return 'Loading cards';
     if (this.cardsService.hasError()) return 'Could not load cards';
-    const count = Object.keys(this.cardsService.cards()).length;
-    return count ? `${count} cards loaded` : 'No cards yet';
+    const count = untracked(() => Object.keys(this.cardsService.cards()).length);
+    if (!count) return 'No cards yet';
+    return count === 1 ? '1 card loaded' : `${count} cards loaded`;
   });
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
     // Подписка, а не route.snapshot: при переходе между категориями роутер
     // переиспользует этот же экземпляр компонента, ngOnInit больше не вызовется,
     // и снимок параметров остался бы от прошлой категории.
@@ -72,6 +93,11 @@ export class Cards implements OnInit {
 
   onRetry(): void {
     this.cardsService.loadCards(this.categoryId());
+    // Кнопка Retry исчезает при переходе в loading, и фокус ушёл бы в body.
+    // Контейнер результата живёт всегда — переносим фокус на него после рендера.
+    afterNextRender(() => this.results()?.nativeElement.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
   }
 
   onAddCard(): void {
@@ -90,10 +116,10 @@ export class Cards implements OnInit {
             definition: res.definition,
             notes: res.notes,
           });
-          this.snackBar.open('Card added successfully', 'Close', { duration: 3000 });
+          this.notify.success('Card added successfully');
         },
         error: () => {
-          this.snackBar.open('Failed to add card', 'Close', { duration: 3000 });
+          this.notify.error('Failed to add card');
         },
       });
     });
@@ -106,10 +132,10 @@ export class Cards implements OnInit {
       this.cardsService.updateCard(categoryId, cardId, result).subscribe({
         next: () => {
           this.cardsService.updateCardInState(categoryId, cardId, result);
-          this.snackBar.open('Card updated successfully', 'Close', { duration: 3000 });
+          this.notify.success('Card updated successfully');
         },
         error: () => {
-          this.snackBar.open('Failed to update card', 'Close', { duration: 3000 });
+          this.notify.error('Failed to update card');
         },
       });
     });
@@ -117,14 +143,13 @@ export class Cards implements OnInit {
 
   onDeleteCard(cardId: string, title: string): void {
     this.dialog
-      .open(ConfirmDialog, {
-        width: '90vw',
-        maxWidth: '400px',
-        data: {
+      .open(
+        ConfirmDialog,
+        confirmDialogConfig({
           title: 'Delete Card',
           message: `Are you sure you want to delete "${title}"?`,
-        },
-      })
+        }),
+      )
       .afterClosed()
       .pipe(
         filter((confirmed: boolean) => confirmed),
@@ -135,11 +160,13 @@ export class Cards implements OnInit {
         // Запись не привязываем к времени жизни вида — см. onAddCard.
         this.cardsService.deleteCard(categoryId, cardId).subscribe({
           next: () => {
+            const next = neighborId(this.cardIds(), cardId);
             this.cardsService.removeCardFromState(categoryId, cardId);
-            this.snackBar.open('Card deleted successfully', 'Close', { duration: 3000 });
+            this.focusAfterDelete(next);
+            this.notify.success('Card deleted successfully');
           },
           error: () => {
-            this.snackBar.open('Failed to delete card', 'Close', { duration: 3000 });
+            this.notify.error('Failed to delete card');
           },
         });
       });
@@ -172,6 +199,30 @@ export class Cards implements OnInit {
 
   isExpanded(cardId: string): boolean {
     return this.expandedCards().has(cardId);
+  }
+
+  notesId(cardId: string): string {
+    return `card-notes-${cardId}`;
+  }
+
+  private cardIds(): string[] {
+    return this.editButtons().map((b) => b.nativeElement.dataset['id'] ?? '');
+  }
+
+  // Карточка уже убрана из стора, но из DOM уйдёт только после рендера — фокус
+  // переносим тогда: на «Edit» соседней карточки (у карточки нет главной ссылки),
+  // а если список опустел — на Add Card.
+  private focusAfterDelete(neighbor: string | undefined): void {
+    // Ответ DELETE может прийти после ухода со страницы (запись не отменяем):
+    // инжектор уничтоженного компонента для afterNextRender уже недоступен.
+    if (this.destroyed) return;
+    afterNextRender(
+      () => {
+        const edit = this.editButtons().find((b) => b.nativeElement.dataset['id'] === neighbor);
+        (edit ?? this.addButton())?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   private openCardDialog(card?: Card) {

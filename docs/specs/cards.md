@@ -9,16 +9,18 @@
 3. Иконка `edit` (верхний правый угол, левее удаления) -> та же модалка (заголовок «Edit Card», Save, поля предзаполнены) -> snackbar «Card updated successfully».
 4. Иконка `delete_outline` (верхний правый угол) -> подтверждение «Are you sure you want to delete "{title}"?» -> snackbar «Card deleted successfully».
 5. «Show Notes» раскрывает заметки под карточкой (аккордеон), «Hide Notes» сворачивает.
-6. Ошибка записи: snackbar «Failed to add|update|delete card» (действие «Close», 3 с).
+6. Ошибка записи: snackbar «Failed to add|update|delete card» (`NotifyService.error`: не закрывается сам, `assertive`, «Close»). Успешные snackbar — 5 с.
 7. Кнопка Play — см. [play-mode.md](play-mode.md).
 
 ## UI
-- Заголовок «Cards»; справа кнопки Play (зелёная, с меню) и «Add Card» (фиолетовая; disabled при loading/error).
-- Сетка `grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4`: 3 в ряд на `lg` (>=1024 px), 2 на `md`, 1 на мобильном.
-- Карточка: `title` жирным (`font-bold`, `pr-20`, чтобы не залезать под иконки), ниже `definition` обычным шрифтом; иконки `edit` и `delete_outline` абсолютно позиционированы справа сверху (edit левее).
-- Notes: блок «Show Notes / Hide Notes» (иконка `expand_more`/`expand_less`) под разделителем **показывается только если `notes` непустые**; раскрытое состояние — `signal<Set<cardId>>` (`expandedCards`), сбрасывается при смене категории; можно раскрыть несколько карточек одновременно.
-- Состояния: loading (спиннер), error (Retry), empty («No cards yet. Click "Add Card" to create one.»), сетка. Постоянный `aria-live` регион; у иконок `aria-label` «Edit card {title}» / «Delete card {title}».
-- `AddCardDialog` (`90vw`, max `500px`): Title (input, required), Definition (textarea, 3 строки, required), Notes (textarea, 2 строки, необязательно). Add/Save disabled при невалидной форме. Один компонент на создание и правку (`MAT_DIALOG_DATA = Card | null`). Ввод валидность/значение — через `toSignal`.
+- Заголовок «Cards»; справа кнопки Play (зелёная, тёмный текст, с меню; подробности — [play-mode.md](play-mode.md)) и «Add Card» (фиолетовая; disabled при loading/error; иконка «плюс» `aria-hidden`).
+- Сетка (`<ul role="list">`, карточка — `<li class="min-w-0">`) `grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4`: 3 в ряд на `lg` (>=1024 px), 2 на `md`, 1 на мобильном.
+- Карточка: `title` — `h2` жирным (`font-bold`, `pr-20`, чтобы не залезать под иконки), ниже `definition` обычным шрифтом; иконки `edit` и `delete_outline` абсолютно позиционированы справа сверху (edit левее), но в DOM идут после заголовка и definition. Длинный текст (title, definition, notes) переносится: `break-words` + `overflow-wrap: anywhere`; на 320 px нет горизонтального скролла.
+- Notes: кнопка «Show Notes / Hide Notes» (`type="button"`, иконка `expand_more`/`expand_less`, `min-h-6`, `aria-expanded`, `aria-controls` на блок заметок; блок всегда в DOM с `hidden`, чтобы id существовал) под разделителем **показывается только если `notes` непустые**; раскрытое состояние — `signal<Set<cardId>>` (`expandedCards`), сбрасывается при смене категории; можно раскрыть несколько карточек одновременно.
+- Состояния: loading (спиннер), error (Retry, `type="button"`), empty («No cards yet. Click "Add Card" to create one.»), сетка — всё в контейнере `tabindex="-1"`, переживающем смену состояний. Постоянный `aria-live` регион: «Loading cards», «1 card loaded» / «N cards loaded», «No cards yet», «Could not load cards»; текст меняется только при смене статуса загрузки, а не при add/delete. У иконок `aria-label` «Edit card {title}» / «Delete card {title}».
+- **Фокус**: после успешного удаления — на «Edit» следующей карточки (если удалена последняя — предыдущей), при пустом списке — на «Add Card»; после Retry — на контейнер результата.
+- `AddCardDialog` (`90vw`, max `500px`): Title (input, required), Definition (textarea, 3 строки, required), Notes (textarea, 2 строки, необязательно). Поля внутри `<form (ngSubmit)>`, без `placeholder`, `autocomplete="off"`. Валидация как на сервере: title — `required`, не только пробелы, ≤100; definition — `required`, не только пробелы, ≤500; notes — ≤500; `mat-error` на каждый случай, счётчики `mat-hint` «n/100», «n/500», «n/500». Add/Save — `type="submit"` (`form="card-form"`) с `disabledInteractive`: выглядит disabled при невалидной форме, но Enter на невалидной форме помечает поля и фокусирует первое невалидное, на валидной — `dialogRef.close(card)`; Enter в textarea — перенос строки. Один компонент на создание и правку (`MAT_DIALOG_DATA = Card | null`). Валидность/значение — через `toSignal`.
+- Подтверждение удаления — `ConfirmDialog` с `role="alertdialog"` и `aria-describedby` на сообщение, красная Delete (см. [categories.md](categories.md)).
 - Переход между категориями: компонент переиспользуется, поэтому `paramMap` подписан, а не `snapshot`; при смене id стор очищается и грузится заново.
 
 ## Контракт API
@@ -41,7 +43,12 @@ PUT — полная замена: отсутствующее `notes` обнул
 - [ ] Add вызывает `POST /api/cards/{categoryId}` с `{ title, definition, notes }`, карточка появляется в сетке с id из ответа.
 - [ ] Редактирование: диалог предзаполнен значениями карточки, Save вызывает `PUT /api/cards/{categoryId}/{cardId}`, карточка обновляется без перезагрузки.
 - [ ] Удаление: Cancel запроса не шлёт; Delete -> `DELETE`, карточка исчезает, snackbar успеха; при ошибке — «Failed to delete card», карточка остаётся.
-- [ ] Иконка edit расположена левее иконки delete в правом верхнем углу карточки.
+- [ ] Иконка edit расположена левее иконки delete в правом верхнем углу карточки; в DOM `h2` и definition идут раньше кнопок.
+- [ ] Карточки — `ul[role=list] > li`, заголовок — `h2`.
+- [ ] Live-статус: «1 card loaded» / «N cards loaded»; add/delete текст региона не меняют.
+- [ ] После удаления фокус на «Edit» соседней карточки (следующая, иначе предыдущая), при пустом списке — на «Add Card»; после Retry — на контейнере результата.
+- [ ] «Show Notes»: `type="button"`, `aria-expanded` отражает состояние, `aria-controls` указывает на существующий блок.
+- [ ] Диалог: title/definition из пробелов и превышение 100/500/500 невалидны (сообщения и счётчики в форме); Enter на валидной форме закрывает диалог со значением, на невалидной — фокусирует первое невалидное поле.
 - [ ] «Show Notes» раскрывает notes, повторный клик («Hide Notes») сворачивает; у карточки с пустым `notes` кнопки нет.
 - [ ] При смене `:id` в URL (без пересоздания компонента) список старой категории очищается и грузится новый; ответ старого запроса, пришедший позже, игнорируется (`latestRequestId`).
 - [ ] Ответ POST/PUT/DELETE, пришедший после ухода в другую категорию, не меняет стор текущей (`ownsStore`).
@@ -53,7 +60,7 @@ PUT — полная замена: отсутствующее `notes` обнул
 Реализовано (cards-page, edit-card, delete-card).
 - Хранилище — MongoDB через API вместо `backend-mock/cards.json`; форма списка `{ cardId: { title, definition, notes } }` — без обёртки `{ cards: { categoryId: ... } }`, категория в пути URL.
 - **«Show Notes» не всегда**: исходная спека — кнопка внизу каждой карточки; фактически только при непустых notes.
-- **Контракт портал/API**: `definition` в API обязательно (min 1; тип `CardInput.definition?` в сервисе — опциональный, но zod его требует); портал тоже требует. Ограничения длины (100/500/500) портал в форме не проверяет — превышение даст 400 и общий snackbar «Failed to ...» без деталей. Title из одних пробелов проходит `Validators.required` портала, но API (trim) вернёт 400.
+- **Контракт портал/API**: `definition` в API обязательно (min 1; тип `CardInput.definition?` в сервисе — опциональный, но zod его требует); портал тоже требует. Ограничения длины (100/500/500) и «не только пробелы» портал проверяет в форме так же, как API.
 - После POST портал берёт поля из ответа; после PUT — из введённых значений формы (не из ответа).
 - `GET` на чужую/несуществующую категорию отдаёт `200 {}` (а не 404), поэтому страница `/category/<мусор>/cards` покажет пустое состояние; невалидный ObjectId -> 400 -> error-состояние.
 - Порядок карточек — по ключам `keyvalue` (≈ порядок создания); сортировки нет.

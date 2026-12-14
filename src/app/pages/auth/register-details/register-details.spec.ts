@@ -228,6 +228,7 @@ describe('RegisterDetails', () => {
       expect(open).toHaveBeenCalledWith(
         'Verification expired, please confirm your email again',
         'Close',
+        { politeness: 'assertive' },
       );
       expect(navigate).toHaveBeenCalledWith(['/auth/register/email']);
       expect(navigate).not.toHaveBeenCalledWith(['/category']);
