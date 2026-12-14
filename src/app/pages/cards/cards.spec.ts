@@ -1,7 +1,9 @@
 import { ComponentFixture } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { MatDialog } from '@angular/material/dialog';
+import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -158,33 +160,80 @@ describe('Cards (страница, доступность)', () => {
   });
 
   describe('кнопка Play', () => {
-    it('меньше 10 карточек: disabled, видимая подсказка связана через aria-describedby', async () => {
-      await create(makeCards(9));
-      expect(playButton().disabled).toBe(true);
-      const hint = el().querySelector<HTMLElement>('#play-hint')!;
-      expect(hint.textContent!.trim()).toBe('Add at least 10 cards to play');
-      expect(playButton().getAttribute('aria-describedby')).toBe('play-hint');
-    });
+    const tooltip = () =>
+      fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip);
+    const menuOpen = () => document.querySelector('.mat-mdc-menu-panel') !== null;
+    const press = (key: string) =>
+      playButton().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
 
-    it('10 карточек: enabled, подсказки и aria-describedby нет', async () => {
-      await create(makeCards(10));
+    it('меньше 10 карточек: aria-disabled без нативного disabled, тултип 1000/1000, видимой подсказки нет', async () => {
+      await create(makeCards(9));
+      expect(playButton().getAttribute('aria-disabled')).toBe('true');
       expect(playButton().disabled).toBe(false);
       expect(el().querySelector('#play-hint')).toBeNull();
-      expect(playButton().hasAttribute('aria-describedby')).toBe(false);
+      expect(tooltip().message).toBe('Add at least 10 cards to play');
+      expect(tooltip().showDelay).toBe(1000);
+      expect(tooltip().hideDelay).toBe(1000);
     });
 
-    it('во время загрузки подсказки нет', () => {
+    it('меньше 10 карточек: клик, Enter и Space меню не открывают', async () => {
+      await create(makeCards(9));
+      playButton().click();
+      press('Enter');
+      press(' ');
+      await settle();
+      expect(menuOpen()).toBe(false);
+      expect(playButton().getAttribute('aria-expanded')).not.toBe('true');
+    });
+
+    it('меньше 10 карточек: кнопка фокусируема (тултип доступен с клавиатуры)', async () => {
+      await create(makeCards(9));
+      playButton().focus();
+      expect(document.activeElement).toBe(playButton());
+    });
+
+    it('10 карточек: нет aria-disabled, сообщение тултипа пустое, клик открывает меню', async () => {
+      await create(makeCards(10));
+      expect(playButton().hasAttribute('aria-disabled')).toBe(false);
+      expect(playButton().disabled).toBe(false);
+      expect(tooltip().message).toBe('');
+      expect(playButton().hasAttribute('aria-describedby')).toBe(false);
+      playButton().click();
+      await settle();
+      expect(menuOpen()).toBe(true);
+    });
+
+    it('10 карточек: Enter на кнопке открывает меню', async () => {
+      await create(makeCards(10));
+      playButton().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      playButton().click(); // браузер превращает Enter на button в click
+      await settle();
+      expect(menuOpen()).toBe(true);
+    });
+
+    it('во время загрузки сообщение тултипа пустое', () => {
       fixture = TestBed.createComponent(Cards);
       fixture.detectChanges();
-      expect(el().querySelector('#play-hint')).toBeNull();
+      expect(tooltip().message).toBe('');
+      expect(playButton().hasAttribute('aria-describedby')).toBe(false);
       httpMock.expectOne(API).flush({});
+    });
+
+    it('при ошибке загрузки сообщение тултипа пустое', async () => {
+      fixture = TestBed.createComponent(Cards);
+      fixture.detectChanges();
+      httpMock.expectOne(API).flush('err', { status: 500, statusText: 'Server Error' });
+      await settle();
+      expect(tooltip().message).toBe('');
+      expect(playButton().hasAttribute('aria-describedby')).toBe(false);
     });
 
     it('тёмный текст на accent-500, hover на accent-400', async () => {
       await create(makeCards(10));
       expect(playButton().className).toContain('text-text-primary');
       expect(playButton().className).toContain('bg-accent-500');
-      expect(playButton().className).toContain('hover:bg-accent-400');
+      expect(playButton().className).toContain('not-aria-disabled:hover:bg-accent-400');
+      expect(playButton().className).toContain('aria-disabled:opacity-50');
       expect(playButton().className).not.toContain('text-white');
     });
   });

@@ -12,7 +12,7 @@
 6. Close закрывает модалку.
 
 ## UI
-- Кнопка Play (зелёная `accent-500`, **тёмный** текст и иконка `text-text-primary` — 5.79:1; белый давал 2.54:1; hover — `accent-400`, 7.64:1) с `play_arrow`, `[matMenuTriggerFor]`, `disabled` при `cards < 10` (`MIN_CARDS_TO_PLAY = 10` в `pages/cards/cards.ts`). Пока кнопка заблокирована на загруженном списке, рядом видна подсказка «Add at least 10 cards to play» (`text-xs text-text-muted`), связанная с кнопкой через `aria-describedby`; во время загрузки и при ошибке подсказки нет.
+- Кнопка Play (зелёная `accent-500`, **тёмный** текст и иконка `text-text-primary` — 5.79:1; белый давал 2.54:1; hover — `accent-400`, 7.64:1) с `play_arrow`, `[matMenuTriggerFor]`, при `cards < 10` — `aria-disabled="true"` (`MIN_CARDS_TO_PLAY = 10` в `pages/cards/cards.ts`). Нативный `disabled` не используем: у такой кнопки нет mouseenter/focus, и тултип не показался бы ни мышью, ни с клавиатуры; кнопка остаётся в порядке Tab. `MatMenuTrigger` при `aria-disabled="true"` меню не открывает. Вид заблокированной — `aria-disabled:opacity-50 aria-disabled:cursor-not-allowed`, hover-заливка только `not-aria-disabled:hover:bg-accent-400`. Пока кнопка заблокирована на загруженном списке, на ней `MatTooltip` «Add at least 10 cards to play» с задержкой появления и скрытия 1000 мс (`PLAY_HINT_DELAY_MS`); видимой строки нет. Вне этого состояния (загрузка, ошибка, >= 10) сообщение тултипа пустое — он не показывается и не вешает `aria-describedby`.
 - `PlayDialog` (`90vw`, max `500px`), данные: `{ cards: Card[], reversed: boolean, quiz: boolean }`. Режимы: First = `{reversed:false, quiz:false}`, Second = `{reversed:true, quiz:false}`, Third = `{reversed:false, quiz:true}`.
 - Флип-карточка — нативная `<button type="button">` (внутри только `span`): клавиатура работает, есть `:focus-visible`, подсказка «Click the card to flip» связана через `aria-describedby`; скрытая сторона `aria-hidden`, новый видимый текст объявляется live-областью (`role="status"`, одна на диалог).
 - Карточка (флип и квиз): `aspect-ratio: 3 / 1` — минимум, а не жёсткий размер: обе стороны лежат в одной grid-ячейке и карточка растёт по самому длинному содержимому (`overflow-wrap: anywhere`), flip через `rotateY(180deg)`, `backface-visibility: hidden`; при переходе к другой карточке переворот сбрасывается мгновенно (`skipTransition`), чтобы не было видно вращения старой стороны.
@@ -32,7 +32,7 @@
 Отдельных ручек нет. Используется уже загруженный стор `CardsService.cards()` (источник — `GET /api/cards/:categoryId`, см. [cards.md](cards.md)); результаты игры не сохраняются.
 
 ## Критерии приёмки
-- [ ] При 9 карточках кнопка Play disabled, рядом подсказка «Add at least 10 cards to play» и `aria-describedby` на неё; при 10 — enabled, подсказки нет.
+- [ ] При 9 карточках у Play `aria-disabled="true"` (без нативного `disabled`), тултип «Add at least 10 cards to play» с задержками 1000/1000 мс, видимой подсказки нет; клик, Enter и Space меню не открывают. При 10 — `aria-disabled` нет, сообщение тултипа пустое, клик открывает меню. Во время загрузки и при ошибке сообщение тултипа пустое.
 - [ ] Play: тёмный текст на `accent-500` (контраст ≥ 4.5:1), hover `accent-400`.
 - [ ] Клик по Play при >= 10 карточках открывает меню с тремя пунктами: Mode First, Mode Second, Mode Third.
 - [ ] Mode First: диалог открывается, в нём ровно N карточек (N = число карточек категории), на лицевой стороне `title` первой карточки.

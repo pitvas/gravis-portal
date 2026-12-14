@@ -13,7 +13,7 @@
 7. Кнопка Play — см. [play-mode.md](play-mode.md).
 
 ## UI
-- Заголовок «Cards»; справа кнопки Play (зелёная, тёмный текст, с меню; подробности — [play-mode.md](play-mode.md)) и «Add Card» (фиолетовая; disabled при loading/error; иконка «плюс» `aria-hidden`).
+- Заголовок «Cards»; справа кнопки Play (зелёная, тёмный текст, с меню; `aria-disabled` и тултип с причиной при < 10 карточек; подробности — [play-mode.md](play-mode.md)) и «Add Card» (фиолетовая; disabled при loading/error; иконка «плюс» `aria-hidden`).
 - Сетка (`<ul role="list">`, карточка — `<li class="min-w-0">`) `grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4`: 3 в ряд на `lg` (>=1024 px), 2 на `md`, 1 на мобильном.
 - Карточка: `title` — `h2` жирным (`font-bold`, `pr-20`, чтобы не залезать под иконки), ниже `definition` обычным шрифтом; иконки `edit` и `delete_outline` абсолютно позиционированы справа сверху (edit левее), но в DOM идут после заголовка и definition. Длинный текст (title, definition, notes) переносится: `break-words` + `overflow-wrap: anywhere`; на 320 px нет горизонтального скролла.
 - Notes: кнопка «Show Notes / Hide Notes» (`type="button"`, иконка `expand_more`/`expand_less`, `min-h-6`, `aria-expanded`, `aria-controls` на блок заметок; блок всегда в DOM с `hidden`, чтобы id существовал) под разделителем **показывается только если `notes` непустые**; раскрытое состояние — `signal<Set<cardId>>` (`expandedCards`), сбрасывается при смене категории; можно раскрыть несколько карточек одновременно.
