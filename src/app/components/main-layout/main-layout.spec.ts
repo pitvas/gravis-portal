@@ -43,6 +43,12 @@ describe('MainLayout (drawer)', () => {
     expect(column().hasAttribute('inert')).toBe(true);
   });
 
+  it('шапка без десктопного бренда: он уже есть в сайдбаре', () => {
+    const header = fixture.nativeElement.querySelector('app-header') as HTMLElement;
+    expect(header.querySelector('div.hidden.md\\:flex')).toBeNull();
+    expect(header.querySelector('span')!.classList).toContain('md:hidden');
+  });
+
   it('Esc закрывает drawer и возвращает фокус на гамбургер', async () => {
     burger().click();
     await settle();
