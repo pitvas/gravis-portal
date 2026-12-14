@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService, AuthResponse, AuthUser } from './auth';
 import { MemoryStorage, stubWebStorage } from '../testing/memory-storage';
@@ -13,7 +13,7 @@ describe('AuthService', () => {
 
   function setup(): AuthService {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     httpMock = TestBed.inject(HttpTestingController);
     return TestBed.inject(AuthService);
