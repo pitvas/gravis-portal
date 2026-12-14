@@ -5,6 +5,9 @@ import { environment } from '../../environments/environment';
 
 const API_URL = `${environment.apiBaseUrl}/api/auth`;
 const USER_KEY = 'gravis.user';
+// Ключ старой версии портала, где access-токен лежал в localStorage. Сейчас токен
+// только в памяти, а просроченный JWT остаётся в браузерах — убираем при старте.
+const LEGACY_TOKEN_KEY = 'gravis.token';
 
 export interface RegisterDetails {
   firstName: string;
@@ -57,6 +60,9 @@ export class AuthService {
   // Тихий refresh при старте — восстанавливает access-токен из httpOnly-cookie.
   // Возвращает Promise, чтобы provideAppInitializer мог дождаться.
   init(): Promise<void> {
+    // Токен не должен жить в localStorage; удаляем безусловно и независимо от
+    // результата refresh — ключ никем не читается, потерять нечего.
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
     return new Promise((resolve) => {
       this.http.post<AuthResponse>(`${API_URL}/refresh`, {}, { withCredentials: true }).subscribe({
         next: (res) => {
