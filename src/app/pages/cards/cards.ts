@@ -21,9 +21,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { filter } from 'rxjs';
+import { filter, tap } from 'rxjs';
 import { CardsService, Card } from '../../services/cards';
-import { AddCardDialog } from '../../components/add-card-dialog/add-card-dialog';
+import { AddCardDialog, AddCardDialogData } from '../../components/add-card-dialog/add-card-dialog';
 import { ConfirmDialog, confirmDialogConfig } from '../../components/confirm-dialog/confirm-dialog';
 import { PlayDialog } from '../../components/play-dialog/play-dialog';
 import { neighborId } from '../../services/list-focus';
@@ -101,43 +101,40 @@ export class Cards implements OnInit {
   }
 
   onAddCard(): void {
-    this.openCardDialog().subscribe((result) => {
-      // Категорию фиксируем на момент отправки: пока запрос летит, пользователь
-      // может уйти в другую, и ответ не должен дописать карточку в чужой список.
-      const categoryId = this.categoryId();
-      // Без takeUntilDestroyed: отписка от HttpClient обрывает запрос (xhr.abort),
-      // и уход со страницы отменял бы уже отправленную запись — карточка не
-      // создалась бы, а пользователь не увидел бы ни ошибки, ни успеха.
-      // Запись должна доехать; за корректность стора отвечает ownsStore().
-      this.cardsService.addCard(categoryId, result).subscribe({
-        next: (res) => {
-          this.cardsService.addCardToState(categoryId, res.id, {
-            title: res.title,
-            definition: res.definition,
-            notes: res.notes,
-          });
-          this.notify.success('Card added successfully');
-        },
-        error: () => {
-          this.notify.error('Failed to add card');
-        },
-      });
+    // Запись выполняет сам диалог (save) — см. onAddCategory. Категорию фиксируем на
+    // момент отправки: пока запрос летит, пользователь может уйти в другую, и ответ
+    // не должен дописать карточку в чужой список (за стор отвечает ownsStore()).
+    // Подписка в диалоге без takeUntilDestroyed: отписка от HttpClient обрывает
+    // запрос (xhr.abort), а запись должна доехать.
+    this.openCardDialog({
+      save: (card) => {
+        const categoryId = this.categoryId();
+        return this.cardsService.addCard(categoryId, card).pipe(
+          tap((res) => {
+            this.cardsService.addCardToState(categoryId, res.id, {
+              title: res.title,
+              definition: res.definition,
+              notes: res.notes,
+            });
+            this.notify.success('Card added successfully');
+          }),
+        );
+      },
     });
   }
 
   onEditCard(cardId: string, card: Card): void {
-    this.openCardDialog(card).subscribe((result) => {
-      const categoryId = this.categoryId();
-      // Запись не привязываем к времени жизни вида — см. onAddCard.
-      this.cardsService.updateCard(categoryId, cardId, result).subscribe({
-        next: () => {
-          this.cardsService.updateCardInState(categoryId, cardId, result);
-          this.notify.success('Card updated successfully');
-        },
-        error: () => {
-          this.notify.error('Failed to update card');
-        },
-      });
+    this.openCardDialog({
+      card,
+      save: (result) => {
+        const categoryId = this.categoryId();
+        return this.cardsService.updateCard(categoryId, cardId, result).pipe(
+          tap(() => {
+            this.cardsService.updateCardInState(categoryId, cardId, result);
+            this.notify.success('Card updated successfully');
+          }),
+        );
+      },
     });
   }
 
@@ -225,14 +222,8 @@ export class Cards implements OnInit {
     );
   }
 
-  private openCardDialog(card?: Card) {
-    return this.dialog
-      .open(AddCardDialog, { width: '90vw', maxWidth: '500px', data: card ?? null })
-      .afterClosed()
-      .pipe(
-        filter((result: Card | undefined): result is Card => !!result),
-        takeUntilDestroyed(this.destroyRef),
-      );
+  private openCardDialog(data: AddCardDialogData): void {
+    this.dialog.open(AddCardDialog, { width: '90vw', maxWidth: '500px', data });
   }
 
   private openPlayDialog(mode: { reversed: boolean; quiz: boolean }): void {

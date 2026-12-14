@@ -4,7 +4,7 @@
   <form #formEl id="category-form" [formGroup]="form" (ngSubmit)="onSubmit()">
     <mat-form-field appearance="outline" class="w-full">
       <mat-label>Name</mat-label>
-      <input matInput formControlName="name" autocomplete="off" />
+      <input matInput formControlName="name" autocomplete="off" [readonly]="isSaving()" />
       @if (form.controls.name.hasError('required')) {
         <mat-error>Name is required</mat-error>
       }
@@ -21,10 +21,18 @@
       >
     </mat-form-field>
   </form>
+  <!-- Постоянный регион: объявление появляется только в уже существующем live-регионе -->
+  <p role="status" class="sr-only">{{ isSaving() ? 'Saving…' : '' }}</p>
 </mat-dialog-content>
 
+<!-- Вне прокручиваемого content: на низком экране ошибка не уезжает за край и всегда
+     видна над кнопками. Пустой — высоты не занимает. -->
+<p role="alert" class="m-0 px-6 text-sm text-error-700" [class.pb-2]="saveError()">
+  {{ saveError() }}
+</p>
+
 <mat-dialog-actions align="end">
-  <button mat-button mat-dialog-close>Cancel</button>
+  <button mat-button mat-dialog-close [disabled]="isSaving()">Cancel</button>
   <!-- Кнопка вне <form> (раскладка диалога), связь — атрибутом form. disabledInteractive:
        выглядит disabled, но остаётся в фокусе, а Enter отправляет валидную форму. -->
   <button
@@ -33,8 +41,16 @@
     type="submit"
     form="category-form"
     disabledInteractive
-    [disabled]="!isValid()"
+    [disabled]="!isValid() || isSaving()"
   >
     {{ isEditMode ? 'Save' : 'Add' }}
   </button>
 </mat-dialog-actions>
+
+@if (isSaving()) {
+  <!-- Перехватывает клики сразу, но проявляется с задержкой (см. styles.scss), чтобы
+       быстрый ответ не мигал спиннером. -->
+  <div class="dialog-saving-overlay">
+    <mat-progress-spinner mode="indeterminate" [diameter]="40" aria-hidden="true" />
+  </div>
+}

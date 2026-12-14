@@ -34,6 +34,37 @@ body {
   padding-top: 8px;
 }
 
+/* Оверлей «идёт сохранение» поверх всей модалки (add-category/add-card). Клики
+   перехватывает сразу, а виден лишь через 200 мс: быстрый ответ не мигает спиннером.
+   Скругление — токен поверхности диалога, чтобы углы не торчали. При
+   prefers-reduced-motion — без плавного появления, но задержка остаётся. */
+.dialog-saving-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mat-dialog-container-shape, var(--mat-sys-corner-extra-large, 28px));
+  background-color: color-mix(in srgb, var(--mat-sys-surface) 70%, transparent);
+  animation: dialog-saving-fade-in 150ms ease-out 200ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-saving-overlay {
+    animation-duration: 1ms;
+  }
+}
+
+@keyframes dialog-saving-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* Фокус-кольцо кнопок Material: штатная индикация — бледная заливка state layer
    (~1.2:1), этого мало для WCAG 1.4.11/2.4.7. `.mat-mdc-button-base` — host-класс
    всех кнопок (text/flat/outlined/icon/fab), `:focus-visible` — только клавиатура.

@@ -4,6 +4,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import {
+  AddCategoryDialog,
+  AddCategoryDialogData,
+} from '../../components/add-category-dialog/add-category-dialog';
 import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
 import { CategoryService } from '../../services/category';
 import { NotifyService } from '../../services/notify';
@@ -185,5 +189,77 @@ describe('Category (страница)', () => {
   it('иконка «плюс» в Add Category скрыта от скринридера', async () => {
     await create();
     expect(addButton().querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  describe('add/edit: запись выполняет диалог через data.save', () => {
+    const dialogData = (): AddCategoryDialogData => open.mock.calls.at(-1)![1].data;
+
+    it('Add: открывает диалог без name; save шлёт POST, обновляет стор и показывает успех', async () => {
+      await create();
+      component.onAddCategory();
+      const [dialog] = open.mock.calls.at(-1)!;
+      expect(dialog).toBe(AddCategoryDialog);
+      expect(dialogData().name).toBeUndefined();
+      // До вызова save запроса нет (httpMock.verify в afterEach это проверит).
+      let done = false;
+      dialogData()
+        .save('Delta')
+        .subscribe(() => (done = true));
+      const req = httpMock.expectOne(API);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ name: 'Delta' });
+      req.flush({ id: 'd', name: 'Delta' });
+      expect(done).toBe(true);
+      expect(TestBed.inject(CategoryService).categories()['d']).toEqual({ name: 'Delta' });
+      expect(success).toHaveBeenCalledWith('Category added successfully');
+    });
+
+    it('Add: ошибка POST не меняет стор и не вызывает notify.error (ошибку показывает диалог)', async () => {
+      await create();
+      component.onAddCategory();
+      let failed = false;
+      dialogData()
+        .save('Delta')
+        .subscribe({ error: () => (failed = true) });
+      httpMock.expectOne(API).flush({}, { status: 500, statusText: 'Server Error' });
+      expect(failed).toBe(true);
+      expect(Object.keys(TestBed.inject(CategoryService).categories())).toHaveLength(3);
+      expect(error).not.toHaveBeenCalled();
+      expect(success).not.toHaveBeenCalled();
+    });
+
+    it('Edit: диалог получает name; save шлёт PUT и обновляет стор', async () => {
+      await create();
+      component.onEditCategory('a', 'Alpha');
+      expect(dialogData().name).toBe('Alpha');
+      dialogData().save('Alpha2').subscribe();
+      const req = httpMock.expectOne(`${API}/a`);
+      expect(req.request.method).toBe('PUT');
+      req.flush({ id: 'a', name: 'Alpha2' });
+      expect(TestBed.inject(CategoryService).categories()['a']).toEqual({ name: 'Alpha2' });
+      expect(success).toHaveBeenCalledWith('Category updated successfully');
+    });
+
+    it('Edit: ошибка PUT — стор прежний, notify.error не вызывается', async () => {
+      await create();
+      component.onEditCategory('a', 'Alpha');
+      dialogData()
+        .save('Alpha2')
+        .subscribe({ error: () => undefined });
+      httpMock.expectOne(`${API}/a`).flush({}, { status: 500, statusText: 'Server Error' });
+      expect(TestBed.inject(CategoryService).categories()['a']).toEqual({ name: 'Alpha' });
+      expect(error).not.toHaveBeenCalled();
+    });
+
+    it('запись не отменяется уходом со страницы: ответ после destroy всё равно кладётся в стор', async () => {
+      await create();
+      component.onAddCategory();
+      dialogData().save('Delta').subscribe();
+      const req = httpMock.expectOne(API);
+      fixture.destroy();
+      expect(req.cancelled).toBe(false);
+      req.flush({ id: 'd', name: 'Delta' });
+      expect(TestBed.inject(CategoryService).categories()['d']).toEqual({ name: 'Delta' });
+    });
   });
 });
