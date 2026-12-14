@@ -25,6 +25,10 @@
 - **AuthLayout** (`components/auth-layout`): header + `main` с центрированным `router-outlet`.
 - Кнопка **Add Category** живёт не в layout, а на странице Category (см. [categories.md](categories.md)).
 - **Требования к компонентам**: standalone, `ChangeDetectionStrategy.OnPush`, шаблон в отдельном `.html`, стили в `.scss`; состояние и `input()/output()` — на signal API, в шаблоне читаются сигналы; приложение zoneless-совместимо (мутации обычных полей не перерисовывают вид). Страницы и layout-ы грузятся лениво (`loadComponent`), чтобы уложиться в бюджет initial-бандла 500 kB (`angular.json`).
+- **Заголовки страниц** (WCAG 2.4.2): у каждого маршрута `title` — «Log in – Gravis», «Create account – Gravis», «Verify your email – Gravis», «Your details – Gravis», «Categories – Gravis», «Cards – Gravis»; `index.html` `<title>` — «Gravis».
+- **Фокус при навигации** (2.4.3, `services/route-focus.ts`, `provideRouteFocus()` в `app.config.ts`): на `NavigationEnd` (кроме первой навигации и смены только query/fragment) после рендера фокус переносится на `h1` внутри `<main>`, а если его нет — на сам `main` (`tabindex="-1"`, без outline при программном фокусе).
+- **Фокус-кольцо кнопок Material** (1.4.11/2.4.7, `styles.scss`): `.mat-mdc-button-base:focus-visible` — outline 2px `primary-700`, offset 2px (штатная заливка state layer ~1.2:1 недостаточна).
+- **Диалоги модальны для скринридера**: `MAT_DIALOG_DEFAULT_OPTIONS = { ...new MatDialogConfig(), ariaModal: true }` (Material 22 по умолчанию `false`). Провайдеры (вместе с `MatDialog`, который `providedIn: 'root'`) лежат на ленивом `MainLayout` (`main-layout/dialog-providers.ts`), а не в `app.config.ts`: импорт диалога в config раздувает initial-чанк на ~113 kB.
 - Роуты (`app.routes.ts`): `/auth/**` (publicGuard), `/` -> `/category`, `/category`, `/category/:id/cards` (authGuard).
 
 ## Контракт API
@@ -42,6 +46,10 @@
 - [ ] Меню аккаунта показывает `firstName lastName`, email и «Sign out»; инициал на аватаре — первая буква `firstName` в верхнем регистре.
 - [ ] В AuthLayout нет sidebar, аватара, поиска и уведомлений.
 - [ ] Цвета primary/фона/текста берутся из токенов `@theme` (нет хардкода hex в шаблонах страниц).
+- [ ] У каждого маршрута свой `title`; `<title>` в `index.html` — «Gravis».
+- [ ] После навигации (не первой) фокус на `h1` страницы внутри `main`, без `h1` — на `main`.
+- [ ] Кнопки Material при фокусе с клавиатуры имеют видимый outline (2px `primary-700`).
+- [ ] Диалоги, открытые со страниц MainLayout, имеют `aria-modal="true"`.
 - [ ] Каждый компонент: `OnPush`, `templateUrl`, отдельный `.html`.
 
 ## Статус и расхождения

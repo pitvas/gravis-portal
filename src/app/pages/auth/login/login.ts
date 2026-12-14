@@ -1,13 +1,21 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  signal,
+  ElementRef,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
+import { focusFirstInvalid } from '../../../services/form-focus';
 import { AuthService } from '../../../services/auth';
 
 @Component({
@@ -26,7 +34,6 @@ import { AuthService } from '../../../services/auth';
 })
 export class Login {
   private readonly router = inject(Router);
-  private readonly snackBar = inject(MatSnackBar);
   private readonly authService = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -39,12 +46,29 @@ export class Login {
   });
 
   readonly isSubmitting = signal(false);
+  // Ошибка запроса показывается inline (role=alert), а не в snackbar: он исчезает
+  // через пару секунд (WCAG 2.2.1) и не связан с формой (3.3.1).
+  readonly formError = signal('');
+  private readonly formEl = viewChild<ElementRef<HTMLFormElement>>('formEl');
+
+  constructor() {
+    // Устаревшая ошибка запроса не должна висеть после правки полей.
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.formError.set(''));
+  }
 
   onLogin(): void {
-    if (this.form.invalid) return;
+    if (this.isSubmitting()) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      focusFirstInvalid(this.formEl()?.nativeElement);
+      return;
+    }
 
     const { email, password } = this.form.getRawValue();
 
+    this.formError.set('');
     this.isSubmitting.set(true);
 
     this.authService
@@ -58,8 +82,7 @@ export class Login {
           this.router.navigate(['/category']);
         },
         error: (err) => {
-          const message = err?.error?.error ?? 'Invalid email or password';
-          this.snackBar.open(message, 'Close', { duration: 3000 });
+          this.formError.set(err?.error?.error ?? 'Invalid email or password');
         },
       });
   }
