@@ -1,5 +1,7 @@
 @if (open()) {
-  <div class="fixed inset-0 z-40 bg-black/40 md:hidden" (click)="close.emit()"></div>
+  <!-- Затемнение — мышиный оверлей закрытия drawer; делать его фокусируемым значило бы изменить порядок табуляции -->
+  <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+  <div class="fixed inset-0 z-40 bg-black/40 md:hidden" (click)="closed.emit()"></div>
 }
 
 <aside
@@ -24,7 +26,7 @@
       </div>
       <button
         type="button"
-        (click)="close.emit()"
+        (click)="closed.emit()"
         class="md:hidden flex items-center justify-center text-text-muted hover:text-text-primary border-0 bg-transparent cursor-pointer"
         aria-label="Close menu"
       >
@@ -46,7 +48,7 @@
       <a
         [routerLink]="item.route"
         routerLinkActive="active-link"
-        (click)="close.emit()"
+        (click)="closed.emit()"
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg mb-1 cursor-pointer transition-colors text-sidebar-text hover:bg-gray-100"
       >
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
