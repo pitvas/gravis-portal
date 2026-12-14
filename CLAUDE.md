@@ -1,0 +1,72 @@
+# gravis-portal
+
+SPA для изучения слов карточками: категории → карточки → режим игры. Angular 21
+(standalone, signals), Angular Material, Tailwind 4. Backend — соседний репозиторий
+`../gravis-api` (Express + MongoDB).
+
+## Команды
+
+- `npm start` — dev-сервер на http://localhost:4200; API ожидается на http://localhost:3000
+  (`src/environments/environment.ts`), поднимается из `../gravis-api` через `npm run dev`.
+- `npm run build` — prod-сборка в `dist/gravis-portal/browser`. Бюджет initial-чанка:
+  warning 500 kB, error 1 MB.
+- Тестов и линтера пока нет (план: Vitest через `@angular/build:unit-test`, `angular-eslint`).
+  До их появления единственная автоматическая проверка — `npm run build`.
+- Форматирование — prettier (`.prettierrc`).
+
+## Архитектура
+
+- `src/app/app.routes.ts` — все страницы и layout-ы грузятся лениво (`loadComponent`):
+  при eager-импортах Material попадает в initial-чанк и сборка вылетает за бюджет.
+  - `/auth/*` (`AuthLayout`, `publicGuard`): `login`, `register/email` →
+    `register/verify` → `register/details` (последние два под `pendingEmailGuard`).
+  - `/` (`MainLayout`, `authGuard`): `category`, `category/:id/cards`.
+- `src/app/pages/` — страницы; `src/app/components/` — layout-ы и диалоги
+  (add-card, add-category, confirm, play).
+- `src/app/services/` — HTTP и состояние на signals:
+  - `auth.ts` — access-токен только в памяти (signal), профиль в localStorage лишь как
+    кэш UI; при старте `init()` восстанавливает сессию через `/api/auth/refresh` (httpOnly-cookie);
+  - `auth.interceptor.ts` — Bearer-заголовок; на 401 один общий refresh для всех
+    параллельных запросов, при неудаче — logout и редирект на `/auth/login`;
+  - `category.ts`, `cards.ts` — CRUD + состояние списков; `load-status.ts` — `LoadStatus`.
+- `src/environments/` — `apiBaseUrl`; prod-версия подменяется через `fileReplacements`.
+- `public/_redirects` — SPA-фолбэк для Cloudflare Pages.
+
+## Соглашения
+
+- Standalone-компоненты, отдельные `.html`/`.scss`, signals в шаблонах, `inject()`.
+- Загрузка списков — через `LoadStatus` (`idle | loading | loaded | error`): спиннер,
+  повтор при ошибке и честное пустое состояние — разные случаи.
+- HTTP-вызовы — только в сервисах. Контракт API пока продублирован вручную: меняя
+  типы, сверяйся с `../gravis-api/src/services/*.service.ts` и `src/middleware/validate.ts`.
+- Material — для диалогов, snackbar, меню, карточек; Tailwind — для раскладки.
+- Комментарии — на русском и объясняют «зачем», а не «что».
+- Не «чинить» сборку повышением бюджетов в `angular.json` — уменьшать initial-чанк.
+
+## Спеки
+
+`docs/specs/` — живые спеки фич (индекс и шаблон — `docs/specs/README.md`, дизайн-референс —
+`docs/specs/assets/gravis.png`). Новая фича начинается с новой спеки; изменение
+поведения — с правки спеки. Критерии приёмки в спеках — основа для тестов.
+
+## Git-флоу
+
+1. Ветка от `dev`: `git checkout -b <name> origin/dev`.
+2. Коммиты в формате `[<name>] - <описание на английском>`.
+3. `git push -u origin <name>` → PR в `dev` → merge (merge commit, ветку не удалять).
+4. PR `dev` → `main` → merge. `main` — продовая ветка.
+
+Напрямую в `dev` и `main` не пушить никогда; в `main` попадает только `dev`.
+Branch protection на GitHub недоступна (приватный репозиторий на free-плане), поэтому
+правила страхует хук `.claude/hooks/guard-bash.sh`: блокирует push в `dev`/`main`,
+force-push, PR и merge в `main` не из `dev`, `reset --hard`, `clean -f`, `branch -D`
+и чтение `.env`.
+
+## Агенты и скиллы
+
+- Код и тесты пишет субагент `portal-developer` (Sonnet 5.5, скиллы `angular-developer`
+  и `vitest`). Координатор ставит задачу, проверяет результат и ведёт git-флоу.
+- Скиллы проекта лежат в `.claude/skills/`, версии — в `skills-lock.json`;
+  восстановить: `npx skills install`.
+- Визуальная проверка UI — Playwright MCP против `npm start` с локальным API;
+  сверять с `docs/specs/assets/gravis.png`.
