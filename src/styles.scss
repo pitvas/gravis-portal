@@ -24,6 +24,16 @@ body {
   height: 100%;
 }
 
+/* Диалоги с outline-полями: плавающий label уходит над верхней границей поля
+   (translateY(-34.75px) от top: 50% при высоте 56px => верх label на -6.75px
+   от поля, см. стили mat-form-field). Material обнуляет padding-top у контента
+   после заголовка и ставит overflow: auto, поэтому label обрезается.
+   8px — минимум с запасом на эти 6.75px; другие диалоги не затрагиваются.
+   Селектор на класс длиннее правила Material (0,3,0), чтобы его перебить. */
+.mat-mdc-dialog-container .mat-mdc-dialog-title + .mat-mdc-dialog-content.dialog-form-content {
+  padding-top: 8px;
+}
+
 @theme {
   /* Primary - Purple/Violet from gravis.png */
   --color-primary-50: #f5f3ff;

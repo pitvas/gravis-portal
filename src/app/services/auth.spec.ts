@@ -273,6 +273,29 @@ describe('AuthService', () => {
       expect(localStorage.getItem('gravis.user')).toBeNull();
     });
 
+    it('200: удаляет устаревший ключ gravis.token', async () => {
+      localStorage.setItem('gravis.token', 'stale.jwt');
+      const auth = setup();
+      const done = auth.init();
+      httpMock.expectOne(`${API}/refresh`).flush(SESSION);
+      await done;
+
+      expect(localStorage.getItem('gravis.token')).toBeNull();
+      expect(JSON.parse(localStorage.getItem('gravis.user')!)).toEqual(USER);
+    });
+
+    it('401: удаляет устаревший ключ gravis.token', async () => {
+      localStorage.setItem('gravis.token', 'stale.jwt');
+      const auth = setup();
+      const done = auth.init();
+      httpMock
+        .expectOne(`${API}/refresh`)
+        .flush({ error: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+      await done;
+
+      expect(localStorage.getItem('gravis.token')).toBeNull();
+    });
+
     it('сетевая ошибка: промис резолвится', async () => {
       const auth = setup();
       const done = auth.init();
