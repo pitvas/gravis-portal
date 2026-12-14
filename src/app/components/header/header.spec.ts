@@ -37,10 +37,33 @@ describe('Header (доступность)', () => {
     expect(bell.className).not.toContain('cursor-pointer');
   });
 
-  it('декоративный круг-«гамбургер» слева скрыт от скринридера', () => {
+  it('декоративный круг слева скрыт от скринридера и содержит молнию, а не «гамбургер»', () => {
     create(USER);
     const circle = el().querySelector('div.hidden.md\\:flex')!;
     expect(circle.getAttribute('aria-hidden')).toBe('true');
+    const d = circle.querySelector('path')!.getAttribute('d');
+    expect(d).toBe('M13 10V3L4 14h7v7l9-11h-7z');
+    expect(d).not.toBe('M4 6h16M4 12h16M4 18h16');
+  });
+
+  it('по умолчанию «Gravis» не скрыт на md+', () => {
+    create(USER);
+    expect(el().querySelector('span')!.classList).not.toContain('md:hidden');
+  });
+
+  it('showDesktopBrand=false: круга нет, «Gravis» скрыт на md+ (виден на мобильном)', () => {
+    create(USER, { showDesktopBrand: false });
+    expect(el().querySelector('div.hidden.md\\:flex')).toBeNull();
+    const name = el().querySelector('span')!;
+    expect(name.textContent).toContain('Gravis');
+    expect(name.classList).toContain('md:hidden');
+  });
+
+  it('showDesktopBrand=false не затрагивает гамбургер', () => {
+    create(USER, { showDesktopBrand: false, showMenuButton: true });
+    expect(
+      el().querySelector('button[aria-controls], button[aria-label="Toggle navigation menu"]'),
+    ).not.toBeNull();
   });
 
   it('аватар: aria-label содержит имя и email', () => {
