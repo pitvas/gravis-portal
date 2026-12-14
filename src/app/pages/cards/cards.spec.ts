@@ -7,6 +7,7 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { CardsService } from '../../services/cards';
+import { AddCardDialog, AddCardDialogData } from '../../components/add-card-dialog/add-card-dialog';
 import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
 import { NotifyService } from '../../services/notify';
 import { PlayDialog } from '../../components/play-dialog/play-dialog';
@@ -271,5 +272,74 @@ describe('Cards (страница, доступность)', () => {
   it('иконка «плюс» в Add Card скрыта от скринридера', async () => {
     await create();
     expect(addButton().querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  describe('add/edit: запись выполняет диалог через data.save', () => {
+    const dialogData = (): AddCardDialogData => open.mock.calls.at(-1)![1].data;
+    const newCard = { title: 'N', definition: 'D', notes: '' };
+
+    it('Add: диалог без card; save шлёт POST, кладёт карточку в стор и показывает успех', async () => {
+      await create();
+      component.onAddCard();
+      expect(open.mock.calls.at(-1)![0]).toBe(AddCardDialog);
+      expect(dialogData().card).toBeUndefined();
+      dialogData().save(newCard).subscribe();
+      const req = httpMock.expectOne(API);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual(newCard);
+      req.flush({ id: 'n1', ...newCard });
+      expect(TestBed.inject(CardsService).cards()['n1']).toEqual(newCard);
+      expect(success).toHaveBeenCalledWith('Card added successfully');
+    });
+
+    it('Add: ошибка POST — стор прежний, notify.error не вызывается', async () => {
+      await create();
+      component.onAddCard();
+      dialogData()
+        .save(newCard)
+        .subscribe({ error: () => undefined });
+      httpMock.expectOne(API).flush({}, { status: 500, statusText: 'Server Error' });
+      expect(Object.keys(TestBed.inject(CardsService).cards())).toHaveLength(3);
+      expect(error).not.toHaveBeenCalled();
+      expect(success).not.toHaveBeenCalled();
+    });
+
+    it('Edit: диалог получает card; save шлёт PUT и обновляет стор', async () => {
+      await create();
+      const card = { title: 'title0', definition: 'def0', notes: '' };
+      component.onEditCard('k0', card);
+      expect(dialogData().card).toBe(card);
+      const edited = { title: 'new', definition: 'def0', notes: 'x' };
+      dialogData().save(edited).subscribe();
+      const req = httpMock.expectOne(`${API}/k0`);
+      expect(req.request.method).toBe('PUT');
+      req.flush({ id: 'k0', ...edited });
+      expect(TestBed.inject(CardsService).cards()['k0']).toEqual(edited);
+      expect(success).toHaveBeenCalledWith('Card updated successfully');
+    });
+
+    it('Edit: ошибка PUT — стор прежний, notify.error не вызывается', async () => {
+      await create();
+      component.onEditCard('k0', { title: 'title0', definition: 'def0', notes: '' });
+      dialogData()
+        .save(newCard)
+        .subscribe({ error: () => undefined });
+      httpMock.expectOne(`${API}/k0`).flush({}, { status: 500, statusText: 'Server Error' });
+      expect(TestBed.inject(CardsService).cards()['k0'].title).toBe('title0');
+      expect(error).not.toHaveBeenCalled();
+    });
+
+    it('категория фиксируется на момент отправки: ответ после смены категории не меняет стор', async () => {
+      await create();
+      component.onAddCard();
+      dialogData().save(newCard).subscribe();
+      const req = httpMock.expectOne(API);
+      // Пользователь ушёл в другую категорию, пока запрос летел.
+      component.categoryId.set('c2');
+      TestBed.inject(CardsService).loadCards('c2');
+      httpMock.expectOne('http://localhost:3000/api/cards/c2').flush({});
+      req.flush({ id: 'n1', ...newCard });
+      expect(TestBed.inject(CardsService).cards()['n1']).toBeUndefined();
+    });
   });
 });
