@@ -1,5 +1,10 @@
 import { Routes } from '@angular/router';
-import { authGuard, pendingEmailGuard, publicGuard } from './services/auth.guards';
+import {
+  authGuard,
+  pendingEmailGuard,
+  publicGuard,
+  emailVerifiedGuard,
+} from './services/auth.guards';
 
 // Страницы и layout-ы грузятся лениво (loadComponent): при eager-импортах весь
 // Material (dialog, menu, snackbar, card) попадает в initial-чанк, и сборка
@@ -29,7 +34,7 @@ export const routes: Routes = [
       },
       {
         path: 'register/details',
-        canActivate: [pendingEmailGuard],
+        canActivate: [emailVerifiedGuard],
         loadComponent: () =>
           import('./pages/auth/register-details/register-details').then((m) => m.RegisterDetails),
       },
