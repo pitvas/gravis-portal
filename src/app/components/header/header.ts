@@ -37,6 +37,10 @@ export class Header {
   readonly menuControls = input<string | null>(null);
   private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
 
+  // Бренд (круг-молния и «Gravis») на md+: в MainLayout он уже есть в сайдбаре, поэтому там
+  // выключаем; в AuthLayout сайдбара нет, и это единственный логотип. На мобильном «Gravis» виден всегда.
+  readonly showDesktopBrand = input(true);
+
   // Поиск, уведомления и меню аккаунта бессмысленны до логина —
   // в AuthLayout их не показываем.
   readonly showSearch = input(false);

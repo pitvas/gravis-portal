@@ -20,7 +20,7 @@
 
 - **Палитра** (`src/styles.scss`, `@theme`): primary фиолетовый `#7c3aed` (шкала 50–900), accent зелёный `#10b981` (`accent-400 #34d399` — hover кнопки Play, `accent-600` не использовать с тёмным текстом: 3.90:1), фон `#f8f8fb`, карточки/sidebar `#ffffff`, текст `#1f2937 / #6b7280 / #6b7280` (primary / secondary / muted), danger/error `#ef4444`, success `#22c55e`; `success-700 #15803d` и `error-700 #b91c1c` — для текста и иконок статуса (контраст AA), 500-е оттенки остаются для фонов, кнопок и конфетти. Material-тема: primary `violet`, tertiary `green`, Roboto.
 - **MainLayout** (`components/main-layout`): `flex h-screen`; слева `app-sidebar`, справа колонка `app-header` + `<main>` (`overflow-y-auto`, `p-4 md:p-6`) с `router-outlet`. Состояние drawer — signal `sidebarOpen`; при пересечении `md` вверх сбрасывается (`BreakpointObserver`), id сайдбара передаётся в header для `aria-controls`.
-- **Header** (`components/header`): логотип-иконка (декоративный круг `aria-hidden`) + название «Gravis»; гамбургер имеет `aria-expanded` (состояние drawer) и `aria-controls` (id сайдбара); опциональные блоки управляются `input()`: `showMenuButton`, `showSearch`, `showNotifications`, `showUserMenu`. В MainLayout включены все, в AuthLayout — ни один.
+- **Header** (`components/header`): логотип-иконка (декоративный круг `aria-hidden` с молнией, как в сайдбаре; только `md+`) + название «Gravis». Бренд на `md+` управляется `showDesktopBrand` (по умолчанию `true`): MainLayout передаёт `false` — сайдбар уже содержит логотип, и на десктопе в шапке не остаётся ни круга, ни «Gravis» (на мобильном «Gravis» виден, `md:hidden`); в AuthLayout сайдбара нет, там круг + «Gravis»; гамбургер имеет `aria-expanded` (состояние drawer) и `aria-controls` (id сайдбара); опциональные блоки управляются `input()`: `showMenuButton`, `showSearch`, `showNotifications`, `showUserMenu`. В MainLayout включены все, в AuthLayout — ни один.
 - **Sidebar** (`components/sidebar`): заголовок «Main», один пункт `Category` -> `/category` с `routerLinkActive` (+ `aria-current="page"`); кнопка закрытия 36×36; декоративные svg — `aria-hidden`; на `md+` статичный (`w-60`), на мобильном — fixed drawer.
 - **AuthLayout** (`components/auth-layout`): header + `main` с центрированным `router-outlet`.
 - Кнопка **Add Category** живёт не в layout, а на странице Category (см. [categories.md](categories.md)).
@@ -52,6 +52,7 @@
 - [ ] После навигации (не первой) фокус на `h1` страницы внутри `main`, без `h1` — на `main`.
 - [ ] Кнопки Material при фокусе с клавиатуры имеют видимый outline (2px `primary-700`).
 - [ ] Остальные ссылки и кнопки (Add Category/Card, Play, ссылки категорий) при фокусе с клавиатуры имеют тот же outline, а флип-карточка Play и пункты mat-menu сохраняют свои стили.
+- [ ] Шапка на `md+`: в MainLayout нет круга-логотипа и текста «Gravis» (бренд в сайдбаре), на мобильном — гамбургер + «Gravis»; в AuthLayout круг с молнией + «Gravis» на десктопе, «Gravis» на мобильном.
 - [ ] Поиск и колокольчик в header: контейнер поиска `inert` + `aria-hidden`, колокольчик `aria-hidden`; вне Tab и дерева доступности, визуально на месте.
 - [ ] В меню аккаунта блок с именем и email `aria-hidden`; `aria-label` аватара содержит имя и email.
 - [ ] `NotifyService.success` — 5 с; `error` — без `duration`, `assertive`, «Close».
