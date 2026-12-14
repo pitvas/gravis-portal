@@ -10,12 +10,14 @@ import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
 import { authInterceptor } from './services/auth.interceptor';
 import { AuthService } from './services/auth';
+import { provideRouteFocus } from './services/route-focus';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withXhr(), withInterceptors([authInterceptor])),
     provideRouter(routes),
+    provideRouteFocus(),
     // Тихий /refresh при старте: восстанавливает access-токен из httpOnly-cookie
     // до того как guards запустят навигацию. Без этого перезагрузка выкидывала бы
     // авторизованного пользователя на /auth/login (токен в памяти пуст после reload).

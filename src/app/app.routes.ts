@@ -18,22 +18,26 @@ export const routes: Routes = [
       { path: '', redirectTo: 'login', pathMatch: 'full' },
       {
         path: 'login',
+        title: 'Log in – Gravis',
         loadComponent: () => import('./pages/auth/login/login').then((m) => m.Login),
       },
       { path: 'register', redirectTo: 'register/email', pathMatch: 'full' },
       {
         path: 'register/email',
+        title: 'Create account – Gravis',
         loadComponent: () =>
           import('./pages/auth/register-email/register-email').then((m) => m.RegisterEmail),
       },
       {
         path: 'register/verify',
+        title: 'Verify your email – Gravis',
         canActivate: [pendingEmailGuard],
         loadComponent: () =>
           import('./pages/auth/register-verify/register-verify').then((m) => m.RegisterVerify),
       },
       {
         path: 'register/details',
+        title: 'Your details – Gravis',
         canActivate: [emailVerifiedGuard],
         loadComponent: () =>
           import('./pages/auth/register-details/register-details').then((m) => m.RegisterDetails),
@@ -48,10 +52,12 @@ export const routes: Routes = [
       { path: '', redirectTo: 'category', pathMatch: 'full' },
       {
         path: 'category',
+        title: 'Categories – Gravis',
         loadComponent: () => import('./pages/category/category').then((m) => m.Category),
       },
       {
         path: 'category/:id/cards',
+        title: 'Cards – Gravis',
         loadComponent: () => import('./pages/cards/cards').then((m) => m.Cards),
       },
     ],
