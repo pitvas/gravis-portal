@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { Observable, finalize, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 const API_URL = `${environment.apiBaseUrl}/api/auth`;
@@ -46,44 +46,54 @@ export class AuthService {
   // Возвращает Promise, чтобы provideAppInitializer мог дождаться.
   init(): Promise<void> {
     return new Promise((resolve) => {
-      this.http
-        .post<AuthResponse>(`${API_URL}/refresh`, {}, { withCredentials: true })
-        .subscribe({
-          next: (res) => {
-            this.token.set(res.token);
-            this.currentUser.set(res.user);
-            localStorage.setItem(USER_KEY, JSON.stringify(res.user));
-            resolve();
-          },
-          error: () => {
-            // Нет валидной cookie — пользователь не авторизован, это нормально.
-            this.token.set(null);
-            this.currentUser.set(null);
-            localStorage.removeItem(USER_KEY);
-            resolve();
-          },
-        });
+      this.http.post<AuthResponse>(`${API_URL}/refresh`, {}, { withCredentials: true }).subscribe({
+        next: (res) => {
+          this.token.set(res.token);
+          this.currentUser.set(res.user);
+          localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+          resolve();
+        },
+        error: () => {
+          // Нет валидной cookie — пользователь не авторизован, это нормально.
+          this.token.set(null);
+          this.currentUser.set(null);
+          localStorage.removeItem(USER_KEY);
+          resolve();
+        },
+      });
     });
   }
 
   sendCode(email: string): Observable<{ success: boolean }> {
     this.pendingEmail.set(email);
-    return this.http.post<{ success: boolean }>(`${API_URL}/send-code`, { email }, { withCredentials: true });
+    return this.http.post<{ success: boolean }>(
+      `${API_URL}/send-code`,
+      { email },
+      { withCredentials: true },
+    );
   }
 
   verifyCode(code: string): Observable<{ verified: boolean }> {
-    return this.http.post<{ verified: boolean }>(`${API_URL}/verify-code`, {
-      email: this.pendingEmail(),
-      code,
-    }, { withCredentials: true });
+    return this.http.post<{ verified: boolean }>(
+      `${API_URL}/verify-code`,
+      {
+        email: this.pendingEmail(),
+        code,
+      },
+      { withCredentials: true },
+    );
   }
 
   register(details: RegisterDetails): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>(`${API_URL}/register`, {
-        email: this.pendingEmail(),
-        ...details,
-      }, { withCredentials: true })
+      .post<AuthResponse>(
+        `${API_URL}/register`,
+        {
+          email: this.pendingEmail(),
+          ...details,
+        },
+        { withCredentials: true },
+      )
       .pipe(tap((res) => this.persistSession(res)));
   }
 
@@ -93,10 +103,14 @@ export class AuthService {
       .pipe(tap((res) => this.persistSession(res)));
   }
 
-  logout(): void {
-    // Сообщаем серверу — он удалит refresh-цепочку из БД и очистит cookie.
-    this.http.post(`${API_URL}/logout`, {}, { withCredentials: true }).subscribe();
-    this.clearSession();
+  // Сообщаем серверу — он удалит refresh-цепочку из БД и очистит cookie.
+  // Возвращаем Observable, а не подписываемся здесь: вызывающий обязан дождаться
+  // ответа перед уходом со страницы. Иначе навигация оборвёт запрос, cookie
+  // останется валидной и тихий /refresh при следующем старте вернёт сессию.
+  logout(): Observable<unknown> {
+    return this.http
+      .post(`${API_URL}/logout`, {}, { withCredentials: true })
+      .pipe(finalize(() => this.clearSession()));
   }
 
   // Обновляем access-токен из нового ответа /refresh (вызывается из interceptor).

@@ -1,36 +1,54 @@
 import { Routes } from '@angular/router';
-import { MainLayout } from './components/main-layout/main-layout';
-import { AuthLayout } from './components/auth-layout/auth-layout';
-import { Category } from './pages/category/category';
-import { Cards } from './pages/cards/cards';
-import { Login } from './pages/auth/login/login';
-import { RegisterEmail } from './pages/auth/register-email/register-email';
-import { RegisterVerify } from './pages/auth/register-verify/register-verify';
-import { RegisterDetails } from './pages/auth/register-details/register-details';
-import { authGuard, publicGuard } from './services/auth.guards';
+import { authGuard, pendingEmailGuard, publicGuard } from './services/auth.guards';
 
+// Страницы и layout-ы грузятся лениво (loadComponent): при eager-импортах весь
+// Material (dialog, menu, snackbar, card) попадает в initial-чанк, и сборка
+// вылетает за бюджет 500 kB, объявленный в angular.json.
 export const routes: Routes = [
   {
     path: 'auth',
-    component: AuthLayout,
+    loadComponent: () => import('./components/auth-layout/auth-layout').then((m) => m.AuthLayout),
     canActivate: [publicGuard],
     children: [
       { path: '', redirectTo: 'login', pathMatch: 'full' },
-      { path: 'login', component: Login },
+      {
+        path: 'login',
+        loadComponent: () => import('./pages/auth/login/login').then((m) => m.Login),
+      },
       { path: 'register', redirectTo: 'register/email', pathMatch: 'full' },
-      { path: 'register/email', component: RegisterEmail },
-      { path: 'register/verify', component: RegisterVerify },
-      { path: 'register/details', component: RegisterDetails },
+      {
+        path: 'register/email',
+        loadComponent: () =>
+          import('./pages/auth/register-email/register-email').then((m) => m.RegisterEmail),
+      },
+      {
+        path: 'register/verify',
+        canActivate: [pendingEmailGuard],
+        loadComponent: () =>
+          import('./pages/auth/register-verify/register-verify').then((m) => m.RegisterVerify),
+      },
+      {
+        path: 'register/details',
+        canActivate: [pendingEmailGuard],
+        loadComponent: () =>
+          import('./pages/auth/register-details/register-details').then((m) => m.RegisterDetails),
+      },
     ],
   },
   {
     path: '',
-    component: MainLayout,
+    loadComponent: () => import('./components/main-layout/main-layout').then((m) => m.MainLayout),
     canActivate: [authGuard],
     children: [
       { path: '', redirectTo: 'category', pathMatch: 'full' },
-      { path: 'category', component: Category },
-      { path: 'category/:id/cards', component: Cards },
+      {
+        path: 'category',
+        loadComponent: () => import('./pages/category/category').then((m) => m.Category),
+      },
+      {
+        path: 'category/:id/cards',
+        loadComponent: () => import('./pages/cards/cards').then((m) => m.Cards),
+      },
     ],
   },
 ];

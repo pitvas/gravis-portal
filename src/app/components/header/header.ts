@@ -1,38 +1,76 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { AuthService } from '../../services/auth';
+
+const APP_NAME = 'Gravis';
 
 @Component({
   selector: 'app-header',
   imports: [MatButtonModule, MatIconModule, MatMenuModule],
   templateUrl: './header.html',
   styleUrl: './header.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Header {
-  private auth = inject(AuthService);
+  private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
   // Кнопку-гамбургер показываем только там, где есть сайдбар (MainLayout).
-  showMenuButton = input(false);
-  menuToggle = output<void>();
+  readonly showMenuButton = input(false);
+  readonly menuToggle = output<void>();
 
-  appName = signal('Gravis');
-  user = this.auth.currentUser;
-  initial = computed(() => {
+  // Поиск, уведомления и меню аккаунта бессмысленны до логина —
+  // в AuthLayout их не показываем.
+  readonly showSearch = input(false);
+  readonly showNotifications = input(false);
+  readonly showUserMenu = input(false);
+
+  readonly appName = APP_NAME;
+  readonly user = this.auth.currentUser;
+  readonly initial = computed(() => {
     const u = this.user();
     return u?.firstName?.charAt(0).toUpperCase() ?? '?';
   });
-  fullName = computed(() => {
+  readonly fullName = computed(() => {
     const u = this.user();
     return u ? `${u.firstName} ${u.lastName}` : '';
   });
 
+  readonly isLoggingOut = signal(false);
+
   onLogout(): void {
-    this.auth.logout();
-    // Навигацию делает interceptor только при 401; здесь — явный logout, поэтому
-    // тоже ведём в /auth/login. Простой full reload — самый надёжный способ
-    // сбросить любые in-memory сторы (categories/cards) без лишнего кода.
+    if (this.isLoggingOut()) return;
+    this.isLoggingOut.set(true);
+
+    // Ждём ответ сервера: он отзывает refresh-цепочку и гасит cookie. Уходить
+    // со страницы раньше нельзя — браузер оборвёт запрос, cookie переживёт
+    // «выход», и тихий /refresh при следующем старте молча вернёт сессию.
+    // Ошибку игнорируем: локальная сессия уже очищена в AuthService.logout().
+    this.auth
+      .logout()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.redirectToLogin(),
+        error: () => this.redirectToLogin(),
+      });
+  }
+
+  // Навигацию делает interceptor только при 401; здесь — явный logout, поэтому
+  // тоже ведём в /auth/login. Простой full reload — самый надёжный способ
+  // сбросить любые in-memory сторы (categories/cards) без лишнего кода.
+  private redirectToLogin(): void {
     window.location.href = '/auth/login';
   }
 }
