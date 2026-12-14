@@ -1,5 +1,5 @@
 <div class="flex h-screen bg-bg-main">
-  <app-sidebar [open]="sidebarOpen()" (close)="sidebarOpen.set(false)" />
+  <app-sidebar [open]="sidebarOpen()" (closed)="sidebarOpen.set(false)" />
 
   <div class="flex flex-col flex-1 overflow-hidden">
     <app-header

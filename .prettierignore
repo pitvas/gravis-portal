@@ -1,0 +1,2 @@
+# Lock-файл форматирует npm; prettier в lint-staged его не трогает.
+package-lock.json
