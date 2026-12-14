@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -57,6 +67,9 @@ function generateConfetti(): ConfettiPiece[] {
 })
 export class PlayDialog {
   private readonly data = inject<PlayDialogData>(MAT_DIALOG_DATA);
+  private readonly injector = inject(Injector);
+  private readonly answerInput = viewChild<ElementRef<HTMLInputElement>>('answerInput');
+  private readonly resultsTitle = viewChild<ElementRef<HTMLElement>>('resultsTitle');
 
   // Режим задаётся при открытии и больше не меняется — обычные поля, не сигналы.
   readonly reversed = this.data.reversed;
@@ -77,6 +90,8 @@ export class PlayDialog {
   readonly showResults = signal(false);
   readonly answers = signal<readonly Answer[]>([]);
   readonly confetti = signal<readonly ConfettiPiece[]>([]);
+  // Текст для live-области: итог проверки или новая видимая сторона карточки.
+  readonly announcement = signal('');
 
   // Пустой список карточек экран играть не даёт (Play заблокирован до 10 штук),
   // но computed всё равно не должен падать на undefined.
@@ -90,6 +105,7 @@ export class PlayDialog {
   flip(): void {
     if (!this.quiz) {
       this.isFlipped.update((v) => !v);
+      this.announcement.set(this.isFlipped() ? this.backText() : this.frontText());
     }
   }
 
@@ -107,14 +123,32 @@ export class PlayDialog {
       this.confetti.set(generateConfetti());
       this.showSuccess.set(true);
       this.correctCount.update((c) => c + 1);
+      this.announcement.set('Correct');
     } else {
       this.showFail.set(true);
       this.wrongCount.update((c) => c + 1);
+      this.announcement.set(`Wrong. Correct answer: ${card.title}`);
     }
+    // Кнопка Check уничтожается при смене состояния — возвращаем фокус в поле.
+    this.focusAfterRender(() => this.answerInput()?.nativeElement);
   }
 
   finish(): void {
     this.showResults.set(true);
+    this.announcement.set('');
+    this.focusAfterRender(() => this.resultsTitle()?.nativeElement);
+  }
+
+  // Enter: до проверки — Check (если ввод не пуст), после — Next или Finish.
+  onEnter(event: Event): void {
+    event.preventDefault();
+    if (!this.checked()) {
+      if (this.userInput().trim()) this.check();
+    } else if (this.isLast()) {
+      this.finish();
+    } else {
+      this.next();
+    }
   }
 
   retry(): void {
@@ -125,11 +159,14 @@ export class PlayDialog {
     this.answers.set([]);
     this.showResults.set(false);
     this.resetQuizState();
+    this.announceCard();
+    this.focusAfterRender(() => this.answerInput()?.nativeElement);
   }
 
   next(): void {
     if (!this.isLast()) {
       this.moveTo(this.currentIndex() + 1);
+      if (this.quiz) this.focusAfterRender(() => this.answerInput()?.nativeElement);
     }
   }
 
@@ -141,6 +178,19 @@ export class PlayDialog {
 
   onInput(event: Event): void {
     this.userInput.set((event.target as HTMLInputElement).value);
+  }
+
+  // Новая карточка объявляется «N / total: текст»: иначе смена карточки молчит.
+  private announceCard(): void {
+    const card = this.currentCard();
+    if (!card) return;
+    const text = this.quiz ? card.definition : this.frontText();
+    this.announcement.set(`${this.counter()}: ${text}`);
+  }
+
+  // Фокус ставим после рендера: целевой элемент мог только что появиться.
+  private focusAfterRender(target: () => HTMLElement | undefined): void {
+    afterNextRender(() => target()?.focus(), { injector: this.injector });
   }
 
   private faceText(useDefinition: boolean): string {
@@ -156,6 +206,7 @@ export class PlayDialog {
     this.skipTransition.set(true);
     this.isFlipped.set(false);
     this.currentIndex.set(index);
+    this.announceCard();
     setTimeout(() => this.skipTransition.set(false));
   }
 
@@ -164,5 +215,6 @@ export class PlayDialog {
     this.checked.set(false);
     this.showSuccess.set(false);
     this.showFail.set(false);
+    this.announcement.set('');
   }
 }

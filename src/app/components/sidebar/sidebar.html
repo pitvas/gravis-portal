@@ -1,19 +1,28 @@
 @if (open()) {
-  <!-- Затемнение — мышиный оверлей закрытия drawer; делать его фокусируемым значило бы изменить порядок табуляции -->
+  <!-- Затемнение — мышиный оверлей закрытия drawer; клавиатурный эквивалент — Esc (см. Sidebar.onEscape), поэтому в порядок табуляции оверлей не добавляем -->
   <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
   <div class="fixed inset-0 z-40 bg-black/40 md:hidden" (click)="closed.emit()"></div>
 }
 
+<!-- Закрытый drawer скрыт через visibility (вне Tab и дерева доступности); стили выезда — в sidebar.scss:
+     при открытии visibility включается мгновенно, при закрытии — после анимации -->
 <aside
-  class="fixed inset-y-0 left-0 z-50 flex flex-col w-60 h-full bg-sidebar-bg border-r border-gray-200 py-6 transform transition-transform duration-200 md:static md:z-auto md:translate-x-0"
-  [class.translate-x-0]="open()"
-  [class.-translate-x-full]="!open()"
+  [id]="panelId()"
+  [cdkTrapFocus]="open()"
+  class="drawer fixed inset-y-0 left-0 z-50 flex flex-col w-60 h-full bg-sidebar-bg border-r border-gray-200 py-6 md:static md:z-auto"
+  [class.drawer-open]="open()"
 >
   <div class="px-6 mb-8">
     <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-2">
         <div class="w-8 h-8 rounded-full bg-primary-500 flex items-center justify-center">
-          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg
+            aria-hidden="true"
+            class="w-4 h-4 text-white"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
             <path
               stroke-linecap="round"
               stroke-linejoin="round"
@@ -25,12 +34,19 @@
         <span class="text-lg font-bold text-text-primary">Gravis</span>
       </div>
       <button
+        #closeButton
         type="button"
         (click)="closed.emit()"
-        class="md:hidden flex items-center justify-center text-text-muted hover:text-text-primary border-0 bg-transparent cursor-pointer"
+        class="md:hidden w-9 h-9 rounded-lg flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-gray-100 border-0 bg-transparent cursor-pointer"
         aria-label="Close menu"
       >
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg
+          aria-hidden="true"
+          class="w-5 h-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
           <path
             stroke-linecap="round"
             stroke-linejoin="round"
@@ -48,10 +64,17 @@
       <a
         [routerLink]="item.route"
         routerLinkActive="active-link"
+        ariaCurrentWhenActive="page"
         (click)="closed.emit()"
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg mb-1 cursor-pointer transition-colors text-sidebar-text hover:bg-gray-100"
       >
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg
+          aria-hidden="true"
+          class="w-5 h-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
           <path
             stroke-linecap="round"
             stroke-linejoin="round"
