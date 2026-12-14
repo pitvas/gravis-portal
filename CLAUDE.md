@@ -10,8 +10,11 @@ SPA для изучения слов карточками: категории �
   (`src/environments/environment.ts`), поднимается из `../gravis-api` через `npm run dev`.
 - `npm run build` — prod-сборка в `dist/gravis-portal/browser`. Бюджет initial-чанка:
   warning 500 kB, error 1 MB.
-- Тестов и линтера пока нет (план: Vitest через `@angular/build:unit-test`, `angular-eslint`).
-  До их появления единственная автоматическая проверка — `npm run build`.
+- `npm test` — разовый прогон Vitest (`@angular/build:unit-test`, jsdom); `npm run test:watch` — watch.
+  Спеки — `*.spec.ts` рядом с кодом.
+- `npm run lint` — angular-eslint (flat config `eslint.config.js`, без type-aware правил).
+- `npm run check` — lint + тесты + сборка; `npm run format` — prettier по `src/`.
+- Husky-хуки: pre-commit = lint-staged (eslint --fix + prettier), pre-push = тесты + `npm run build`.
 - Форматирование — prettier (`.prettierrc`).
 
 ## Архитектура

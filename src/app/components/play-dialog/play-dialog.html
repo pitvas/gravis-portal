@@ -98,6 +98,8 @@
       <p class="text-sm font-medium text-text-secondary mt-1 text-center w-full">{{ counter() }}</p>
     }
   } @else {
+    <!-- Переворот карточки сейчас только мышью; клавиатурная доступность изменит поведение/UI — отдельная задача -->
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
     <div class="card-container" (click)="flip()">
       <div
         class="card-inner"
