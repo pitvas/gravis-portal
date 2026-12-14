@@ -1,16 +1,24 @@
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
   <h1 class="text-2xl font-semibold text-text-primary">Cards</h1>
-  <div class="flex items-center gap-3">
+  <div class="flex flex-wrap items-center gap-3">
     <button
       #playButton
       type="button"
       [matMenuTriggerFor]="playMenu"
       [disabled]="!canPlay()"
-      class="flex items-center gap-2 px-4 py-2.5 bg-accent-500 text-white rounded-lg hover:bg-accent-600 transition-colors text-sm font-medium shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+      [attr.aria-describedby]="showPlayHint() ? playHintId : null"
+      class="flex items-center gap-2 px-4 py-2.5 bg-accent-500 text-text-primary rounded-lg hover:bg-accent-400 transition-colors text-sm font-medium shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
     >
-      <mat-icon class="!text-lg !w-[18px] !h-[18px] !leading-[18px]">play_arrow</mat-icon>
+      <mat-icon aria-hidden="true" class="!text-lg !w-[18px] !h-[18px] !leading-[18px]"
+        >play_arrow</mat-icon
+      >
       Play
     </button>
+    <!-- Почему Play недоступна: disabled-кнопка молчит. Подсказку не показываем, пока
+         карточки грузятся или не загрузились — «добавьте 10» там было бы неправдой. -->
+    @if (showPlayHint()) {
+      <span [id]="playHintId" class="text-xs text-text-muted">Add at least 10 cards to play</span>
+    }
     <mat-menu #playMenu="matMenu">
       <button mat-menu-item (click)="onPlayModeFirst()">Mode First</button>
       <button mat-menu-item (click)="onPlayModeSecond()">Mode Second</button>
@@ -19,12 +27,13 @@
     <!-- Пока список не загружен, добавлять нельзя: ответ загрузки перезапишет
          стор и только что созданная карточка пропала бы с экрана. -->
     <button
+      #addButton
       type="button"
       [disabled]="cardsService.isLoading() || cardsService.hasError()"
       (click)="onAddCard()"
       class="flex items-center gap-2 px-4 py-2.5 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors text-sm font-medium shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
     >
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
       </svg>
       Add Card
@@ -36,69 +45,93 @@
      иначе смена состояния не была бы объявлена скринридером (WCAG 4.1.3). -->
 <div role="status" aria-live="polite" class="sr-only">{{ statusMessage() }}</div>
 
-@if (cardsService.isLoading()) {
-  <div class="flex flex-col items-center justify-center gap-3 py-16">
-    <mat-spinner [diameter]="40" aria-hidden="true" />
-    <p class="text-text-muted text-sm">Loading cards…</p>
-  </div>
-} @else if (cardsService.hasError()) {
-  <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6 flex flex-col gap-3">
-    <p class="text-text-secondary text-sm">
-      Couldn't load cards. Check your connection and try again.
-    </p>
-    <div>
-      <button mat-flat-button color="primary" (click)="onRetry()">Retry</button>
+<!-- Контейнер результата переживает смены состояний: после Retry кнопка уничтожается,
+     и фокус переносится сюда (см. onRetry), а не теряется в body. -->
+<div #results tabindex="-1" class="outline-none">
+  @if (cardsService.isLoading()) {
+    <div class="flex flex-col items-center justify-center gap-3 py-16">
+      <mat-spinner [diameter]="40" aria-hidden="true" />
+      <p class="text-text-muted text-sm">Loading cards…</p>
     </div>
-  </div>
-} @else if (isEmpty()) {
-  <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6">
-    <p class="text-text-secondary text-sm">No cards yet. Click "Add Card" to create one.</p>
-  </div>
-} @else {
-  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-    @for (entry of cardsService.cards() | keyvalue; track entry.key) {
-      <div
-        class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-5 flex flex-col relative"
-      >
-        <button
-          mat-icon-button
-          [attr.aria-label]="'Edit card ' + entry.value.title"
-          (click)="onEditCard(entry.key, entry.value)"
-          class="!absolute !top-2 !right-12 !text-text-muted hover:!text-primary-500"
+  } @else if (cardsService.hasError()) {
+    <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6 flex flex-col gap-3">
+      <p class="text-text-secondary text-sm">
+        Couldn't load cards. Check your connection and try again.
+      </p>
+      <div>
+        <button type="button" mat-flat-button color="primary" (click)="onRetry()">Retry</button>
+      </div>
+    </div>
+  } @else if (isEmpty()) {
+    <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6">
+      <p class="text-text-secondary text-sm">No cards yet. Click "Add Card" to create one.</p>
+    </div>
+  } @else {
+    <!-- role="list": Safari/VoiceOver перестаёт считать список списком, если у него
+         сброшен list-style (Tailwind preflight). -->
+    <ul role="list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 list-none p-0 m-0">
+      @for (entry of cardsService.cards() | keyvalue; track entry.key) {
+        <li
+          class="min-w-0 bg-bg-card rounded-xl shadow-sm border border-gray-200 p-5 flex flex-col relative"
         >
-          <mat-icon>edit</mat-icon>
-        </button>
-        <button
-          mat-icon-button
-          [attr.aria-label]="'Delete card ' + entry.value.title"
-          (click)="onDeleteCard(entry.key, entry.value.title)"
-          class="!absolute !top-2 !right-2 !text-text-muted hover:!text-danger-500"
-        >
-          <mat-icon>delete_outline</mat-icon>
-        </button>
-        <h3 class="text-base font-bold text-text-primary mb-2 pr-20">{{ entry.value.title }}</h3>
-        <p class="text-sm text-text-secondary flex-1">{{ entry.value.definition }}</p>
+          <!-- Заголовок и definition идут в DOM раньше кнопок: скринридер читает
+               содержимое карточки, а потом действия. Кнопки позиционируются абсолютно. -->
+          <h2
+            class="text-base font-bold text-text-primary mb-2 pr-20 break-words [overflow-wrap:anywhere]"
+          >
+            {{ entry.value.title }}
+          </h2>
+          <p class="text-sm text-text-secondary flex-1 break-words [overflow-wrap:anywhere]">
+            {{ entry.value.definition }}
+          </p>
+          <button
+            #editButton
+            mat-icon-button
+            type="button"
+            [attr.data-id]="entry.key"
+            [attr.aria-label]="'Edit card ' + entry.value.title"
+            (click)="onEditCard(entry.key, entry.value)"
+            class="!absolute !top-2 !right-12 !text-text-muted hover:!text-primary-500"
+          >
+            <mat-icon>edit</mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="'Delete card ' + entry.value.title"
+            (click)="onDeleteCard(entry.key, entry.value.title)"
+            class="!absolute !top-2 !right-2 !text-text-muted hover:!text-danger-500"
+          >
+            <mat-icon>delete_outline</mat-icon>
+          </button>
 
-        @if (entry.value.notes) {
-          <div class="mt-4 border-t border-gray-100 pt-3">
-            <button
-              (click)="toggleNotes(entry.key)"
-              class="flex items-center gap-1 text-xs font-medium text-primary-500 hover:text-primary-600 transition-colors"
-            >
-              <mat-icon class="!text-base">
-                {{ isExpanded(entry.key) ? 'expand_less' : 'expand_more' }}
-              </mat-icon>
-              {{ isExpanded(entry.key) ? 'Hide Notes' : 'Show Notes' }}
-            </button>
+          @if (entry.value.notes) {
+            <div class="mt-4 border-t border-gray-100 pt-3">
+              <button
+                type="button"
+                [attr.aria-expanded]="isExpanded(entry.key)"
+                [attr.aria-controls]="notesId(entry.key)"
+                (click)="toggleNotes(entry.key)"
+                class="flex items-center gap-1 min-h-6 text-xs font-medium text-primary-500 hover:text-primary-600 transition-colors"
+              >
+                <mat-icon aria-hidden="true" class="!text-base">
+                  {{ isExpanded(entry.key) ? 'expand_less' : 'expand_more' }}
+                </mat-icon>
+                {{ isExpanded(entry.key) ? 'Hide Notes' : 'Show Notes' }}
+              </button>
 
-            @if (isExpanded(entry.key)) {
-              <div class="mt-2 text-xs text-text-muted bg-bg-main rounded-lg p-3">
+              <!-- Блок всегда в DOM (hidden), чтобы aria-controls указывал на существующий id. -->
+              <div
+                [id]="notesId(entry.key)"
+                [hidden]="!isExpanded(entry.key)"
+                class="mt-2 text-xs text-text-muted bg-bg-main rounded-lg p-3 break-words [overflow-wrap:anywhere]"
+              >
                 {{ entry.value.notes }}
               </div>
-            }
-          </div>
-        }
-      </div>
-    }
-  </div>
-}
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>

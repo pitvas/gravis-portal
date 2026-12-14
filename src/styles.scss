@@ -44,6 +44,33 @@ body {
   outline-offset: 2px;
 }
 
+/* Пункты mat-menu (Mode First/Second/Third, Sign out): Material гасит outline
+   (`.mat-mdc-menu-item:focus { outline: 0 }`, специфичность 0,2,0), остаётся лишь
+   бледная заливка ~1.2:1. Класс повторён, чтобы получить 0,3,0 и перебить Material
+   независимо от порядка загрузки стилей. Offset отрицательный: панель меню режет
+   overflow, кольцо снаружи было бы обрезано. */
+.mat-mdc-menu-item.mat-mdc-menu-item:focus-visible {
+  outline: 2px solid var(--color-primary-700);
+  outline-offset: -2px;
+}
+
+/* Единое фокус-кольцо для остальных ссылок и кнопок (Add Category/Card, Play, ссылки
+   категорий, пункты сайдбара, аватар): без него остаётся UA-кольцо в 1px.
+   `:where()` обнуляет специфичность: любое компонентное или Material-правило
+   (кольцо флип-карточки Play, `outline: 0` у пунктов mat-menu, правило выше для
+   `.mat-mdc-button-base`) перебивает это, а оно работает только как значение
+   по умолчанию. */
+/* В `@layer base`: неслойные правила Material/компонентов всё равно сильнее, а
+   утилиты Tailwind (слой выше) тоже могут его переопределить — так ссылка категорий
+   переносит кольцо на ::after (`focus-visible:outline-none`). Неслойное правило
+   перебило бы любую утилиту. */
+@layer base {
+  :where(a, button):focus-visible {
+    outline: 2px solid var(--color-primary-700);
+    outline-offset: 2px;
+  }
+}
+
 /* Программный фокус после навигации (см. services/route-focus.ts): h1/main
    получают его не от пользователя, кольцо вокруг заголовка только мешает. */
 main:focus,
@@ -65,6 +92,8 @@ main h1[tabindex='-1']:focus {
   --color-primary-900: #3b0764;
 
   /* Accent - Green */
+  /* Hover кнопки Play: светлее accent-500, чтобы тёмный текст (text-primary) держал AA (7.64:1) */
+  --color-accent-400: #34d399;
   --color-accent-500: #10b981;
   --color-accent-600: #059669;
 

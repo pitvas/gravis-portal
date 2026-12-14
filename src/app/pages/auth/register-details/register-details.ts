@@ -21,11 +21,11 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { finalize } from 'rxjs';
 import { focusFirstInvalid } from '../../../services/form-focus';
 import { AuthService } from '../../../services/auth';
+import { NotifyService } from '../../../services/notify';
 
 function passwordsMatch(control: AbstractControl): ValidationErrors | null {
   const password = control.get('password')?.value;
@@ -62,7 +62,7 @@ export const confirmPasswordMatcher: ErrorStateMatcher = {
 })
 export class RegisterDetails {
   private readonly router = inject(Router);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly notify = inject(NotifyService);
   private readonly authService = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -112,7 +112,7 @@ export class RegisterDetails {
       )
       .subscribe({
         next: () => {
-          this.snackBar.open('Account created successfully', 'Close', { duration: 5000 });
+          this.notify.success('Account created successfully');
           this.router.navigate(['/category']);
         },
         error: (err) => {
@@ -120,9 +120,9 @@ export class RegisterDetails {
           if (err?.status === 400 && err?.error?.error === 'Email not verified') {
             this.authService.verificationToken.set(null);
             this.authService.emailVerified.set(false);
-            // Уходим на другую страницу — inline-область пропадёт, поэтому snackbar,
-            // но без автозакрытия (WCAG 2.2.1).
-            this.snackBar.open('Verification expired, please confirm your email again', 'Close');
+            // Уходим на другую страницу — inline-область пропадёт, поэтому snackbar;
+            // error() не закрывается сам (WCAG 2.2.1).
+            this.notify.error('Verification expired, please confirm your email again');
             this.router.navigate(['/auth/register/email']);
             return;
           }

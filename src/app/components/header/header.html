@@ -28,7 +28,11 @@
         </svg>
       </button>
     }
-    <div class="hidden md:flex w-8 h-8 rounded-full bg-primary-500 items-center justify-center">
+    <!-- Декоративный круг-логотип: не кнопка, скринридеру нечего сказать -->
+    <div
+      aria-hidden="true"
+      class="hidden md:flex w-8 h-8 rounded-full bg-primary-500 items-center justify-center"
+    >
       <svg
         aria-hidden="true"
         class="w-4 h-4 text-white"
@@ -49,7 +53,11 @@
 
   <div class="flex items-center gap-3 md:gap-4">
     @if (showSearch()) {
-      <div class="relative hidden md:block">
+      <!-- Поиск и колокольчик — заглушки без логики (см. спеку app-shell). Если оставить
+           их доступными, клавиатура и скринридер находят «управление», которое ничего не
+           делает. inert убирает поле из Tab и дерева доступности, aria-hidden — на случай
+           AT без поддержки inert; визуально остаются как в макете. -->
+      <div class="relative hidden md:block" inert aria-hidden="true">
         <input
           type="text"
           placeholder="Search..."
@@ -74,7 +82,8 @@
 
     @if (showNotifications()) {
       <div
-        class="w-9 h-9 rounded-full bg-primary-100 flex items-center justify-center cursor-pointer"
+        aria-hidden="true"
+        class="w-9 h-9 rounded-full bg-primary-100 flex items-center justify-center"
       >
         <svg
           aria-hidden="true"
@@ -98,13 +107,15 @@
         type="button"
         [matMenuTriggerFor]="userMenu"
         class="w-9 h-9 rounded-full bg-primary-500 flex items-center justify-center text-white text-sm font-semibold cursor-pointer border-0"
-        [attr.aria-label]="'Account menu for ' + fullName()"
+        [attr.aria-label]="accountLabel()"
       >
         {{ initial() }}
       </button>
       <mat-menu #userMenu="matMenu">
         @if (user(); as u) {
-          <div class="px-4 py-2 border-b border-gray-200">
+          <!-- Внутри role="menu" допустимы только пункты меню: блок остаётся видимым,
+               но скрыт от AT; имя и email скринридер получает из aria-label аватара. -->
+          <div aria-hidden="true" class="px-4 py-2 border-b border-gray-200">
             <div class="text-sm font-semibold text-text-primary">{{ fullName() }}</div>
             <div class="text-xs text-text-muted">{{ u.email }}</div>
           </div>
