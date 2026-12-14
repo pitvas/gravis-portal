@@ -6,7 +6,7 @@ import {
   ActivatedRouteSnapshot,
   RouterStateSnapshot,
 } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { stubWebStorage } from '../testing/memory-storage';
 import { AuthService } from './auth';
@@ -19,7 +19,7 @@ describe('auth guards', () => {
   beforeEach(() => {
     stubWebStorage();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     auth = TestBed.inject(AuthService);
     router = TestBed.inject(Router);

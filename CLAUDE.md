@@ -1,6 +1,6 @@
 # gravis-portal
 
-SPA для изучения слов карточками: категории → карточки → режим игры. Angular 21
+SPA для изучения слов карточками: категории → карточки → режим игры. Angular 22
 (standalone, signals), Angular Material, Tailwind 4. Backend — соседний репозиторий
 `../gravis-api` (Express + MongoDB).
 
@@ -16,6 +16,7 @@ SPA для изучения слов карточками: категории �
 - `npm run check` — lint + тесты + сборка; `npm run format` — prettier по `src/`.
 - Husky-хуки: pre-commit = lint-staged (eslint --fix + prettier), pre-push = тесты + `npm run build`.
 - Форматирование — prettier (`.prettierrc`).
+- Node: `.node-version` (24.22.1) и `engines` в package.json — Angular 22 требует Node `^22.22.3 || ^24.15.0 || >=26`; Cloudflare Pages берёт версию из `.node-version`.
 
 ## Архитектура
 
