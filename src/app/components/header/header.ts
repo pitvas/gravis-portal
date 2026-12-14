@@ -54,6 +54,12 @@ export class Header {
     return u ? `${u.firstName} ${u.lastName}` : '';
   });
 
+  // Email вынесен сюда из меню: блок с именем внутри role="menu" скрыт от AT.
+  readonly accountLabel = computed(() => {
+    const u = this.user();
+    return u ? `Account menu for ${this.fullName()} (${u.email})` : 'Account menu';
+  });
+
   readonly isLoggingOut = signal(false);
 
   // После закрытия drawer фокус возвращается на гамбургер, который его открыл.

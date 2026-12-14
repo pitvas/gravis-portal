@@ -1,9 +1,14 @@
+import { ComponentFixture } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { provideHttpClient, withXhr } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { CardsService } from '../../services/cards';
+import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
+import { NotifyService } from '../../services/notify';
 import { PlayDialog } from '../../components/play-dialog/play-dialog';
 import { Cards } from './cards';
 
@@ -45,5 +50,226 @@ describe('Cards: открытие PlayDialog', () => {
     expect(playButton).not.toBeNull();
     expect(config.restoreFocus).toBe(playButton);
     expect(config.data.quiz).toBe(true);
+  });
+});
+
+const API = 'http://localhost:3000/api/cards/c1';
+const makeCards = (n: number, notes = '') =>
+  Object.fromEntries(
+    Array.from({ length: n }, (_, i) => [
+      `k${i}`,
+      { title: `title${i}`, definition: `def${i}`, notes: i === 0 ? notes : '' },
+    ]),
+  );
+
+describe('Cards (страница, доступность)', () => {
+  let fixture: ComponentFixture<Cards>;
+  let component: Cards;
+  let httpMock: HttpTestingController;
+  let open: ReturnType<typeof vi.fn>;
+  let success: ReturnType<typeof vi.fn>;
+  let error: ReturnType<typeof vi.fn>;
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
+  const status = () => el().querySelector('[role="status"]')!.textContent!.trim();
+  const edit = (id: string) => el().querySelector<HTMLElement>(`button[data-id="${id}"]`);
+  const playButton = () => el().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+  const addButton = () =>
+    Array.from(el().querySelectorAll('button')).find((b) => b.textContent!.includes('Add Card'))!;
+
+  async function create(cards: Record<string, unknown> = makeCards(3)): Promise<void> {
+    fixture = TestBed.createComponent(Cards);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    httpMock.expectOne(API).flush(cards);
+    await settle();
+  }
+
+  async function deleteCard(id: string): Promise<void> {
+    component.onDeleteCard(id, id);
+    httpMock.expectOne(`${API}/${id}`).flush({ success: true });
+    await settle();
+  }
+
+  beforeEach(() => {
+    open = vi.fn(() => ({ afterClosed: () => of(true) }));
+    success = vi.fn();
+    error = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+        { provide: MatDialog, useValue: { open } },
+        { provide: NotifyService, useValue: { success, error } },
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: 'c1' })) } },
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  it('карточки — ul[role=list] > li, заголовок h2 идёт в DOM раньше кнопок', async () => {
+    await create();
+    const items = el().querySelectorAll('ul[role="list"] > li');
+    expect(items).toHaveLength(3);
+    const first = items[0];
+    expect(first.querySelector('h3')).toBeNull();
+    const children = Array.from(first.children).map((c) => c.tagName);
+    expect(children.slice(0, 3)).toEqual(['H2', 'P', 'BUTTON']);
+    expect(first.querySelector('h2')!.textContent).toContain('title0');
+  });
+
+  it('длинный текст переносится: break-words у title/definition, min-w-0 у li', async () => {
+    await create(makeCards(1, 'n'));
+    const li = el().querySelector('li')!;
+    expect(li.className).toContain('min-w-0');
+    expect(li.querySelector('h2')!.className).toContain('break-words');
+    expect(li.querySelector('p')!.className).toContain('break-words');
+  });
+
+  describe('Show/Hide Notes', () => {
+    it('type=button, aria-expanded и aria-controls на существующий блок заметок', async () => {
+      await create(makeCards(2, 'my notes'));
+      const toggle = el().querySelector<HTMLButtonElement>('button[aria-controls]')!;
+      expect(toggle.type).toBe('button');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      const panel = el().querySelector<HTMLElement>(`#${toggle.getAttribute('aria-controls')}`)!;
+      expect(panel).not.toBeNull();
+      expect(panel.hidden).toBe(true);
+
+      toggle.click();
+      await settle();
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(panel.hidden).toBe(false);
+      expect(panel.textContent).toContain('my notes');
+      expect(toggle.textContent).toContain('Hide Notes');
+    });
+
+    it('у карточки без notes кнопки нет', async () => {
+      await create(makeCards(2));
+      expect(el().querySelector('button[aria-controls]')).toBeNull();
+    });
+  });
+
+  describe('кнопка Play', () => {
+    it('меньше 10 карточек: disabled, видимая подсказка связана через aria-describedby', async () => {
+      await create(makeCards(9));
+      expect(playButton().disabled).toBe(true);
+      const hint = el().querySelector<HTMLElement>('#play-hint')!;
+      expect(hint.textContent!.trim()).toBe('Add at least 10 cards to play');
+      expect(playButton().getAttribute('aria-describedby')).toBe('play-hint');
+    });
+
+    it('10 карточек: enabled, подсказки и aria-describedby нет', async () => {
+      await create(makeCards(10));
+      expect(playButton().disabled).toBe(false);
+      expect(el().querySelector('#play-hint')).toBeNull();
+      expect(playButton().hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('во время загрузки подсказки нет', () => {
+      fixture = TestBed.createComponent(Cards);
+      fixture.detectChanges();
+      expect(el().querySelector('#play-hint')).toBeNull();
+      httpMock.expectOne(API).flush({});
+    });
+
+    it('тёмный текст на accent-500, hover на accent-400', async () => {
+      await create(makeCards(10));
+      expect(playButton().className).toContain('text-text-primary');
+      expect(playButton().className).toContain('bg-accent-500');
+      expect(playButton().className).toContain('hover:bg-accent-400');
+      expect(playButton().className).not.toContain('text-white');
+    });
+  });
+
+  describe('live-статус', () => {
+    it('1 card loaded / N cards loaded', async () => {
+      await create(makeCards(1));
+      expect(status()).toBe('1 card loaded');
+    });
+
+    it('N cards loaded; add/delete не меняют текст региона', async () => {
+      await create(makeCards(3));
+      expect(status()).toBe('3 cards loaded');
+      TestBed.inject(CardsService).addCardToState('c1', 'new', {
+        title: 'n',
+        definition: 'd',
+        notes: '',
+      });
+      await settle();
+      expect(el().querySelectorAll('li')).toHaveLength(4);
+      expect(status()).toBe('3 cards loaded');
+      await deleteCard('k0');
+      expect(status()).toBe('3 cards loaded');
+    });
+  });
+
+  describe('фокус после удаления', () => {
+    it('переходит на Edit следующей карточки', async () => {
+      await create();
+      edit('k1')!.focus();
+      await deleteCard('k1');
+      expect(edit('k1')).toBeNull();
+      expect(document.activeElement).toBe(edit('k2'));
+    });
+
+    it('удалена последняя — на Edit предыдущей', async () => {
+      await create();
+      await deleteCard('k2');
+      expect(document.activeElement).toBe(edit('k1'));
+    });
+
+    it('список опустел — на Add Card', async () => {
+      await create(makeCards(1));
+      await deleteCard('k0');
+      expect(document.activeElement).toBe(addButton());
+    });
+  });
+
+  it('Retry: type=button, фокус переходит на контейнер результата', async () => {
+    fixture = TestBed.createComponent(Cards);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    httpMock.expectOne(API).flush({}, { status: 500, statusText: 'Server Error' });
+    await settle();
+
+    const retry = el().querySelector<HTMLButtonElement>('button[mat-flat-button]')!;
+    expect(retry.type).toBe('button');
+    retry.focus();
+    retry.click();
+    await settle();
+
+    expect(el().querySelector('button[mat-flat-button]')).toBeNull();
+    expect(document.activeElement).toBe(el().querySelector('div[tabindex="-1"]'));
+    httpMock.expectOne(API).flush(makeCards(1));
+  });
+
+  it('удаление открывает alertdialog с aria-describedby, успех — через notify', async () => {
+    await create();
+    component.onDeleteCard('k0', 'title0');
+    httpMock.expectOne(`${API}/k0`).flush({ success: true });
+    const [dialog, config] = open.mock.calls[0];
+    expect(dialog).toBe(ConfirmDialog);
+    expect(config.role).toBe('alertdialog');
+    expect(config.ariaDescribedBy).toBe('confirm-dialog-message');
+    expect(success).toHaveBeenCalledWith('Card deleted successfully');
+  });
+
+  it('ошибка записи: notify.error (не исчезает сама)', async () => {
+    await create();
+    component.onDeleteCard('k0', 'title0');
+    httpMock.expectOne(`${API}/k0`).flush({}, { status: 500, statusText: 'Server Error' });
+    expect(error).toHaveBeenCalledWith('Failed to delete card');
+  });
+
+  it('иконка «плюс» в Add Card скрыта от скринридера', async () => {
+    await create();
+    expect(addButton().querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
   });
 });

@@ -3,12 +3,13 @@
   <!-- Пока список не загружен, добавлять нельзя: ответ загрузки перезапишет
        стор и только что созданная категория пропала бы с экрана. -->
   <button
+    #addButton
     type="button"
     [disabled]="categoryService.isLoading() || categoryService.hasError()"
     (click)="onAddCategory()"
     class="flex items-center gap-2 px-4 py-2.5 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors text-sm font-medium shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
   >
-    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
     </svg>
     Add Category
@@ -19,59 +20,73 @@
      иначе смена состояния не была бы объявлена скринридером (WCAG 4.1.3). -->
 <div role="status" aria-live="polite" class="sr-only">{{ statusMessage() }}</div>
 
-@if (categoryService.isLoading()) {
-  <div class="flex flex-col items-center justify-center gap-3 py-16">
-    <mat-spinner [diameter]="40" aria-hidden="true" />
-    <p class="text-text-muted text-sm">Loading categories…</p>
-  </div>
-} @else if (categoryService.hasError()) {
-  <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6 flex flex-col gap-3">
-    <p class="text-text-secondary text-sm">
-      Couldn't load categories. Check your connection and try again.
-    </p>
-    <div>
-      <button mat-flat-button color="primary" (click)="onRetry()">Retry</button>
+<!-- Контейнер результата переживает смены состояний: после Retry кнопка уничтожается,
+     и фокус переносится сюда (см. onRetry), а не теряется в body. -->
+<div #results tabindex="-1" class="outline-none">
+  @if (categoryService.isLoading()) {
+    <div class="flex flex-col items-center justify-center gap-3 py-16">
+      <mat-spinner [diameter]="40" aria-hidden="true" />
+      <p class="text-text-muted text-sm">Loading categories…</p>
     </div>
-  </div>
-} @else if (isEmpty()) {
-  <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6">
-    <p class="text-text-secondary text-sm">
-      No categories yet. Click "Add Category" to create one.
-    </p>
-  </div>
-} @else {
-  <div class="grid gap-3">
-    @for (entry of categoryService.categories() | keyvalue; track entry.key) {
-      <!-- Кнопки — соседи ссылки, а не её потомки: интерактивный элемент внутри
-           <a> невалиден по HTML и ломает клавиатурную навигацию. Раньше это
-           обходилось через preventDefault/stopPropagation в обработчиках. -->
-      <div
-        class="flex items-center gap-3 bg-bg-card rounded-xl shadow-sm border border-gray-200 px-5 py-4 hover:border-primary-300 transition-colors"
-      >
-        <a
-          [routerLink]="['/category', entry.key, 'cards']"
-          class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer"
-        >
-          <mat-icon class="text-primary-500">folder_open</mat-icon>
-          <span class="text-sm font-medium text-text-primary truncate">{{ entry.value.name }}</span>
-        </a>
-        <button
-          mat-icon-button
-          [attr.aria-label]="'Edit category ' + entry.value.name"
-          (click)="onEditCategory(entry.key, entry.value.name)"
-          class="!text-text-muted hover:!text-primary-500"
-        >
-          <mat-icon>edit</mat-icon>
-        </button>
-        <button
-          mat-icon-button
-          [attr.aria-label]="'Delete category ' + entry.value.name"
-          (click)="onDeleteCategory(entry.key, entry.value.name)"
-          class="!text-text-muted hover:!text-danger-500"
-        >
-          <mat-icon>delete_outline</mat-icon>
-        </button>
+  } @else if (categoryService.hasError()) {
+    <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6 flex flex-col gap-3">
+      <p class="text-text-secondary text-sm">
+        Couldn't load categories. Check your connection and try again.
+      </p>
+      <div>
+        <button type="button" mat-flat-button color="primary" (click)="onRetry()">Retry</button>
       </div>
-    }
-  </div>
-}
+    </div>
+  } @else if (isEmpty()) {
+    <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6">
+      <p class="text-text-secondary text-sm">
+        No categories yet. Click "Add Category" to create one.
+      </p>
+    </div>
+  } @else {
+    <!-- role="list": Safari/VoiceOver перестаёт считать список списком, если у него
+         сброшен list-style (Tailwind preflight). -->
+    <ul role="list" class="grid gap-3 list-none p-0 m-0">
+      @for (entry of categoryService.categories() | keyvalue; track entry.key) {
+        <!-- Кнопки — соседи ссылки, а не её потомки: интерактивный элемент внутри
+             <a> невалиден по HTML. Зона нажатия — вся строка (stretched link: ::after
+             ссылки растягивается на строку, и фокус-кольцо рисуется на нём же, чтобы
+             обводить всю строку, а не только текст), а кнопки подняты над ним через z-10. -->
+        <li
+          class="relative flex items-center gap-3 bg-bg-card rounded-xl shadow-sm border border-gray-200 px-5 py-4 hover:border-primary-300 transition-colors"
+        >
+          <a
+            #rowLink
+            [attr.data-id]="entry.key"
+            [routerLink]="['/category', entry.key, 'cards']"
+            class="flex items-center gap-3 flex-1 min-w-0 after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:outline-none focus-visible:after:outline-solid focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-primary-700"
+          >
+            <mat-icon class="shrink-0 text-primary-500" aria-hidden="true">folder_open</mat-icon>
+            <span
+              class="min-w-0 text-sm font-medium text-text-primary break-words [overflow-wrap:anywhere]"
+              >{{ entry.value.name }}</span
+            >
+          </a>
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="'Edit category ' + entry.value.name"
+            (click)="onEditCategory(entry.key, entry.value.name)"
+            class="relative z-10 shrink-0 !text-text-muted hover:!text-primary-500"
+          >
+            <mat-icon>edit</mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="'Delete category ' + entry.value.name"
+            (click)="onDeleteCategory(entry.key, entry.value.name)"
+            class="relative z-10 shrink-0 !text-text-muted hover:!text-danger-500"
+          >
+            <mat-icon>delete_outline</mat-icon>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</div>
