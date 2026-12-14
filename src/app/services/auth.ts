@@ -33,6 +33,18 @@ export class AuthService {
   // Промежуточное состояние двухшагового регистра.
   pendingEmail = signal('');
 
+  // Одноразовый токен подтверждения e-mail из verify-code. Нужен register, чтобы
+  // API убедился: регистрируется тот же клиент, что ввёл код (иначе знающий чужой
+  // e-mail мог бы занять его, пока владелец на шаге details). Только в памяти —
+  // как и access-токен, не в localStorage/sessionStorage.
+  verificationToken = signal<string | null>(null);
+
+  // Факт «email подтверждён» отдельно от токена: на время выкладки старый API токен
+  // не возвращает (verified: true без verificationToken), а флоу должен работать
+  // с обеими версиями API. Проверку токена делает API, поэтому портал от этого
+  // не менее безопасен. После выкладки нового API ветка «verified без токена» не срабатывает.
+  emailVerified = signal(false);
+
   // Access-токен хранится в памяти (не localStorage) — JS других вкладок
   // его не читает. При перезагрузке восстанавливается через /refresh (cookie).
   token = signal<string | null>(null);
@@ -66,6 +78,9 @@ export class AuthService {
 
   sendCode(email: string): Observable<{ success: boolean }> {
     this.pendingEmail.set(email);
+    // Новая регистрация с шага email: старое подтверждение к новому адресу не относится.
+    this.verificationToken.set(null);
+    this.emailVerified.set(false);
     return this.http.post<{ success: boolean }>(
       `${API_URL}/send-code`,
       { email },
@@ -73,15 +88,22 @@ export class AuthService {
     );
   }
 
-  verifyCode(code: string): Observable<{ verified: boolean }> {
-    return this.http.post<{ verified: boolean }>(
-      `${API_URL}/verify-code`,
-      {
-        email: this.pendingEmail(),
-        code,
-      },
-      { withCredentials: true },
-    );
+  verifyCode(code: string): Observable<{ verified: boolean; verificationToken?: string }> {
+    return this.http
+      .post<{ verified: boolean; verificationToken?: string }>(
+        `${API_URL}/verify-code`,
+        {
+          email: this.pendingEmail(),
+          code,
+        },
+        { withCredentials: true },
+      )
+      .pipe(
+        tap((res) => {
+          this.emailVerified.set(res.verified);
+          this.verificationToken.set(res.verified ? (res.verificationToken ?? null) : null);
+        }),
+      );
   }
 
   register(details: RegisterDetails): Observable<AuthResponse> {
@@ -91,6 +113,8 @@ export class AuthService {
         {
           email: this.pendingEmail(),
           ...details,
+          // Без токена (старый API) поле не отправляем вовсе.
+          ...(this.verificationToken() ? { verificationToken: this.verificationToken() } : {}),
         },
         { withCredentials: true },
       )
@@ -124,6 +148,8 @@ export class AuthService {
     this.token.set(null);
     this.currentUser.set(null);
     this.pendingEmail.set('');
+    this.verificationToken.set(null);
+    this.emailVerified.set(false);
     localStorage.removeItem(USER_KEY);
   }
 
@@ -132,6 +158,8 @@ export class AuthService {
     this.currentUser.set(res.user);
     localStorage.setItem(USER_KEY, JSON.stringify(res.user));
     this.pendingEmail.set('');
+    this.verificationToken.set(null);
+    this.emailVerified.set(false);
   }
 }
 

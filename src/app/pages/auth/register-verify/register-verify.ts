@@ -46,6 +46,8 @@ export class RegisterVerify {
       )
       .subscribe({
         next: (res) => {
+          // Состояние (emailVerified, токен если пришёл) уже сохранено в AuthService
+          // (tap в verifyCode). verified без токена — старый API на время выкладки.
           if (res.verified) {
             this.router.navigate(['/auth/register/details']);
           } else {

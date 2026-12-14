@@ -78,6 +78,16 @@ export class RegisterDetails {
           this.router.navigate(['/category']);
         },
         error: (err) => {
+          // Токен одноразовый/с TTL: после этой ошибки он бесполезен, подтверждаем заново.
+          if (err?.status === 400 && err?.error?.error === 'Email not verified') {
+            this.authService.verificationToken.set(null);
+            this.authService.emailVerified.set(false);
+            this.snackBar.open('Verification expired, please confirm your email again', 'Close', {
+              duration: 4000,
+            });
+            this.router.navigate(['/auth/register/email']);
+            return;
+          }
           const message = err?.error?.error ?? 'Failed to create account';
           this.snackBar.open(message, 'Close', { duration: 3000 });
         },
