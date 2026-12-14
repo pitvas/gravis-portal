@@ -64,14 +64,18 @@ body {
   /* Text */
   --color-text-primary: #1f2937;
   --color-text-secondary: #6b7280;
-  --color-text-muted: #9ca3af;
+  --color-text-muted: #6b7280;
 
   /* Danger */
   --color-danger-500: #ef4444;
 
   /* Success */
   --color-success-500: #22c55e;
+  /* Для текста и иконок статуса: AA на белом и на bg-green-50 */
+  --color-success-700: #15803d;
 
   /* Error */
   --color-error-500: #ef4444;
+  /* Для текста и иконок статуса: AA на белом и на bg-red-50 */
+  --color-error-700: #b91c1c;
 }

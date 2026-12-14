@@ -4,12 +4,21 @@
   <div class="flex items-center gap-3">
     @if (showMenuButton()) {
       <button
+        #menuButton
         type="button"
         (click)="menuToggle.emit()"
+        [attr.aria-expanded]="menuExpanded()"
+        [attr.aria-controls]="menuControls()"
         class="md:hidden w-9 h-9 rounded-lg flex items-center justify-center text-text-secondary hover:bg-gray-100 border-0 bg-transparent cursor-pointer"
         aria-label="Toggle navigation menu"
       >
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg
+          aria-hidden="true"
+          class="w-5 h-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
           <path
             stroke-linecap="round"
             stroke-linejoin="round"
@@ -20,7 +29,13 @@
       </button>
     }
     <div class="hidden md:flex w-8 h-8 rounded-full bg-primary-500 items-center justify-center">
-      <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg
+        aria-hidden="true"
+        class="w-4 h-4 text-white"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
         <path
           stroke-linecap="round"
           stroke-linejoin="round"
@@ -41,6 +56,7 @@
           class="pl-10 pr-4 py-2 rounded-lg bg-bg-main border border-gray-200 text-sm text-text-secondary focus:outline-none focus:border-primary-500 w-48 lg:w-64"
         />
         <svg
+          aria-hidden="true"
           class="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2"
           fill="none"
           stroke="currentColor"
@@ -60,7 +76,13 @@
       <div
         class="w-9 h-9 rounded-full bg-primary-100 flex items-center justify-center cursor-pointer"
       >
-        <svg class="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg
+          aria-hidden="true"
+          class="w-5 h-5 text-primary-500"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
           <path
             stroke-linecap="round"
             stroke-linejoin="round"

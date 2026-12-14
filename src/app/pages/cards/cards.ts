@@ -3,9 +3,11 @@ import {
   Component,
   DestroyRef,
   computed,
+  ElementRef,
   inject,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -38,6 +40,8 @@ export class Cards implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
   readonly cardsService = inject(CardsService);
+
+  private readonly playButton = viewChild<ElementRef<HTMLElement>>('playButton');
 
   readonly categoryId = signal('');
   readonly expandedCards = signal<ReadonlySet<string>>(new Set());
@@ -185,6 +189,9 @@ export class Cards implements OnInit {
       width: '90vw',
       maxWidth: '500px',
       data: { cards: Object.values(this.cardsService.cards()), ...mode },
+      // Диалог открывается из mat-menu: «предыдущий активный» элемент (пункт меню)
+      // уже уничтожен, поэтому возвращаем фокус на кнопку Play явно.
+      restoreFocus: this.playButton()?.nativeElement ?? true,
     });
   }
 }
