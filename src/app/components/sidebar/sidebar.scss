@@ -6,3 +6,38 @@
     background-color: var(--color-primary-600) !important;
   }
 }
+
+/* Visibility нельзя анимировать «как есть»: с transition-[visibility] в первый кадр
+   перехода hidden→visible элемент ещё hidden, и focus() из afterNextRender
+   игнорируется. Поэтому при открытии visibility включается сразу (в transition её
+   нет), а при закрытии выключается с задержкой на длину анимации выезда. */
+.drawer {
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition:
+    transform 200ms,
+    visibility 0s linear 200ms;
+}
+
+.drawer-open {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform 200ms;
+}
+
+/* На md+ сайдбар статичен и виден всегда. */
+@media (min-width: 768px) {
+  .drawer,
+  .drawer-open {
+    transform: none;
+    visibility: visible;
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawer-open {
+    transition: none;
+  }
+}

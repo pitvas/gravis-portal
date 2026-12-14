@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -30,6 +32,10 @@ export class Header {
   // Кнопку-гамбургер показываем только там, где есть сайдбар (MainLayout).
   readonly showMenuButton = input(false);
   readonly menuToggle = output<void>();
+  // Состояние drawer и id сайдбара отдаёт MainLayout — для aria-expanded/aria-controls.
+  readonly menuExpanded = input(false);
+  readonly menuControls = input<string | null>(null);
+  private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
 
   // Поиск, уведомления и меню аккаунта бессмысленны до логина —
   // в AuthLayout их не показываем.
@@ -49,6 +55,11 @@ export class Header {
   });
 
   readonly isLoggingOut = signal(false);
+
+  // После закрытия drawer фокус возвращается на гамбургер, который его открыл.
+  focusMenuButton(): void {
+    this.menuButton()?.nativeElement.focus();
+  }
 
   onLogout(): void {
     if (this.isLoggingOut()) return;

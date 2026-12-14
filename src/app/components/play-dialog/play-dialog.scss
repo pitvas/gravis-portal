@@ -1,14 +1,43 @@
+// Карточка растёт по самому длинному содержимому, 3:1 — минимум (aspect-ratio
+// не мешает росту, пока min-height: auto). Обе стороны лежат в одной grid-ячейке
+// вместо absolute, иначе длинный definition обрезается.
 .card-container {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   perspective: 1000px;
   width: 100%;
   aspect-ratio: 3 / 1;
+}
+
+// Флип-карточка — нативная кнопка: сбрасываем стили кнопки.
+.card-button {
+  box-sizing: border-box;
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
   cursor: pointer;
+  border-radius: 16px;
+
+  // Outline самой кнопки перекрывается сторонами в 3D-контексте (preserve-3d), поэтому
+  // кольцо рисуем на самих сторонах и внутрь — чтобы его не резал скроллер mat-dialog-content.
+  &:focus-visible {
+    outline: none;
+
+    .card-front,
+    .card-back {
+      outline: 3px solid var(--color-primary-500, #7c3aed);
+      outline-offset: -2px;
+    }
+  }
 }
 
 .card-inner {
-  position: relative;
-  width: 100%;
-  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   transition: transform 0.6s;
   transform-style: preserve-3d;
 
@@ -23,9 +52,10 @@
 
 .card-front,
 .card-back {
-  position: absolute;
-  width: 100%;
-  height: 100%;
+  grid-area: 1 / 1;
+  position: relative;
+  min-width: 0;
+  box-sizing: border-box;
   backface-visibility: hidden;
   display: flex;
   align-items: center;
@@ -36,6 +66,24 @@
   background: var(--color-bg-card, #ffffff);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   text-align: center;
+  overflow-wrap: anywhere;
+}
+
+// Квиз: definition и результат лежат в одной ячейке, высоту задаёт большее из них.
+.quiz-face {
+  display: grid;
+  place-items: center;
+}
+
+.quiz-layer {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.results-scroll:focus-visible {
+  outline: 3px solid var(--color-primary-500, #7c3aed);
+  outline-offset: -3px;
+  border-radius: 8px;
 }
 
 .card-back {
@@ -87,5 +135,19 @@
   100% {
     transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(0);
     opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-inner {
+    transition: none;
+  }
+
+  .animate-success {
+    animation: none;
+  }
+
+  .confetti-container {
+    display: none;
   }
 }

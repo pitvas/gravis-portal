@@ -1,16 +1,25 @@
 <h2 mat-dialog-title>Play Mode</h2>
 
 <mat-dialog-content class="flex flex-col items-center">
+  <!-- Одна live-область на диалог, рендерится всегда: иначе первое изменение не объявится -->
+  <p class="sr-only" role="status">{{ announcement() }}</p>
+
   @if (quiz) {
     @if (showResults()) {
       <div class="w-full">
-        <div class="flex justify-center gap-6 mb-4">
+        <h3 #resultsTitle tabindex="-1" class="text-center text-lg font-semibold mb-3 outline-none">
+          Results<span class="sr-only">
+            : {{ correctCount() }} correct, {{ wrongCount() }} wrong,
+            {{ answers().length }} total</span
+          >
+        </h3>
+        <div class="flex justify-center gap-6 mb-4" aria-hidden="true">
           <div class="flex flex-col items-center">
-            <span class="text-3xl font-bold !text-success-500">{{ correctCount() }}</span>
+            <span class="text-3xl font-bold !text-success-700">{{ correctCount() }}</span>
             <span class="text-sm text-text-muted">Correct</span>
           </div>
           <div class="flex flex-col items-center">
-            <span class="text-3xl font-bold !text-error-500">{{ wrongCount() }}</span>
+            <span class="text-3xl font-bold !text-error-700">{{ wrongCount() }}</span>
             <span class="text-sm text-text-muted">Wrong</span>
           </div>
           <div class="flex flex-col items-center">
@@ -19,37 +28,62 @@
           </div>
         </div>
 
-        <div class="flex flex-col gap-2 max-h-60 overflow-y-auto">
-          @for (a of answers(); track $index) {
-            <div
-              class="flex items-center gap-3 px-3 py-2 rounded-lg"
-              [class]="a.correct ? 'bg-green-50' : 'bg-red-50'"
-            >
-              <mat-icon [class]="a.correct ? '!text-success-500' : '!text-error-500'">
-                {{ a.correct ? 'check_circle' : 'cancel' }}
-              </mat-icon>
-              <div class="flex-1 min-w-0">
-                <p class="text-sm font-medium text-text-primary truncate">
-                  {{ a.card.definition }}
-                </p>
-                <div class="flex gap-2 text-xs">
-                  @if (!a.correct) {
-                    <span class="!text-error-500 line-through">{{ a.userAnswer }}</span>
-                    <span class="!text-success-500">{{ a.card.title }}</span>
-                  } @else {
-                    <span class="!text-success-500">{{ a.userAnswer }}</span>
-                  }
+        <!-- Скроллируемая область должна иметь имя и быть доступной с клавиатуры -->
+        <div
+          role="region"
+          aria-label="Answers"
+          tabindex="0"
+          class="results-scroll max-h-60 overflow-y-auto"
+        >
+          <ul class="list-none p-0 m-0 flex flex-col gap-2">
+            @for (a of answers(); track $index) {
+              <li
+                class="flex items-center gap-3 px-3 py-2 rounded-lg"
+                [class]="a.correct ? 'bg-green-50' : 'bg-red-50'"
+              >
+                <mat-icon [class]="a.correct ? '!text-success-700' : '!text-error-700'">
+                  {{ a.correct ? 'check_circle' : 'cancel' }}
+                </mat-icon>
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-medium text-text-primary truncate">
+                    {{ a.card.definition }}
+                  </p>
+                  <span class="sr-only">
+                    @if (a.correct) {
+                      Correct. Answer: {{ a.card.title }}
+                    } @else {
+                      Wrong. Your answer: {{ a.userAnswer }}. Correct answer: {{ a.card.title }}
+                    }
+                  </span>
+                  <!-- Визуальная копия статуса скрыта от скринридера: его читает sr-only текст выше -->
+                  <div class="flex gap-2 text-xs" aria-hidden="true">
+                    @if (!a.correct) {
+                      <span class="!text-error-700 line-through">{{ a.userAnswer }}</span>
+                      <span class="!text-success-700">{{ a.card.title }}</span>
+                    } @else {
+                      <span class="!text-success-700">{{ a.userAnswer }}</span>
+                    }
+                  </div>
                 </div>
-              </div>
-            </div>
-          }
+              </li>
+            }
+          </ul>
         </div>
       </div>
     } @else {
-      <div class="card-container cursor-default relative">
-        <div class="card-front !relative">
+      <div class="card-container cursor-default">
+        <!-- Definition остаётся в той же grid-ячейке (невидимым) после проверки, а результат
+             кладётся поверх: высота карточки не меняется и поле с кнопками не прыгает -->
+        <div class="card-front quiz-face">
+          <span
+            id="quiz-definition"
+            class="quiz-layer text-lg text-text-secondary"
+            [class.invisible]="checked()"
+            [attr.aria-hidden]="checked() ? 'true' : null"
+            >{{ currentCard()?.definition }}</span
+          >
           @if (showSuccess()) {
-            <span class="text-2xl font-bold !text-success-500 animate-success">{{
+            <span class="quiz-layer text-2xl font-bold !text-success-700 animate-success">{{
               currentCard()?.title
             }}</span>
             <div class="confetti-container">
@@ -65,11 +99,9 @@
               }
             </div>
           } @else if (showFail()) {
-            <span class="text-2xl font-bold !text-error-500 animate-success">{{
+            <span class="quiz-layer text-2xl font-bold !text-error-700 animate-success">{{
               currentCard()?.title
             }}</span>
-          } @else {
-            <span class="text-lg text-text-secondary">{{ currentCard()?.definition }}</span>
           }
         </div>
       </div>
@@ -77,17 +109,21 @@
       <div class="mt-4 w-full">
         <mat-form-field appearance="outline" class="w-full">
           <mat-label>Enter title</mat-label>
+          <!-- readonly, а не disabled: disabled выбрасывает фокус в body -->
           <input
+            #answerInput
             matInput
+            aria-describedby="quiz-definition"
             [value]="userInput()"
             (input)="onInput($event)"
+            (keydown.enter)="onEnter($event)"
             placeholder="Type your answer"
-            [disabled]="checked()"
+            [readonly]="checked()"
           />
           <mat-icon
             matSuffix
             [class]="
-              checked() ? (showSuccess() ? '!text-success-500' : '!text-error-500') : '!invisible'
+              checked() ? (showSuccess() ? '!text-success-700' : '!text-error-700') : '!invisible'
             "
           >
             {{ checked() ? (showSuccess() ? 'check_circle' : 'cancel') : 'cancel' }}
@@ -98,24 +134,30 @@
       <p class="text-sm font-medium text-text-secondary mt-1 text-center w-full">{{ counter() }}</p>
     }
   } @else {
-    <!-- Переворот карточки сейчас только мышью; клавиатурная доступность изменит поведение/UI — отдельная задача -->
-    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
-    <div class="card-container" (click)="flip()">
-      <div
+    <button
+      type="button"
+      class="card-container card-button"
+      aria-describedby="flip-hint"
+      (click)="flip()"
+    >
+      <span
         class="card-inner"
         [class.flipped]="isFlipped()"
         [class.no-transition]="skipTransition()"
       >
-        <div class="card-front">
+        <!-- Скрытая сторона не читается скринридером; новый текст объявляет live-область -->
+        <span class="card-front" [attr.aria-hidden]="isFlipped() ? 'true' : null">
           <span class="text-2xl font-bold text-text-primary">{{ frontText() }}</span>
-        </div>
-        <div class="card-back">
+        </span>
+        <span class="card-back" [attr.aria-hidden]="isFlipped() ? null : 'true'">
           <span class="text-lg text-text-secondary">{{ backText() }}</span>
-        </div>
-      </div>
-    </div>
+        </span>
+      </span>
+    </button>
 
-    <p class="text-sm text-text-muted mt-3 text-center w-full">Click the card to flip</p>
+    <p id="flip-hint" class="text-sm text-text-muted mt-3 text-center w-full">
+      Click the card to flip
+    </p>
     <p class="text-sm font-medium text-text-secondary mt-1 text-center w-full">{{ counter() }}</p>
   }
 </mat-dialog-content>
@@ -144,8 +186,9 @@
           <button mat-flat-button color="primary" (click)="retry()">Retry</button>
         }
       } @else {
-        <button mat-button (click)="back()" [disabled]="isFirst()">Back</button>
-        <button mat-button (click)="next()" [disabled]="isLast()">Next</button>
+        <!-- disabledInteractive: кнопка остаётся фокусируемой (aria-disabled), иначе фокус теряется -->
+        <button mat-button disabledInteractive (click)="back()" [disabled]="isFirst()">Back</button>
+        <button mat-button disabledInteractive (click)="next()" [disabled]="isLast()">Next</button>
       }
     </div>
   </div>
