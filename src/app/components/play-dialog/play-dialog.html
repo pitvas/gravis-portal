@@ -14,19 +14,24 @@
             <span class="text-sm text-text-muted">Wrong</span>
           </div>
           <div class="flex flex-col items-center">
-            <span class="text-3xl font-bold text-text-primary">{{ answers.length }}</span>
+            <span class="text-3xl font-bold text-text-primary">{{ answers().length }}</span>
             <span class="text-sm text-text-muted">Total</span>
           </div>
         </div>
 
         <div class="flex flex-col gap-2 max-h-60 overflow-y-auto">
-          @for (a of answers; track $index) {
-            <div class="flex items-center gap-3 px-3 py-2 rounded-lg" [class]="a.correct ? 'bg-green-50' : 'bg-red-50'">
+          @for (a of answers(); track $index) {
+            <div
+              class="flex items-center gap-3 px-3 py-2 rounded-lg"
+              [class]="a.correct ? 'bg-green-50' : 'bg-red-50'"
+            >
               <mat-icon [class]="a.correct ? '!text-success-500' : '!text-error-500'">
                 {{ a.correct ? 'check_circle' : 'cancel' }}
               </mat-icon>
               <div class="flex-1 min-w-0">
-                <p class="text-sm font-medium text-text-primary truncate">{{ a.card.definition }}</p>
+                <p class="text-sm font-medium text-text-primary truncate">
+                  {{ a.card.definition }}
+                </p>
                 <div class="flex gap-2 text-xs">
                   @if (!a.correct) {
                     <span class="!text-error-500 line-through">{{ a.userAnswer }}</span>
@@ -44,9 +49,11 @@
       <div class="card-container cursor-default relative">
         <div class="card-front !relative">
           @if (showSuccess()) {
-            <span class="text-2xl font-bold !text-success-500 animate-success">{{ currentCard().title }}</span>
+            <span class="text-2xl font-bold !text-success-500 animate-success">{{
+              currentCard()?.title
+            }}</span>
             <div class="confetti-container">
-              @for (c of confetti; track $index) {
+              @for (c of confetti(); track $index) {
                 <div
                   class="confetti-piece"
                   [style.--tx]="c.x + 'px'"
@@ -58,9 +65,11 @@
               }
             </div>
           } @else if (showFail()) {
-            <span class="text-2xl font-bold !text-error-500 animate-success">{{ currentCard().title }}</span>
+            <span class="text-2xl font-bold !text-error-500 animate-success">{{
+              currentCard()?.title
+            }}</span>
           } @else {
-            <span class="text-lg text-text-secondary">{{ currentCard().definition }}</span>
+            <span class="text-lg text-text-secondary">{{ currentCard()?.definition }}</span>
           }
         </div>
       </div>
@@ -68,8 +77,19 @@
       <div class="mt-4 w-full">
         <mat-form-field appearance="outline" class="w-full">
           <mat-label>Enter title</mat-label>
-          <input matInput [value]="userInput()" (input)="onInput($event)" placeholder="Type your answer" [disabled]="checked()" />
-          <mat-icon matSuffix [class]="checked() ? (showSuccess() ? '!text-success-500' : '!text-error-500') : '!invisible'">
+          <input
+            matInput
+            [value]="userInput()"
+            (input)="onInput($event)"
+            placeholder="Type your answer"
+            [disabled]="checked()"
+          />
+          <mat-icon
+            matSuffix
+            [class]="
+              checked() ? (showSuccess() ? '!text-success-500' : '!text-error-500') : '!invisible'
+            "
+          >
             {{ checked() ? (showSuccess() ? 'check_circle' : 'cancel') : 'cancel' }}
           </mat-icon>
         </mat-form-field>
@@ -79,7 +99,11 @@
     }
   } @else {
     <div class="card-container" (click)="flip()">
-      <div class="card-inner" [class.flipped]="isFlipped()" [class.no-transition]="skipTransition()">
+      <div
+        class="card-inner"
+        [class.flipped]="isFlipped()"
+        [class.no-transition]="skipTransition()"
+      >
         <div class="card-front">
           <span class="text-2xl font-bold text-text-primary">{{ frontText() }}</span>
         </div>
@@ -101,7 +125,14 @@
       @if (quiz) {
         @if (!showResults()) {
           @if (!checked()) {
-            <button mat-flat-button color="primary" (click)="check()" [disabled]="!userInput().trim()">Check</button>
+            <button
+              mat-flat-button
+              color="primary"
+              (click)="check()"
+              [disabled]="!userInput().trim()"
+            >
+              Check
+            </button>
           } @else if (isLast()) {
             <button mat-flat-button color="primary" (click)="finish()">Finish</button>
           } @else {

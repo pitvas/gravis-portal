@@ -1,4 +1,5 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
@@ -17,36 +18,36 @@ import { Card } from '../../services/cards';
   ],
   templateUrl: './add-card-dialog.html',
   styleUrl: './add-card-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AddCardDialog implements OnInit {
-  data = inject<Card | null>(MAT_DIALOG_DATA, { optional: true });
+export class AddCardDialog {
+  // Диалог открывается и на создание (data отсутствует), и на редактирование.
+  private readonly data = inject<Card | null>(MAT_DIALOG_DATA, { optional: true });
 
-  form = new FormGroup({
-    title: new FormControl('', Validators.required),
-    definition: new FormControl('', Validators.required),
-    notes: new FormControl(''),
+  readonly isEditMode = this.data !== null;
+
+  readonly form = new FormGroup({
+    title: new FormControl(this.data?.title ?? '', Validators.required),
+    definition: new FormControl(this.data?.definition ?? '', Validators.required),
+    notes: new FormControl(this.data?.notes ?? ''),
   });
 
-  isEditMode = signal(false);
-  isValid = signal(false);
+  // Состояние формы отражаем сигналами, а не ручным пересчётом по (input):
+  // так значение и валидность обновляются при любом изменении контрола,
+  // включая программное, и не зависят от того, всплыло ли DOM-событие.
+  private readonly status = toSignal(this.form.statusChanges, { initialValue: this.form.status });
+  private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.value });
 
-  ngOnInit(): void {
-    if (this.data) {
-      this.isEditMode.set(true);
-      this.form.patchValue(this.data);
-      this.isValid.set(this.form.valid);
-    }
-  }
+  readonly isValid = computed(() => this.status() === 'VALID');
 
-  onInput(): void {
-    this.isValid.set(this.form.valid);
-  }
-
-  get result() {
+  // computed кэширует результат — объект не пересоздаётся на каждой проверке
+  // изменений, как это делал прежний геттер.
+  readonly result = computed<Card>(() => {
+    const v = this.value();
     return {
-      title: this.form.value.title || '',
-      definition: this.form.value.definition || '',
-      notes: this.form.value.notes || '',
+      title: v.title ?? '',
+      definition: v.definition ?? '',
+      notes: v.notes ?? '',
     };
-  }
+  });
 }

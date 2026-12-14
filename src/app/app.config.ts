@@ -1,4 +1,9 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners, provideAppInitializer, inject } from '@angular/core';
+import {
+  ApplicationConfig,
+  provideBrowserGlobalErrorListeners,
+  provideAppInitializer,
+  inject,
+} from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 
@@ -15,5 +20,5 @@ export const appConfig: ApplicationConfig = {
     // до того как guards запустят навигацию. Без этого перезагрузка выкидывала бы
     // авторизованного пользователя на /auth/login (токен в памяти пуст после reload).
     provideAppInitializer(() => inject(AuthService).init()),
-  ]
+  ],
 };

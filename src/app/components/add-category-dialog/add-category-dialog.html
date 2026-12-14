@@ -1,9 +1,9 @@
-<h2 mat-dialog-title>{{ isEditMode() ? 'Edit Category' : 'Add Category' }}</h2>
+<h2 mat-dialog-title>{{ isEditMode ? 'Edit Category' : 'Add Category' }}</h2>
 
 <mat-dialog-content>
   <mat-form-field appearance="outline" class="w-full">
     <mat-label>Name</mat-label>
-    <input matInput [formControl]="nameControl" (input)="onInput()" placeholder="Category name" />
+    <input matInput [formControl]="nameControl" placeholder="Category name" />
   </mat-form-field>
 </mat-dialog-content>
 
@@ -15,6 +15,6 @@
     [mat-dialog-close]="nameControl.value"
     [disabled]="!isValid()"
   >
-    {{ isEditMode() ? 'Save' : 'Add' }}
+    {{ isEditMode ? 'Save' : 'Add' }}
   </button>
 </mat-dialog-actions>
