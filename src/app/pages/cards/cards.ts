@@ -20,6 +20,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { filter, tap } from 'rxjs';
 import { CardsService, Card } from '../../services/cards';
@@ -31,10 +32,20 @@ import { NotifyService } from '../../services/notify';
 
 // Играть можно только когда набралось достаточно карточек.
 const MIN_CARDS_TO_PLAY = 10;
+// Задержка появления и скрытия тултипа на Play, мс.
+const PLAY_HINT_DELAY_MS = 1000;
+const PLAY_HINT_TEXT = `Add at least ${MIN_CARDS_TO_PLAY} cards to play`;
 
 @Component({
   selector: 'app-cards',
-  imports: [KeyValuePipe, MatButtonModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule],
+  imports: [
+    KeyValuePipe,
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+  ],
   templateUrl: './cards.html',
   styleUrl: './cards.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,7 +64,7 @@ export class Cards implements OnInit {
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
   private readonly editButtons = viewChildren('editButton', { read: ElementRef<HTMLElement> });
 
-  readonly playHintId = 'play-hint';
+  readonly playHintDelay = PLAY_HINT_DELAY_MS;
 
   readonly categoryId = signal('');
   readonly expandedCards = signal<ReadonlySet<string>>(new Set());
@@ -66,6 +77,10 @@ export class Cards implements OnInit {
   readonly showPlayHint = computed(
     () => !this.cardsService.isLoading() && !this.cardsService.hasError() && !this.canPlay(),
   );
+
+  // Пустое сообщение: MatTooltip не показывается и не вешает aria-describedby, поэтому
+  // скринридер не услышит «добавьте 10» при доступной кнопке или во время загрузки.
+  readonly playHint = computed(() => (this.showPlayHint() ? PLAY_HINT_TEXT : ''));
 
   // Текст для постоянного live-региона — см. комментарий в шаблоне. Число читаем
   // через untracked: сообщение меняется только со статусом загрузки, иначе каждое

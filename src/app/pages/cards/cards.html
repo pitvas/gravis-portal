@@ -5,20 +5,20 @@
       #playButton
       type="button"
       [matMenuTriggerFor]="playMenu"
-      [disabled]="!canPlay()"
-      [attr.aria-describedby]="showPlayHint() ? playHintId : null"
-      class="flex items-center gap-2 px-4 py-2.5 bg-accent-500 text-text-primary rounded-lg hover:bg-accent-400 transition-colors text-sm font-medium shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+      [attr.aria-disabled]="canPlay() ? null : 'true'"
+      [matTooltip]="playHint()"
+      [matTooltipShowDelay]="playHintDelay"
+      [matTooltipHideDelay]="playHintDelay"
+      class="flex items-center gap-2 px-4 py-2.5 bg-accent-500 text-text-primary rounded-lg not-aria-disabled:hover:bg-accent-400 transition-colors text-sm font-medium shadow-sm aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
     >
       <mat-icon aria-hidden="true" class="!text-lg !w-[18px] !h-[18px] !leading-[18px]"
         >play_arrow</mat-icon
       >
       Play
     </button>
-    <!-- Почему Play недоступна: disabled-кнопка молчит. Подсказку не показываем, пока
-         карточки грузятся или не загрузились — «добавьте 10» там было бы неправдой. -->
-    @if (showPlayHint()) {
-      <span [id]="playHintId" class="text-xs text-text-muted">Add at least 10 cards to play</span>
-    }
+    <!-- Почему Play недоступна — в тултипе, а не видимой строкой. Кнопка не disabled, а
+         aria-disabled: у нативно disabled-кнопки нет mouseenter/focus, тултип не показался
+         бы ни мышью, ни с клавиатуры. MatMenuTrigger при aria-disabled меню не открывает. -->
     <mat-menu #playMenu="matMenu">
       <button mat-menu-item (click)="onPlayModeFirst()">Mode First</button>
       <button mat-menu-item (click)="onPlayModeSecond()">Mode Second</button>
