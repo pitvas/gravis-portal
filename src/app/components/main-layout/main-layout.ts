@@ -13,6 +13,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { RouterOutlet } from '@angular/router';
 import { Header } from '../header/header';
 import { Sidebar } from '../sidebar/sidebar';
+import { DIALOG_PROVIDERS } from './dialog-providers';
 
 // Совпадает с breakpoint md в Tailwind: с него сайдбар статичен.
 const DESKTOP_QUERY = '(min-width: 768px)';
@@ -22,6 +23,7 @@ const DESKTOP_QUERY = '(min-width: 768px)';
   imports: [Header, Sidebar, RouterOutlet],
   templateUrl: './main-layout.html',
   styleUrl: './main-layout.scss',
+  providers: DIALOG_PROVIDERS,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainLayout {

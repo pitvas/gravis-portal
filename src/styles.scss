@@ -34,6 +34,23 @@ body {
   padding-top: 8px;
 }
 
+/* Фокус-кольцо кнопок Material: штатная индикация — бледная заливка state layer
+   (~1.2:1), этого мало для WCAG 1.4.11/2.4.7. `.mat-mdc-button-base` — host-класс
+   всех кнопок (text/flat/outlined/icon/fab), `:focus-visible` — только клавиатура.
+   Material сам ставит `outline: none` с одним классом (0,1,0), наш селектор
+   (0,2,0) его перебивает; state layer не трогаем, кольцо идёт поверх. */
+.mat-mdc-button-base:focus-visible {
+  outline: 2px solid var(--color-primary-700);
+  outline-offset: 2px;
+}
+
+/* Программный фокус после навигации (см. services/route-focus.ts): h1/main
+   получают его не от пользователя, кольцо вокруг заголовка только мешает. */
+main:focus,
+main h1[tabindex='-1']:focus {
+  outline: none;
+}
+
 @theme {
   /* Primary - Purple/Violet from gravis.png */
   --color-primary-50: #f5f3ff;

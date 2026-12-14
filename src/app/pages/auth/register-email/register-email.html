@@ -1,38 +1,45 @@
 <div class="w-full max-w-md mx-auto">
   <mat-card>
     <mat-card-header>
-      <mat-card-title>Create your account</mat-card-title>
+      <mat-card-title><h1 tabindex="-1">Create your account</h1></mat-card-title>
       <mat-card-subtitle>Enter your email to get started</mat-card-subtitle>
     </mat-card-header>
 
-    <mat-card-content class="mt-4">
-      <mat-form-field appearance="outline" class="w-full">
-        <mat-label>Email</mat-label>
-        <input
-          matInput
-          type="email"
-          [formControl]="emailControl"
-          placeholder="you@example.com"
-          autocomplete="email"
-        />
-        @if (emailControl.hasError('required') && emailControl.touched) {
-          <mat-error>Email is required</mat-error>
-        }
-        @if (emailControl.hasError('pattern') && emailControl.touched) {
-          <mat-error>Enter a valid email address</mat-error>
-        }
-      </mat-form-field>
-    </mat-card-content>
+    <form #formEl [formGroup]="form" (ngSubmit)="onNext()">
+      <mat-card-content class="mt-4">
+        <mat-form-field appearance="outline" class="w-full">
+          <mat-label>Email</mat-label>
+          <input
+            matInput
+            type="email"
+            name="email"
+            [formControl]="emailControl"
+            placeholder="you@example.com"
+            autocomplete="email"
+            spellcheck="false"
+            autocapitalize="none"
+          />
+          @if (emailControl.hasError('required') && emailControl.touched) {
+            <mat-error>Email is required</mat-error>
+          }
+          @if (emailControl.hasError('pattern') && emailControl.touched) {
+            <mat-error>Enter a valid email address</mat-error>
+          }
+        </mat-form-field>
+        <p role="alert" class="m-0 text-sm text-error-700">{{ formError() }}</p>
+      </mat-card-content>
 
-    <mat-card-actions align="end">
-      <button
-        mat-flat-button
-        color="primary"
-        [disabled]="emailControl.invalid || isSubmitting()"
-        (click)="onNext()"
-      >
-        Next
-      </button>
-    </mat-card-actions>
+      <mat-card-actions align="end">
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          disabledInteractive
+          [disabled]="emailControl.invalid || isSubmitting()"
+        >
+          Next
+        </button>
+      </mat-card-actions>
+    </form>
   </mat-card>
 </div>

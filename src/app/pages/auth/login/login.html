@@ -1,20 +1,23 @@
 <div class="w-full max-w-md mx-auto">
   <mat-card>
     <mat-card-header>
-      <mat-card-title>Welcome back</mat-card-title>
+      <mat-card-title><h1 tabindex="-1">Welcome back</h1></mat-card-title>
       <mat-card-subtitle>Log in to your Gravis account</mat-card-subtitle>
     </mat-card-header>
 
-    <mat-card-content class="mt-4">
-      <form [formGroup]="form" class="flex flex-col gap-2">
+    <form #formEl [formGroup]="form" (ngSubmit)="onLogin()">
+      <mat-card-content class="mt-4 flex flex-col gap-2">
         <mat-form-field appearance="outline" class="w-full">
           <mat-label>Email</mat-label>
           <input
             matInput
             type="email"
+            name="email"
             formControlName="email"
             placeholder="you@example.com"
             autocomplete="email"
+            spellcheck="false"
+            autocapitalize="none"
           />
           @if (form.controls.email.hasError('required') && form.controls.email.touched) {
             <mat-error>Email is required</mat-error>
@@ -29,6 +32,7 @@
           <input
             matInput
             type="password"
+            name="password"
             formControlName="password"
             autocomplete="current-password"
           />
@@ -36,19 +40,21 @@
             <mat-error>Password is required</mat-error>
           }
         </mat-form-field>
-      </form>
-    </mat-card-content>
+        <p role="alert" class="m-0 text-sm text-error-700">{{ formError() }}</p>
+      </mat-card-content>
 
-    <mat-card-actions align="end" class="flex items-center justify-between">
-      <a mat-button routerLink="/auth/register/email">Create account</a>
-      <button
-        mat-flat-button
-        color="primary"
-        [disabled]="form.invalid || isSubmitting()"
-        (click)="onLogin()"
-      >
-        Log in
-      </button>
-    </mat-card-actions>
+      <mat-card-actions align="end" class="flex items-center justify-between">
+        <a mat-button routerLink="/auth/register/email">Create account</a>
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          disabledInteractive
+          [disabled]="form.invalid || isSubmitting()"
+        >
+          Log in
+        </button>
+      </mat-card-actions>
+    </form>
   </mat-card>
 </div>

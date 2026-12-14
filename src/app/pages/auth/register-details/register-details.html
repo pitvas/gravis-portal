@@ -1,15 +1,15 @@
 <div class="w-full max-w-md mx-auto">
   <mat-card>
     <mat-card-header>
-      <mat-card-title>Complete your profile</mat-card-title>
+      <mat-card-title><h1 tabindex="-1">Complete your profile</h1></mat-card-title>
       <mat-card-subtitle>Tell us a bit about yourself</mat-card-subtitle>
     </mat-card-header>
 
-    <mat-card-content class="mt-4">
-      <form [formGroup]="form" class="flex flex-col gap-2">
+    <form #formEl [formGroup]="form" (ngSubmit)="onFinish()">
+      <mat-card-content class="mt-4 flex flex-col gap-2">
         <mat-form-field appearance="outline" class="w-full">
           <mat-label>First name</mat-label>
-          <input matInput formControlName="firstName" autocomplete="given-name" />
+          <input matInput name="firstName" formControlName="firstName" autocomplete="given-name" />
           @if (form.controls.firstName.hasError('required') && form.controls.firstName.touched) {
             <mat-error>First name is required</mat-error>
           }
@@ -20,7 +20,7 @@
 
         <mat-form-field appearance="outline" class="w-full">
           <mat-label>Last name</mat-label>
-          <input matInput formControlName="lastName" autocomplete="family-name" />
+          <input matInput name="lastName" formControlName="lastName" autocomplete="family-name" />
           @if (form.controls.lastName.hasError('required') && form.controls.lastName.touched) {
             <mat-error>Last name is required</mat-error>
           }
@@ -31,7 +31,13 @@
 
         <mat-form-field appearance="outline" class="w-full">
           <mat-label>Password</mat-label>
-          <input matInput type="password" formControlName="password" autocomplete="new-password" />
+          <input
+            matInput
+            type="password"
+            name="password"
+            formControlName="password"
+            autocomplete="new-password"
+          />
           @if (form.controls.password.hasError('required') && form.controls.password.touched) {
             <mat-error>Password is required</mat-error>
           }
@@ -45,7 +51,9 @@
           <input
             matInput
             type="password"
+            name="confirmPassword"
             formControlName="confirmPassword"
+            [errorStateMatcher]="confirmMatcher"
             autocomplete="new-password"
           />
           @if (
@@ -56,24 +64,25 @@
           }
           @if (
             form.hasError('passwordsMismatch') &&
-            form.controls.confirmPassword.touched &&
             !form.controls.confirmPassword.hasError('required')
           ) {
             <mat-error>Passwords do not match</mat-error>
           }
         </mat-form-field>
-      </form>
-    </mat-card-content>
+        <p role="alert" class="m-0 text-sm text-error-700">{{ formError() }}</p>
+      </mat-card-content>
 
-    <mat-card-actions align="end">
-      <button
-        mat-flat-button
-        color="primary"
-        [disabled]="form.invalid || isSubmitting()"
-        (click)="onFinish()"
-      >
-        Finish
-      </button>
-    </mat-card-actions>
+      <mat-card-actions align="end">
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          disabledInteractive
+          [disabled]="form.invalid || isSubmitting()"
+        >
+          Finish
+        </button>
+      </mat-card-actions>
+    </form>
   </mat-card>
 </div>
