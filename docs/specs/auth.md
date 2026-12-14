@@ -56,6 +56,7 @@
 - [ ] `register` с ответом `409` показывает `Email already registered` в snackbar и остаётся на странице.
 - [ ] Login: пустой пароль или невалидный email блокируют кнопку; `401` показывает `Invalid credentials`; успех ведёт на `/category`.
 - [ ] Access-токен не пишется в `localStorage`/`sessionStorage`.
+- [ ] При старте (`init()`) устаревший ключ `localStorage['gravis.token']` (старая версия портала) удаляется безусловно — и при успешном, и при неудачном refresh; `gravis.user` это не затрагивает.
 - [ ] Старт приложения: при `POST /refresh` = 200 пользователь остаётся на защищённой странице после перезагрузки; при 401 — редирект на `/auth/login`.
 - [ ] `authGuard`: без токена переход на `/category` -> `/auth/login`. `publicGuard`: с токеном переход на `/auth/login` -> `/category`.
 - [ ] Interceptor добавляет `Authorization: Bearer` ко всем запросам, кроме URL с `/api/auth/`.
