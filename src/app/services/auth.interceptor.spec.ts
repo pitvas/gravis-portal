@@ -217,23 +217,33 @@ describe('authInterceptor', () => {
   });
 
   describe('refresh успешен, но повтор исходного запроса упал не по 401', () => {
-    // BUG: ошибка повторного запроса попадает в тот же catchError, что и ошибка
-    // refresh: сессия очищается и пользователя выкидывает на /auth/login, хотя
-    // токен только что успешно обновлён. Должна дойти до вызывающего как есть.
-    it.fails.each([500, 404])(
-      'ошибка %i повтора пробрасывается вызывающему, сессия остаётся',
-      (code) => {
-        auth.token.set('old');
-        const out = call(`${BASE}/api/a`);
-        httpMock.expectOne(`${BASE}/api/a`).flush(null, UNAUTH);
-        httpMock.expectOne(REFRESH).flush({ token: 'new', user: USER });
-        expectWithToken(`${BASE}/api/a`, 'new').flush(null, { status: code, statusText: 'Err' });
+    // Гарантия: ошибка повтора доходит до вызывающего как есть; сессия и новый
+    // токен остаются, редиректа на логин нет.
+    it.each([500, 404])('ошибка %i повтора пробрасывается вызывающему, сессия остаётся', (code) => {
+      auth.token.set('old');
+      const out = call(`${BASE}/api/a`);
+      httpMock.expectOne(`${BASE}/api/a`).flush(null, UNAUTH);
+      httpMock.expectOne(REFRESH).flush({ token: 'new', user: USER });
+      expectWithToken(`${BASE}/api/a`, 'new').flush(null, { status: code, statusText: 'Err' });
 
-        expect(out.error?.status).toBe(code);
-        expect(auth.token()).toBe('new');
-        expect(navigate).not.toHaveBeenCalled();
-      },
-    );
+      expect(out.error?.status).toBe(code);
+      expect(auth.token()).toBe('new');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('повтор снова вернул 401: ровно один /refresh, без цикла, ошибка уходит вызывающему', () => {
+      auth.token.set('old');
+      const out = call(`${BASE}/api/a`);
+      httpMock.expectOne(`${BASE}/api/a`).flush(null, UNAUTH);
+      httpMock.expectOne(REFRESH).flush({ token: 'new', user: USER });
+      expectWithToken(`${BASE}/api/a`, 'new').flush(null, UNAUTH);
+
+      httpMock.expectNone(REFRESH);
+      expect(out.done).toBe(true);
+      expect(out.error?.status).toBe(401);
+      expect(auth.token()).toBe('new');
+      expect(navigate).not.toHaveBeenCalled();
+    });
 
     it('ожидающие (не инициатор refresh) получают ошибку повтора без logout', () => {
       auth.token.set('old');
