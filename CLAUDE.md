@@ -23,7 +23,7 @@ SPA для изучения слов карточками: категории �
 - `src/app/app.routes.ts` — все страницы и layout-ы грузятся лениво (`loadComponent`):
   при eager-импортах Material попадает в initial-чанк и сборка вылетает за бюджет.
   - `/auth/*` (`AuthLayout`, `publicGuard`): `login`, `register/email` →
-    `register/verify` → `register/details` (последние два под `pendingEmailGuard`).
+    `register/verify` (`pendingEmailGuard`) → `register/details` (`emailVerifiedGuard`).
   - `/` (`MainLayout`, `authGuard`): `category`, `category/:id/cards`.
 - `src/app/pages/` — страницы; `src/app/components/` — layout-ы и диалоги
   (add-card, add-category, confirm, play).
@@ -74,7 +74,12 @@ force-push, PR и merge в `main` не из `dev`, `reset --hard`, `clean -f`, `
 
 - Код и тесты пишет субагент `portal-developer` (Sonnet 5.5, скиллы `angular-developer`
   и `vitest`). Координатор ставит задачу, проверяет результат и ведёт git-флоу.
+- Ревью UI/UX и доступности — субагент `ui-reviewer` (Sonnet 5.5, скиллы
+  `web-design-guidelines` и `better-accessibility`): код не меняет, отдаёт находки с готовыми
+  правками; вносит их `portal-developer`. Браузерные проверки — только против localhost,
+  который поднял координатор.
 - Скиллы проекта лежат в `.claude/skills/`, версии — в `skills-lock.json`;
-  восстановить: `npx skills install`.
+  восстановить: `npx skills install`. Ставить новые — после проверки skillspector,
+  `npx skills add <owner/repo> -s <skill> -p -a claude-code --copy`.
 - Визуальная проверка UI — Playwright MCP против `npm start` с локальным API;
   сверять с `docs/specs/assets/gravis.png`.
