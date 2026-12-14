@@ -1,10 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { FormsModule } from '@angular/forms';
 import { Card } from '../../services/cards';
 
 export interface PlayDialogData {
@@ -13,43 +12,80 @@ export interface PlayDialogData {
   quiz: boolean;
 }
 
+interface Answer {
+  card: Card;
+  userAnswer: string;
+  correct: boolean;
+}
+
+interface ConfettiPiece {
+  x: number;
+  y: number;
+  rot: number;
+  delay: number;
+  color: string;
+}
+
+const CONFETTI_COLORS = ['#7c3aed', '#22c55e', '#f59e0b', '#ef4444', '#3b82f6'];
+const CONFETTI_COUNT = 25;
+
+function shuffle(cards: readonly Card[]): Card[] {
+  const arr = [...cards];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function generateConfetti(): ConfettiPiece[] {
+  return Array.from({ length: CONFETTI_COUNT }, (_, i) => ({
+    x: Math.random() * 200 - 100,
+    y: Math.random() * -150 - 20,
+    rot: Math.random() * 720 - 360,
+    delay: i * 0.04,
+    color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+  }));
+}
+
 @Component({
   selector: 'app-play-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule, FormsModule],
+  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule],
   templateUrl: './play-dialog.html',
   styleUrl: './play-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlayDialog {
-  private data = inject<PlayDialogData>(MAT_DIALOG_DATA);
+  private readonly data = inject<PlayDialogData>(MAT_DIALOG_DATA);
 
-  cards: Card[];
-  reversed: boolean;
-  quiz: boolean;
-  currentIndex = signal(0);
-  isFlipped = signal(false);
-  skipTransition = signal(false);
-  userInput = signal('');
-  checked = signal(false);
-  showSuccess = signal(false);
-  showFail = signal(false);
-  correctCount = signal(0);
-  wrongCount = signal(0);
-  showResults = signal(false);
-  answers: { card: Card; userAnswer: string; correct: boolean }[] = [];
-  confetti: { x: number; y: number; rot: number; delay: number; color: string }[] = [];
+  // Режим задаётся при открытии и больше не меняется — обычные поля, не сигналы.
+  readonly reversed = this.data.reversed;
+  readonly quiz = this.data.quiz;
 
-  currentCard = computed(() => this.cards[this.currentIndex()]);
-  frontText = computed(() => this.reversed ? this.currentCard().definition : this.currentCard().title);
-  backText = computed(() => this.reversed ? this.currentCard().title : this.currentCard().definition);
-  isFirst = computed(() => this.currentIndex() === 0);
-  isLast = computed(() => this.currentIndex() === this.cards.length - 1);
-  counter = computed(() => `${this.currentIndex() + 1} / ${this.cards.length}`);
+  // Всё, что читает шаблон и что меняется, — сигналы: приложение работает
+  // zoneless, и мутация обычного массива не гарантирует перерисовку.
+  readonly cards = signal<readonly Card[]>(shuffle(this.data.cards));
+  readonly currentIndex = signal(0);
+  readonly isFlipped = signal(false);
+  readonly skipTransition = signal(false);
+  readonly userInput = signal('');
+  readonly checked = signal(false);
+  readonly showSuccess = signal(false);
+  readonly showFail = signal(false);
+  readonly correctCount = signal(0);
+  readonly wrongCount = signal(0);
+  readonly showResults = signal(false);
+  readonly answers = signal<readonly Answer[]>([]);
+  readonly confetti = signal<readonly ConfettiPiece[]>([]);
 
-  constructor() {
-    this.cards = this.shuffle([...this.data.cards]);
-    this.reversed = this.data.reversed;
-    this.quiz = this.data.quiz;
-  }
+  // Пустой список карточек экран играть не даёт (Play заблокирован до 10 штук),
+  // но computed всё равно не должен падать на undefined.
+  readonly currentCard = computed<Card | undefined>(() => this.cards()[this.currentIndex()]);
+  readonly frontText = computed(() => this.faceText(this.reversed));
+  readonly backText = computed(() => this.faceText(!this.reversed));
+  readonly isFirst = computed(() => this.currentIndex() === 0);
+  readonly isLast = computed(() => this.currentIndex() === this.cards().length - 1);
+  readonly counter = computed(() => `${this.currentIndex() + 1} / ${this.cards().length}`);
 
   flip(): void {
     if (!this.quiz) {
@@ -58,13 +94,17 @@ export class PlayDialog {
   }
 
   check(): void {
-    const input = this.userInput().trim();
-    const title = this.currentCard().title.trim();
-    const correct = input.toLowerCase() === title.toLowerCase();
+    const card = this.currentCard();
+    if (!card) return;
+
+    const userAnswer = this.userInput().trim();
+    const correct = userAnswer.toLowerCase() === card.title.trim().toLowerCase();
+
     this.checked.set(true);
-    this.answers.push({ card: this.currentCard(), userAnswer: input, correct });
+    this.answers.update((prev) => [...prev, { card, userAnswer, correct }]);
+
     if (correct) {
-      this.confetti = this.generateConfetti();
+      this.confetti.set(generateConfetti());
       this.showSuccess.set(true);
       this.correctCount.update((c) => c + 1);
     } else {
@@ -78,26 +118,24 @@ export class PlayDialog {
   }
 
   retry(): void {
-    this.cards = this.shuffle([...this.cards]);
+    this.cards.update((prev) => shuffle(prev));
     this.currentIndex.set(0);
     this.correctCount.set(0);
     this.wrongCount.set(0);
-    this.answers = [];
+    this.answers.set([]);
     this.showResults.set(false);
     this.resetQuizState();
   }
 
   next(): void {
-    this.advance();
+    if (!this.isLast()) {
+      this.moveTo(this.currentIndex() + 1);
+    }
   }
 
   back(): void {
     if (!this.isFirst()) {
-      this.resetQuizState();
-      this.skipTransition.set(true);
-      this.isFlipped.set(false);
-      this.currentIndex.update((i) => i - 1);
-      setTimeout(() => this.skipTransition.set(false));
+      this.moveTo(this.currentIndex() - 1);
     }
   }
 
@@ -105,14 +143,20 @@ export class PlayDialog {
     this.userInput.set((event.target as HTMLInputElement).value);
   }
 
-  private advance(): void {
-    if (!this.isLast()) {
-      this.resetQuizState();
-      this.skipTransition.set(true);
-      this.isFlipped.set(false);
-      this.currentIndex.update((i) => i + 1);
-      setTimeout(() => this.skipTransition.set(false));
-    }
+  private faceText(useDefinition: boolean): string {
+    const card = this.currentCard();
+    if (!card) return '';
+    return useDefinition ? card.definition : card.title;
+  }
+
+  // Карточка переворачивается обратно мгновенно (skipTransition), иначе при
+  // переходе к следующей видно, как крутится ещё старая сторона.
+  private moveTo(index: number): void {
+    this.resetQuizState();
+    this.skipTransition.set(true);
+    this.isFlipped.set(false);
+    this.currentIndex.set(index);
+    setTimeout(() => this.skipTransition.set(false));
   }
 
   private resetQuizState(): void {
@@ -120,24 +164,5 @@ export class PlayDialog {
     this.checked.set(false);
     this.showSuccess.set(false);
     this.showFail.set(false);
-  }
-
-  private shuffle(arr: Card[]): Card[] {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
-  }
-
-  private generateConfetti() {
-    const colors = ['#7c3aed', '#22c55e', '#f59e0b', '#ef4444', '#3b82f6'];
-    return Array.from({ length: 25 }, (_, i) => ({
-      x: Math.random() * 200 - 100,
-      y: Math.random() * -150 - 20,
-      rot: Math.random() * 720 - 360,
-      delay: i * 0.04,
-      color: colors[i % colors.length],
-    }));
   }
 }

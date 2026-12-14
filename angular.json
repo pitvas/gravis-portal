@@ -50,11 +50,6 @@
               {
                 "glob": "**/*",
                 "input": "public"
-              },
-              {
-                "glob": "**/*",
-                "input": "src/backend-mock",
-                "output": "/backend-mock"
               }
             ],
             "styles": [

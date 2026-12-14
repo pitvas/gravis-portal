@@ -1,4 +1,5 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
@@ -16,23 +17,20 @@ import { MatInputModule } from '@angular/material/input';
   ],
   templateUrl: './add-category-dialog.html',
   styleUrl: './add-category-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AddCategoryDialog implements OnInit {
-  data = inject<{ name: string } | null>(MAT_DIALOG_DATA, { optional: true });
+export class AddCategoryDialog {
+  // Диалог открывается и на создание (data отсутствует), и на переименование.
+  private readonly data = inject<{ name: string } | null>(MAT_DIALOG_DATA, { optional: true });
 
-  nameControl = new FormControl('', Validators.required);
-  isEditMode = signal(false);
-  isValid = signal(false);
+  readonly isEditMode = this.data !== null;
 
-  ngOnInit(): void {
-    if (this.data) {
-      this.isEditMode.set(true);
-      this.nameControl.setValue(this.data.name);
-      this.isValid.set(this.nameControl.valid);
-    }
-  }
+  readonly nameControl = new FormControl(this.data?.name ?? '', Validators.required);
 
-  onInput(): void {
-    this.isValid.set(this.nameControl.valid);
-  }
+  // Валидность через сигнал, а не ручной пересчёт по (input) — см. AddCardDialog.
+  private readonly status = toSignal(this.nameControl.statusChanges, {
+    initialValue: this.nameControl.status,
+  });
+
+  readonly isValid = computed(() => this.status() === 'VALID');
 }

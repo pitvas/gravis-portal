@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import {
   AbstractControl,
@@ -13,6 +14,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { finalize } from 'rxjs';
 import { AuthService } from '../../../services/auth';
 
 function passwordsMatch(control: AbstractControl): ValidationErrors | null {
@@ -35,13 +37,15 @@ function passwordsMatch(control: AbstractControl): ValidationErrors | null {
   ],
   templateUrl: './register-details.html',
   styleUrl: './register-details.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RegisterDetails {
-  private router = inject(Router);
-  private snackBar = inject(MatSnackBar);
-  authService = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly authService = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  form = new FormGroup(
+  readonly form = new FormGroup(
     {
       firstName: new FormControl('', [Validators.required, Validators.maxLength(50)]),
       lastName: new FormControl('', [Validators.required, Validators.maxLength(50)]),
@@ -51,33 +55,29 @@ export class RegisterDetails {
     { validators: passwordsMatch },
   );
 
-  isSubmitting = signal(false);
-
-  constructor() {
-    if (!this.authService.pendingEmail()) {
-      this.router.navigate(['/auth/register/email']);
-    }
-  }
+  readonly isSubmitting = signal(false);
 
   onFinish(): void {
     if (this.form.invalid) return;
 
-    const { firstName, lastName, password } = this.form.value;
+    const { firstName, lastName, password } = this.form.getRawValue();
     this.isSubmitting.set(true);
     this.authService
       .register({
-        firstName: firstName || '',
-        lastName: lastName || '',
-        password: password || '',
+        firstName: firstName ?? '',
+        lastName: lastName ?? '',
+        password: password ?? '',
       })
+      .pipe(
+        finalize(() => this.isSubmitting.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: () => {
-          this.isSubmitting.set(false);
           this.snackBar.open('Account created successfully', 'Close', { duration: 3000 });
           this.router.navigate(['/category']);
         },
         error: (err) => {
-          this.isSubmitting.set(false);
           const message = err?.error?.error ?? 'Failed to create account';
           this.snackBar.open(message, 'Close', { duration: 3000 });
         },

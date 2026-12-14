@@ -1,7 +1,7 @@
-<h2 mat-dialog-title>{{ isEditMode() ? 'Edit Card' : 'Add Card' }}</h2>
+<h2 mat-dialog-title>{{ isEditMode ? 'Edit Card' : 'Add Card' }}</h2>
 
 <mat-dialog-content>
-  <form [formGroup]="form" (input)="onInput()" class="flex flex-col gap-2">
+  <form [formGroup]="form" class="flex flex-col gap-2">
     <mat-form-field appearance="outline" class="w-full">
       <mat-label>Title</mat-label>
       <input matInput formControlName="title" placeholder="Card title" />
@@ -21,12 +21,7 @@
 
 <mat-dialog-actions align="end">
   <button mat-button mat-dialog-close>Cancel</button>
-  <button
-    mat-flat-button
-    color="primary"
-    [mat-dialog-close]="result"
-    [disabled]="!isValid()"
-  >
-    {{ isEditMode() ? 'Save' : 'Add' }}
+  <button mat-flat-button color="primary" [mat-dialog-close]="result()" [disabled]="!isValid()">
+    {{ isEditMode ? 'Save' : 'Add' }}
   </button>
 </mat-dialog-actions>
