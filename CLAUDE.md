@@ -57,6 +57,9 @@ SPA для изучения слов карточками: категории �
 `docs/specs/assets/gravis.png`). Новая фича начинается с новой спеки; изменение
 поведения — с правки спеки. Критерии приёмки в спеках — основа для тестов.
 
+`docs/design-system.md` — текущий визуальный стиль (токены, типографика, паттерны компонентов).
+Новый экран строится из его паттернов; новый паттерн сначала описывается там.
+
 ## Git-флоу
 
 1. Ветка от `dev`: `git checkout -b <name> origin/dev`.
@@ -74,6 +77,12 @@ force-push, PR и merge в `main` не из `dev`, `reset --hard`, `clean -f`, `
 
 - Код и тесты пишет субагент `portal-developer` (Sonnet 5.5, скиллы `angular-developer`
   и `vitest`). Координатор ставит задачу, проверяет результат и ведёт git-флоу.
+- Дизайн до кода — субагент `ui-designer` (Sonnet 5.5, скиллы `frontend-design` и
+  `better-accessibility`): на этапе спеки пишет раздел UI (макет, состояния, тексты, компоненты
+  и токены, доступность) и ведёт `docs/design-system.md`; код не пишет. Вызывается, если нужен
+  экран, диалог или компонент без паттерна в `design-system.md`, или при явной визуальной
+  правке; правки только поведения и переиспользование готового паттерна — без него.
+  `design-system.md` для него — brief: новые шрифты, цвета и формы он не вводит.
 - Ревью UI/UX и доступности — субагент `ui-reviewer` (Sonnet 5.5, скиллы
   `web-design-guidelines` и `better-accessibility`): код не меняет, отдаёт находки с готовыми
   правками; вносит их `portal-developer`. Браузерные проверки — только против localhost,
@@ -82,4 +91,4 @@ force-push, PR и merge в `main` не из `dev`, `reset --hard`, `clean -f`, `
   восстановить: `npx skills install`. Ставить новые — после проверки skillspector,
   `npx skills add <owner/repo> -s <skill> -p -a claude-code --copy`.
 - Визуальная проверка UI — Playwright MCP против `npm start` с локальным API;
-  сверять с `docs/specs/assets/gravis.png`.
+  сверять с `docs/design-system.md` и `docs/specs/assets/gravis.png`.

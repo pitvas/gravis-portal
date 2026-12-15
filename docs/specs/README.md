@@ -19,7 +19,7 @@
 | Карточки | [cards.md](cards.md) | реализовано (отличия от исходной спеки — в файле) |
 | Режим игры | [play-mode.md](play-mode.md) | реализовано, шире исходной спеки (3 режима) |
 
-Дизайн-референс: [assets/gravis.png](assets/gravis.png).
+Дизайн-референс: [assets/gravis.png](assets/gravis.png). Дизайн-система (токены, паттерны компонентов): [../design-system.md](../design-system.md); раздел UI новой спеки проектирует `ui-designer` в её рамках.
 
 ## Шаблон новой спеки
 
