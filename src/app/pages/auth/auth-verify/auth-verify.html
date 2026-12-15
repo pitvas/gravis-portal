@@ -11,7 +11,11 @@
   </span>
 
   <form #formEl [formGroup]="form" (ngSubmit)="onNext()">
-    <mat-form-field appearance="outline" class="code-field w-full" subscriptSizing="dynamic">
+    <mat-form-field
+      appearance="outline"
+      class="code-field auth-zone-field w-full"
+      subscriptSizing="dynamic"
+    >
       <mat-label>Verification code</mat-label>
       <input
         matInput
@@ -40,10 +44,10 @@
       }
     </mat-form-field>
 
-    <p role="alert" class="m-0 text-sm text-error-700 not-empty:mt-3">{{ formError() }}</p>
+    <p role="alert" class="auth-form-error text-error-700">{{ formError() }}</p>
     <p role="status" class="sr-only">{{ status() }}</p>
 
-    <div class="mt-5 flex gap-3">
+    <div class="flex gap-3">
       <button
         mat-stroked-button
         class="resend"
