@@ -13,7 +13,7 @@ import { CategoryService } from '../../services/category';
 import { NotifyService } from '../../services/notify';
 import { Category } from './category';
 
-const API = 'http://localhost:3000/api/categories';
+const API = '/api/categories';
 const THREE = { a: { name: 'Alpha' }, b: { name: 'Beta' }, c: { name: 'Gamma' } };
 
 describe('Category (страница)', () => {

@@ -6,7 +6,7 @@ import { AuthService } from '../../../services/auth';
 import { stubWebStorage } from '../../../testing/memory-storage';
 import { Login } from './login';
 
-const LOGIN = 'http://localhost:3000/api/auth/login';
+const LOGIN = '/api/auth/login';
 const USER = { id: 'u1', email: 'a@b.co', firstName: 'Ann', lastName: 'Lee' };
 
 describe('Login', () => {

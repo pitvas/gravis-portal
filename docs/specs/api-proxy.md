@@ -20,7 +20,7 @@
 1. Удаляет из входящего запроса `X-Proxy-Secret`, `X-Client-IP` и `X-Forwarded-For`, чтобы клиент не мог их подделать.
 2. Ставит `X-Proxy-Secret` (env `PROXY_SECRET`) и `X-Client-IP` (из `CF-Connecting-IP`). Без этого API видел бы адреса Cloudflare, и лимиты по IP были бы общими для всех пользователей.
 3. Нет `API_ORIGIN` или `PROXY_SECRET` — `503 { "error": "API proxy is not configured" }`. Секрет заводится только для окружения Production, поэтому preview-сборки веток не работают с продовыми данными.
-4. API недоступен — `502 { "error": "API is unavailable" }`.
+4. API недоступен — `502 { "error": "API is unavailable" }`. Это и исключение `fetch`, и ответ со статусом от 502 без JSON: так выглядят 52x от Cloudflare и пустой `502` от Caddy. JSON-ошибки самого API проходят как есть.
 
 **API в production** отклоняет запросы без верного `X-Proxy-Secret` (`403 { "error": "Forbidden" }`, сравнение постоянного времени), кроме `GET /health`; IP клиента берёт из `X-Client-IP`. Прямое обращение к `gravis-api.duckdns.org` закрыто.
 
@@ -35,7 +35,7 @@
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
 
 - `'unsafe-inline'` только для стилей: Angular вставляет стили компонентов во время работы, а nonce на статическом хостинге не выдать.
-- **Ловушка:** встраивание critical CSS добавляет в `<link>` обработчик `onload`; `script-src 'self'` его заблокирует, и страница останется без стилей. Решение — `optimization.styles.inlineCritical: false` в `angular.json`. Бюджет initial-чанка при этом не повышать.
+- **Ловушка:** встраивание critical CSS добавляет в `index.html` встроенный скрипт, который включает основные стили; `script-src 'self'` его заблокирует, и страница останется без них. Решение — `optimization.styles.inlineCritical: false` в `angular.json`. Бюджет initial-чанка при этом не повышать.
 - `_headers` и `_redirects` не действуют на ответы Pages Functions ([документация](https://developers.cloudflare.com/pages/configuration/headers/)), поэтому заголовки ответов `/api/*` ставит сам API (helmet, `Cache-Control: no-store`).
 
 ## Критерии приёмки

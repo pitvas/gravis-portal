@@ -56,7 +56,7 @@ describe('Cards: открытие PlayDialog', () => {
   });
 });
 
-const API = 'http://localhost:3000/api/cards/c1';
+const API = '/api/cards/c1';
 const makeCards = (n: number, notes = '') =>
   Object.fromEntries(
     Array.from({ length: n }, (_, i) => [
@@ -386,7 +386,7 @@ describe('Cards (страница, доступность)', () => {
       // Пользователь ушёл в другую категорию, пока запрос летел.
       component.categoryId.set('c2');
       TestBed.inject(CardsService).loadCards('c2');
-      httpMock.expectOne('http://localhost:3000/api/cards/c2').flush({});
+      httpMock.expectOne('/api/cards/c2').flush({});
       req.flush({ id: 'n1', ...newCard });
       expect(TestBed.inject(CardsService).cards()['n1']).toBeUndefined();
     });

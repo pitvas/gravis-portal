@@ -6,7 +6,7 @@ import { AuthService } from '../../../services/auth';
 import { stubWebStorage } from '../../../testing/memory-storage';
 import { RegisterVerify } from './register-verify';
 
-const VERIFY = 'http://localhost:3000/api/auth/verify-code';
+const VERIFY = '/api/auth/verify-code';
 
 // Берём настоящий AuthService + HttpTestingController: так проверяется и страница,
 // и то, что tap в verifyCode реально кладёт emailVerified/токен в сервис
