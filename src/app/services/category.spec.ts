@@ -177,3 +177,143 @@ describe('CategoryService', () => {
     });
   });
 });
+
+describe('CategoryService: поиск (GET /api/categories?q=)', () => {
+  let service: CategoryService;
+  let httpMock: HttpTestingController;
+
+  const FOUND = { c1: { name: 'Passport' } };
+  const searchReq = (q: string) =>
+    httpMock.expectOne((r) => r.url === API && r.params.get('q') === q);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(CategoryService);
+    httpMock = TestBed.inject(HttpTestingController);
+    service.loadCategories();
+    httpMock
+      .expectOne(API)
+      .flush({ categories: { c1: { name: 'Passport' }, c2: { name: 'Food' } } });
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    vi.useRealTimers();
+  });
+
+  it('шлёт один GET с q; найденное лежит отдельно, полный список не тронут', () => {
+    service.search('pass');
+    // До 200 мс экран прежний (запрос не зафиксирован), но «в пути» известно сразу.
+    expect(service.searchPending()).toBe(true);
+    expect(service.isSearching()).toBe(false);
+    expect(service.shownLoading()).toBe(false);
+    vi.advanceTimersByTime(200);
+    expect(service.shownLoading()).toBe(true);
+    // Полный список при этом не «загружается»: Add и Play от поиска не зависят.
+    expect(service.isLoading()).toBe(false);
+    searchReq('pass').flush({ categories: FOUND });
+    expect(service.searchPending()).toBe(false);
+
+    expect(service.found()).toEqual(FOUND);
+    expect(service.shown()).toEqual(FOUND);
+    expect(Object.keys(service.categories())).toHaveLength(2);
+    expect(service.shownLoading()).toBe(false);
+  });
+
+  it('спецсимволы &, + и # доходят до API без искажений', () => {
+    service.search('c++ & a#b');
+    const req = searchReq('c++ & a#b');
+    // Сервер читает адрес как есть: + обязан быть %2B, иначе станет пробелом.
+    expect(req.request.urlWithParams).toBe(`${API}?q=c%2B%2B%20%26%20a%23b`);
+    req.flush({ categories: {} });
+  });
+
+  it('пустой ответ — loaded с пустым найденным', () => {
+    service.search('zzz');
+    searchReq('zzz').flush({ categories: {} });
+    expect(service.found()).toEqual({});
+    expect(service.shownLoading()).toBe(false);
+    expect(service.shownError()).toBe(false);
+    expect(service.shown()).toEqual({});
+  });
+
+  it('ответ старого запроса после нового не меняет список', () => {
+    service.search('a');
+    const first = httpMock.expectOne((r) => r.params.get('q') === 'a');
+    service.search('ab');
+    const second = searchReq('ab');
+    second.flush({ categories: { c2: { name: 'Abc' } } });
+    // Прежний запрос отменён отпиской, но даже «прилетевший» ответ игнорируется.
+    expect(first.cancelled).toBe(true);
+    expect(service.found()).toEqual({ c2: { name: 'Abc' } });
+  });
+
+  it('очистка возвращает полный список без запроса к API и игнорирует поздний ответ', () => {
+    service.search('pass');
+    const req = searchReq('pass');
+    service.search('');
+
+    expect(service.isSearching()).toBe(false);
+    expect(service.shown()).toBe(service.categories());
+    expect(req.cancelled).toBe(true);
+    httpMock.expectNone((r) => r.params.has('q'));
+  });
+
+  it('ошибка поиска: shownError, найденное пусто; полный список цел', () => {
+    service.search('pass');
+    searchReq('pass').flush(null, FAIL);
+    expect(service.shownError()).toBe(true);
+    expect(service.hasError()).toBe(false);
+    expect(Object.keys(service.categories())).toHaveLength(2);
+  });
+
+  it('Retry повторяет тот же запрос', () => {
+    service.search('pass');
+    searchReq('pass').flush(null, FAIL);
+    service.retrySearch();
+    expect(service.searchPending()).toBe(true);
+    searchReq('pass').flush({ categories: FOUND });
+    expect(service.found()).toEqual(FOUND);
+  });
+
+  it('поиск, начатый до загрузки полного списка, не мешает ему и наоборот', () => {
+    service.loadCategories();
+    const full = httpMock.expectOne(API);
+    service.search('pass');
+    searchReq('pass').flush({ categories: FOUND });
+    expect(service.shownLoading()).toBe(false);
+
+    full.flush({ categories: { c1: { name: 'Passport' }, c3: { name: 'New' } } });
+    expect(service.found()).toEqual(FOUND);
+    expect(Object.keys(service.categories())).toEqual(['c1', 'c3']);
+  });
+
+  it('добавление пишет только в полный список', () => {
+    service.search('pass');
+    searchReq('pass').flush({ categories: FOUND });
+    service.addCategoryToState('c9', 'Passenger');
+    expect(service.categories()['c9']).toEqual({ name: 'Passenger' });
+    expect(service.found()['c9']).toBeUndefined();
+  });
+
+  it('правка обновляет оба списка и не добавляет запись в найденное', () => {
+    service.search('pass');
+    searchReq('pass').flush({ categories: FOUND });
+    service.updateCategoryInState('c1', 'Visa');
+    service.updateCategoryInState('c2', 'Drinks');
+    expect(service.found()).toEqual({ c1: { name: 'Visa' } });
+    expect(service.categories()['c1']).toEqual({ name: 'Visa' });
+    expect(service.categories()['c2']).toEqual({ name: 'Drinks' });
+  });
+
+  it('удаление убирает запись из обоих списков', () => {
+    service.search('pass');
+    searchReq('pass').flush({ categories: FOUND });
+    service.removeCategoryFromState('c1');
+    expect(service.found()).toEqual({});
+    expect(service.categories()['c1']).toBeUndefined();
+  });
+});

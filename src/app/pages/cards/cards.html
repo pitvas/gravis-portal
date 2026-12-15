@@ -41,6 +41,25 @@
   </div>
 </div>
 
+<!-- Узкий экран: активный запрос виден строкой с кнопкой сброса — см. category.html. -->
+@if (search.query(); as query) {
+  <div class="md:hidden flex items-start justify-between gap-2 mb-4">
+    <p class="min-w-0 py-2.5 text-sm text-text-secondary break-words [overflow-wrap:anywhere]">
+      Results for "<span class="font-medium text-text-primary">{{ query }}</span
+      >"
+    </p>
+    <button
+      type="button"
+      mat-button
+      aria-label="Clear search"
+      class="shrink-0"
+      (click)="onClearSearch()"
+    >
+      Clear
+    </button>
+  </div>
+}
+
 <!-- Живёт вне @if-ветвей и потому не пересоздаётся вместе с сообщением —
      иначе смена состояния не была бы объявлена скринридером (WCAG 4.1.3). -->
 <div role="status" aria-live="polite" class="sr-only">{{ statusMessage() }}</div>
@@ -48,15 +67,21 @@
 <!-- Контейнер результата переживает смены состояний: после Retry кнопка уничтожается,
      и фокус переносится сюда (см. onRetry), а не теряется в body. -->
 <div #results tabindex="-1" class="outline-none">
-  @if (cardsService.isLoading()) {
+  @if (cardsService.shownLoading()) {
     <div class="flex flex-col items-center justify-center gap-3 py-16">
       <mat-spinner [diameter]="40" aria-hidden="true" />
-      <p class="text-text-muted text-sm">Loading cards…</p>
+      <p class="text-text-muted text-sm">
+        {{ cardsService.isSearching() ? 'Searching cards…' : 'Loading cards…' }}
+      </p>
     </div>
-  } @else if (cardsService.hasError()) {
+  } @else if (cardsService.shownError()) {
     <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6 flex flex-col gap-3">
       <p class="text-text-secondary text-sm">
-        Couldn't load cards. Check your connection and try again.
+        {{
+          cardsService.isSearching()
+            ? "Couldn't search cards. Check your connection and try again."
+            : "Couldn't load cards. Check your connection and try again."
+        }}
       </p>
       <div>
         <button type="button" mat-flat-button color="primary" (click)="onRetry()">Retry</button>
@@ -64,13 +89,19 @@
     </div>
   } @else if (isEmpty()) {
     <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6">
-      <p class="text-text-secondary text-sm">No cards yet. Click "Add Card" to create one.</p>
+      @if (cardsService.isSearching()) {
+        <p class="text-text-secondary text-sm break-words [overflow-wrap:anywhere]">
+          No cards match "{{ cardsService.searchQuery() }}"
+        </p>
+      } @else {
+        <p class="text-text-secondary text-sm">No cards yet. Click "Add Card" to create one.</p>
+      }
     </div>
   } @else {
     <!-- role="list": Safari/VoiceOver перестаёт считать список списком, если у него
          сброшен list-style (Tailwind preflight). -->
     <ul role="list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 list-none p-0 m-0">
-      @for (entry of cardsService.cards() | keyvalue; track entry.key) {
+      @for (entry of cardsService.shown() | keyvalue; track entry.key) {
         <li
           class="min-w-0 bg-bg-card rounded-xl shadow-sm border border-gray-200 p-5 flex flex-col relative"
         >

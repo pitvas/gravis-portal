@@ -58,6 +58,12 @@
     </div>
   </div>
 
+  <!-- Поиск только < 768 px; на md+ он в шапке. Оба экземпляра в DOM одновременно,
+       поэтому в компоненте нет id и связок aria-*. Esc закрывает меню (Sidebar.onEscape). -->
+  <div class="px-3 mb-6 md:hidden">
+    <app-search-field variant="drawer" [open]="open()" (submitted)="closed.emit()" />
+  </div>
+
   <nav class="flex-1 px-3">
     <p class="px-3 mb-2 text-xs font-semibold uppercase text-text-muted tracking-wider">Main</p>
     @for (item of menuItems; track item.route) {

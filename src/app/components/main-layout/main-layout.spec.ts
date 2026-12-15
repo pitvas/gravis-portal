@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 import { provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { AuthService } from '../../services/auth';
+import { SearchService } from '../../services/search';
 import { MainLayout } from './main-layout';
 
 describe('MainLayout (drawer)', () => {
@@ -76,6 +77,90 @@ describe('MainLayout (drawer)', () => {
     viewport.next({ matches: true });
     await settle();
     expect(fixture.componentInstance.sidebarOpen()).toBe(false);
+  });
+});
+
+describe('MainLayout: поиск', () => {
+  let fixture: ComponentFixture<MainLayout>;
+  let search: SearchService;
+
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
+  const fields = () =>
+    [...fixture.nativeElement.querySelectorAll('app-search-field')] as HTMLElement[];
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        {
+          provide: BreakpointObserver,
+          useValue: { observe: () => new BehaviorSubject({ matches: false }) },
+        },
+      ],
+    });
+    search = TestBed.inject(SearchService);
+    search.enter('cards');
+    fixture = TestBed.createComponent(MainLayout);
+    await settle();
+  });
+
+  it('два поля в DOM: шапка (hidden md:block) и drawer (в md:hidden); ни одного id и aria-связки', () => {
+    const [drawer, header] = fields(); // сайдбар в DOM раньше шапки
+    expect(fields()).toHaveLength(2);
+    expect(header.closest('app-header')).not.toBeNull();
+    expect(header.classList).toContain('hidden');
+    expect(drawer.closest('aside')).not.toBeNull();
+    expect(drawer.parentElement!.classList).toContain('md:hidden');
+    for (const f of fields()) {
+      expect(
+        f.querySelector('[id], [aria-controls], [aria-labelledby], [aria-describedby]'),
+      ).toBeNull();
+    }
+  });
+
+  it('Search в drawer применяет запрос, закрывает меню и возвращает фокус на гамбургер', async () => {
+    document.body.appendChild(fixture.nativeElement);
+    (
+      fixture.nativeElement.querySelector('app-header button[aria-controls]') as HTMLElement
+    ).click();
+    await settle();
+    const input = fields()[0].querySelector('input')!;
+    input.value = 'pass';
+    input.dispatchEvent(new Event('input'));
+    fields()[0]
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+
+    expect(search.query()).toBe('pass');
+    expect(fixture.componentInstance.sidebarOpen()).toBe(false);
+    expect(document.activeElement).toBe(
+      fixture.nativeElement.querySelector('app-header button[aria-controls]'),
+    );
+    fixture.nativeElement.remove();
+  });
+
+  it('Esc в поле drawer закрывает меню и не меняет запрос', async () => {
+    (
+      fixture.nativeElement.querySelector('app-header button[aria-controls]') as HTMLElement
+    ).click();
+    await settle();
+    const input = fields()[0].querySelector('input')!;
+    input.value = 'draft';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    await settle();
+
+    expect(fixture.componentInstance.sidebarOpen()).toBe(false);
+    expect(search.query()).toBe('');
+    expect(input.value).toBe('');
   });
 });
 
@@ -207,6 +292,7 @@ describe('MainLayout: диалог смены пароля', () => {
     document
       .querySelector('mat-dialog-container')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+    await settle();
     await settle();
 
     expect(document.querySelector('mat-dialog-container')).toBeNull();
