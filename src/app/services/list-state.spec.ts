@@ -1,6 +1,6 @@
 import { Subject, switchMap } from 'rxjs';
 import { ListPage } from './list-page';
-import { ListRequest, ListState, SEARCH_SPINNER_DELAY_MS, listParams } from './list-state';
+import { ListRequest, ListState, SPINNER_DELAY_MS, listParams } from './list-state';
 
 const req = (over: Partial<ListRequest> = {}): ListRequest => ({
   page: 1,
@@ -83,7 +83,7 @@ describe('ListState', () => {
     loaded();
     run(req({ page: 2 })).subscribe();
     expect(state.pending()).toBe('load');
-    vi.advanceTimersByTime(SEARCH_SPINNER_DELAY_MS - 1);
+    vi.advanceTimersByTime(SPINNER_DELAY_MS - 1);
     expect(state.status()).toBe('loaded');
     expect(state.items()).toEqual(['a', 'b', 'c']);
     vi.advanceTimersByTime(1);
@@ -105,7 +105,7 @@ describe('ListState', () => {
   it('ответ после спиннера снимает его', () => {
     loaded();
     run(req({ page: 2 })).subscribe();
-    vi.advanceTimersByTime(SEARCH_SPINNER_DELAY_MS);
+    vi.advanceTimersByTime(SPINNER_DELAY_MS);
     src.next(page(['d'], { page: 2, total: 30 }));
     expect(state.status()).toBe('loaded');
     expect(state.page()).toBe(2);
@@ -131,7 +131,7 @@ describe('ListState', () => {
   it('спиннер поиска: total пуст (чужой список), knownTotal последний, запрос зафиксирован', () => {
     loaded();
     run(req({ query: 'pa' })).subscribe();
-    vi.advanceTimersByTime(SEARCH_SPINNER_DELAY_MS);
+    vi.advanceTimersByTime(SPINNER_DELAY_MS);
     expect(state.loading()).toBe(true);
     expect(state.query()).toBe('pa');
     expect(state.total()).toBeNull();
@@ -144,7 +144,7 @@ describe('ListState', () => {
     src.next(page(['pa'], { total: 1 }));
     const next = new Subject<ListPage<string>>();
     state.run(req(), () => next).subscribe();
-    vi.advanceTimersByTime(SEARCH_SPINNER_DELAY_MS);
+    vi.advanceTimersByTime(SPINNER_DELAY_MS);
     expect(state.total()).toBeNull();
     expect(state.knownTotal()).toBe(1);
     next.next(page(['a'], { total: 30 }));
@@ -202,7 +202,7 @@ describe('ListState', () => {
     loaded();
     const first = new Subject<ListPage<string>>();
     const sub = state.run(req({ page: 2 }), () => first).subscribe();
-    vi.advanceTimersByTime(SEARCH_SPINNER_DELAY_MS);
+    vi.advanceTimersByTime(SPINNER_DELAY_MS);
     sub.unsubscribe();
     expect(first.observed).toBe(false);
     expect(state.pending()).toBeNull();
@@ -217,7 +217,7 @@ describe('ListState', () => {
   it('второй запрос с другим запросом поверх спиннера: подпись и число переходят сразу', () => {
     loaded();
     run(req({ query: 'pa' })).subscribe();
-    vi.advanceTimersByTime(SEARCH_SPINNER_DELAY_MS);
+    vi.advanceTimersByTime(SPINNER_DELAY_MS);
     const other = new Subject<ListPage<string>>();
     state.run(req(), () => other).subscribe();
     expect(state.query()).toBe('');

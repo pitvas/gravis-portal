@@ -19,7 +19,7 @@ import { LoadStatus } from './load-status';
 
 // Спиннер не раньше этой паузы, мс (как у .dialog-saving-overlay): на быстром ответе список
 // не схлопывается в спиннер и обратно.
-export const SEARCH_SPINNER_DELAY_MS = 200;
+export const SPINNER_DELAY_MS = 200;
 
 // Почему запрос ушёл: `load` — вход, страница, очистка поиска, Retry; `sort` — смена порядка;
 // `refresh` — перезапрос после добавления, правки, удаления (live-регион о нём молчит).
@@ -51,7 +51,7 @@ type Outcome<R> = { kind: 'spinner' } | { kind: 'ok'; response: R } | { kind: 'f
 // делает её switchMap.
 //
 // Экран меняется не при подписке на `run`, а когда есть что показать: по ответу, по ошибке или
-// через SEARCH_SPINNER_DELAY_MS (тогда — спиннер). До этого прежний список остаётся целиком,
+// через SPINNER_DELAY_MS (тогда — спиннер). До этого прежний список остаётся целиком,
 // и текст «No … match "{query}"» не появится рядом с результатом другого запроса. Если экран
 // и так не список (первая загрузка, ошибка, спиннер), спиннер ставится сразу.
 export class ListState<T> {
@@ -102,7 +102,7 @@ export class ListState<T> {
         catchError(() => of<Outcome<R>>({ kind: 'failed' })),
       );
       const spinner$ = delayed
-        ? timer(SEARCH_SPINNER_DELAY_MS).pipe(map((): Outcome<R> => ({ kind: 'spinner' })))
+        ? timer(SPINNER_DELAY_MS).pipe(map((): Outcome<R> => ({ kind: 'spinner' })))
         : EMPTY;
 
       return merge(spinner$, answer$).pipe(

@@ -2,45 +2,31 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  computed,
   ElementRef,
-  Injector,
-  afterNextRender,
+  computed,
   inject,
-  OnInit,
   signal,
-  untracked,
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { KeyValuePipe } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import {
-  EMPTY,
-  Subject,
-  catchError,
-  concatMap,
-  filter,
-  map,
-  merge,
-  of,
-  switchMap,
-  tap,
-} from 'rxjs';
-import { CardsService, Card } from '../../services/cards';
+import { EMPTY, catchError, concatMap, filter, map, tap } from 'rxjs';
+import { CardItem, CardsPage, CardsService, Card } from '../../services/cards';
 import { AddCardDialog, AddCardDialogData } from '../../components/add-card-dialog/add-card-dialog';
 import { ConfirmDialog, confirmDialogConfig } from '../../components/confirm-dialog/confirm-dialog';
+import { Pager } from '../../components/pager/pager';
 import { MIN_CARDS_TO_PLAY, PlayDialog } from '../../components/play-dialog/play-dialog';
-import { neighborId } from '../../services/list-focus';
-import { SearchService } from '../../services/search';
+import { SortBar } from '../../components/sort-bar/sort-bar';
 import { NotifyService } from '../../services/notify';
+import { SearchService } from '../../services/search';
+import { ListPageController } from '../list-page-controller';
 
 // Задержка появления и скрытия тултипа на Play, мс.
 const PLAY_HINT_DELAY_MS = 1000;
@@ -49,25 +35,24 @@ const PLAY_HINT_TEXT = `Add at least ${MIN_CARDS_TO_PLAY} cards to play`;
 @Component({
   selector: 'app-cards',
   imports: [
-    KeyValuePipe,
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
+    SortBar,
+    Pager,
   ],
   templateUrl: './cards.html',
   styleUrl: './cards.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Cards implements OnInit {
+export class Cards {
   private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
   private readonly notify = inject(NotifyService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly injector = inject(Injector);
-  private destroyed = false;
-  readonly cardsService = inject(CardsService);
+  private readonly cardsService = inject(CardsService);
   readonly search = inject(SearchService);
 
   private readonly playButton = viewChild<ElementRef<HTMLElement>>('playButton');
@@ -75,163 +60,75 @@ export class Cards implements OnInit {
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
   private readonly editButtons = viewChildren('editButton', { read: ElementRef<HTMLElement> });
 
-  // Retry — отдельные триггеры: toObservable(signal) молчит, если значение не изменилось.
-  private readonly retryList$ = new Subject<void>();
-  private readonly retrySearch$ = new Subject<void>();
-
   readonly playHintDelay = PLAY_HINT_DELAY_MS;
+  readonly state = this.cardsService.list;
+  readonly sort = this.cardsService.sort;
 
-  readonly categoryId = signal('');
+  // Раскрытые заметки сбрасываются при смене категории, страницы, порядка и запроса;
+  // перезапрос после операции их не трогает.
   readonly expandedCards = signal<ReadonlySet<string>>(new Set());
-  // Пустота — того списка, что на экране; Play и Add считаются по полному (`cards`).
-  readonly isEmpty = computed(() => Object.keys(this.cardsService.shown()).length === 0);
-  // Запрос и категория меняются вместе (переход в другую категорию сбрасывает запрос):
-  // одним computed, чтобы в поиск не ушла пара «новая категория + прежний запрос».
-  private readonly searchTarget = computed(() => ({
-    id: this.categoryId(),
-    query: this.search.query(),
-  }));
-  readonly canPlay = computed(
-    () => Object.keys(this.cardsService.cards()).length >= MIN_CARDS_TO_PLAY,
-  );
 
-  // Подсказку «почему Play недоступна» показываем только на загруженном списке.
-  readonly showPlayHint = computed(
-    () => !this.cardsService.isLoading() && !this.cardsService.hasError() && !this.canPlay(),
-  );
-
-  // Пустое сообщение: MatTooltip не показывается и не вешает aria-describedby, поэтому
-  // скринридер не услышит «добавьте 10» при доступной кнопке или во время загрузки.
-  readonly playHint = computed(() => (this.showPlayHint() ? PLAY_HINT_TEXT : ''));
-
-  // Текст для постоянного live-региона — см. комментарий в шаблоне. Число читаем
-  // через untracked: сообщение меняется только со статусом загрузки, иначе каждое
-  // add/delete дублировало бы snackbar в скринридере.
-  readonly statusMessage = computed(() => {
-    if (this.cardsService.searchPending() || this.cardsService.isSearching())
-      return this.searchMessage();
-    if (this.cardsService.isLoading()) return 'Loading cards';
-    if (this.cardsService.hasError()) return 'Could not load cards';
-    const count = untracked(() => Object.keys(this.cardsService.cards()).length);
-    if (!count) return 'No cards yet';
-    return count === 1 ? '1 card loaded' : `${count} cards loaded`;
+  // Цель запроса, адрес, повтор, перезапрос после операций, фокус и live-регион — общие со
+  // страницей категорий (list-page-controller.ts).
+  readonly list = new ListPageController<CardItem, CardsPage>({
+    scope: 'cards',
+    noun: { one: 'card', many: 'cards' },
+    state: this.cardsService.list,
+    sort: this.cardsService.sort,
+    // Подписка на paramMap, а не снимок: при переходе между категориями роутер переиспользует
+    // этот же экземпляр компонента.
+    id$: this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
+    load: (id, request) => this.cardsService.loadPage(id, request),
+    changed$: this.cardsService.changed$,
+    reset: () => this.cardsService.resetList(),
+    onNavigate: () => this.expandedCards.set(new Set()),
+    elements: {
+      results: () => this.results()?.nativeElement,
+      add: () => this.addButton()?.nativeElement,
+      rows: () => this.editButtons().map((button) => button.nativeElement),
+      edit: (id) =>
+        this.editButtons()
+          .map((button) => button.nativeElement)
+          .find((button) => button.dataset['id'] === id),
+    },
   });
 
-  // «Searching» всегда стоит между двумя итогами — см. Category.
-  private searchMessage(): string {
-    if (this.cardsService.searchPending() || this.cardsService.shownLoading())
-      return 'Searching cards';
-    if (this.cardsService.shownError()) return 'Could not search cards';
-    const count = untracked(() => Object.keys(this.cardsService.found()).length);
-    if (!count) return 'No cards found';
-    return count === 1 ? '1 card found' : `${count} cards found`;
-  }
+  // Play считается по числу карточек категории из последнего ответа (`totalAll`), а не по
+  // странице и не по найденному.
+  readonly canPlay = computed(() => (this.cardsService.totalAll() ?? 0) >= MIN_CARDS_TO_PLAY);
 
-  constructor() {
-    // Применённый запрос уходит в сервис вместе с категорией; первый прогон (запрос пуст)
-    // заодно сбрасывает поиск, оставшийся от прошлого захода. Retry поиска молчит, пока в пути
-    // новый запрос: иначе в поле остался бы один запрос, а в списке другой. switchMap отменяет
-    // прежний запрос поиска и не трогает загрузку списка (у неё свой конвейер).
-    merge(
-      toObservable(this.searchTarget),
-      this.retrySearch$.pipe(
-        filter(() => !this.cardsService.searchPending()),
-        map(() => ({ id: this.categoryId(), query: this.cardsService.searchQuery() })),
-      ),
-    )
-      .pipe(
-        switchMap(({ id, query }) => this.cardsService.search(id, query)),
-        takeUntilDestroyed(),
-      )
-      .subscribe();
-  }
-
-  ngOnInit(): void {
-    this.destroyRef.onDestroy(() => {
-      this.destroyed = true;
-      // Запрос поиска отменит takeUntilDestroyed; здесь только сбрасываем найденное.
-      this.cardsService.resetSearch(this.categoryId());
-    });
-    // Подписка на paramMap, а не route.snapshot: при переходе между категориями роутер
-    // переиспользует этот же экземпляр компонента, ngOnInit больше не вызовется,
-    // и снимок параметров остался бы от прошлой категории. Загрузка — вход, смена :id и Retry;
-    // switchMap отменяет запрос прежней категории, а ответы не в том порядке не страшны.
-    merge(
-      this.route.paramMap.pipe(
-        map((params) => params.get('id') ?? ''),
-        tap((id) => {
-          this.categoryId.set(id);
-          this.expandedCards.set(new Set());
-          // Смена :id сбрасывает запрос (область та же, поэтому Header сам этого не увидит).
-          this.search.enter('cards');
-        }),
-      ),
-      this.retryList$.pipe(map(() => this.categoryId())),
-    )
-      .pipe(
-        switchMap((id) => this.cardsService.loadCards(id)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe();
-  }
-
-  onRetry(): void {
-    if (this.cardsService.isSearching()) this.retrySearch$.next();
-    else this.retryList$.next();
-    // Кнопка Retry исчезает при переходе в loading, и фокус ушёл бы в body.
-    // Контейнер результата живёт всегда — переносим фокус на него после рендера.
-    afterNextRender(() => this.results()?.nativeElement.focus({ preventScroll: true }), {
-      injector: this.injector,
-    });
-  }
-
-  // «Clear» в строке результатов (< 768 px) — см. Category.onClearSearch.
-  onClearSearch(): void {
-    this.search.clear();
-    afterNextRender(() => this.results()?.nativeElement.focus({ preventScroll: true }), {
-      injector: this.injector,
-    });
-  }
+  // Пустое сообщение: MatTooltip не показывается и не вешает aria-describedby, поэтому
+  // скринридер не услышит «добавьте 10» при доступной кнопке или пока число неизвестно.
+  readonly playHint = computed(() => {
+    const totalAll = this.cardsService.totalAll();
+    return totalAll !== null && totalAll < MIN_CARDS_TO_PLAY ? PLAY_HINT_TEXT : '';
+  });
 
   onAddCard(): void {
-    // Запись выполняет сам диалог (save) — см. onAddCategory. Категорию фиксируем на
-    // момент отправки: пока запрос летит, пользователь может уйти в другую, и ответ
-    // не должен дописать карточку в чужой список (за стор отвечает ownsStore()).
-    // Конвейер в диалоге отписывается от триггера до отправки, но не от запроса:
-    // отписка от HttpClient обрывает его (xhr.abort), а запись должна доехать.
+    // Запись выполняет сам диалог (save) — см. Category.onAddCategory. Категорию фиксируем на
+    // момент отправки: пока запрос летит, пользователь может уйти в другую, и страница чужой
+    // категории по changed$ не перезапрашивается.
     this.openCardDialog({
-      save: (card) => {
-        const categoryId = this.categoryId();
-        return this.cardsService.addCard(categoryId, card).pipe(
-          tap((res) => {
-            this.cardsService.addCardToState(categoryId, res.id, {
-              title: res.title,
-              definition: res.definition,
-              notes: res.notes,
-            });
-            this.notify.success('Card added successfully');
-          }),
-        );
-      },
+      save: (card) =>
+        this.cardsService
+          .addCard(this.list.id(), card)
+          .pipe(tap(() => this.notify.success('Card added successfully'))),
     });
   }
 
   onEditCard(cardId: string, card: Card): void {
     this.openCardDialog({
       card,
-      save: (result) => {
-        const categoryId = this.categoryId();
-        return this.cardsService.updateCard(categoryId, cardId, result).pipe(
-          tap(() => {
-            this.cardsService.updateCardInState(categoryId, cardId, result);
-            this.notify.success('Card updated successfully');
-          }),
-        );
-      },
+      save: (result) =>
+        this.cardsService
+          .updateCard(this.list.id(), cardId, result)
+          .pipe(tap(() => this.notify.success('Card updated successfully'))),
     });
   }
 
   onDeleteCard(cardId: string, title: string): void {
+    // Категорию фиксируем на момент открытия: ответ может прийти уже на другой странице.
+    const categoryId = this.list.id();
     this.dialog
       .open(
         ConfirmDialog,
@@ -243,19 +140,12 @@ export class Cards implements OnInit {
       .afterClosed()
       .pipe(
         filter((confirmed: boolean) => confirmed),
-        // ДО concatMap: см. Category.onDeleteCategory — отправленный DELETE уход со страницы
-        // не отменяет, а tap внутреннего запроса обновит стор.
+        // ДО concatMap: см. Category.onDeleteCategory — отправленный DELETE уход со страницы не отменяет.
         takeUntilDestroyed(this.destroyRef),
         concatMap(() => {
-          // Категорию фиксируем на момент подтверждения: ответ может прийти уже на другой странице.
-          const categoryId = this.categoryId();
+          this.list.beforeDelete(cardId);
           return this.cardsService.deleteCard(categoryId, cardId).pipe(
-            tap(() => {
-              const next = neighborId(this.cardIds(), cardId);
-              this.cardsService.removeCardFromState(categoryId, cardId);
-              this.focusAfterDelete(next);
-              this.notify.success('Card deleted successfully');
-            }),
+            tap(() => this.notify.success('Card deleted successfully')),
             catchError(() => {
               this.notify.error('Failed to delete card');
               return EMPTY;
@@ -299,37 +189,18 @@ export class Cards implements OnInit {
     return `card-notes-${cardId}`;
   }
 
-  private cardIds(): string[] {
-    return this.editButtons().map((b) => b.nativeElement.dataset['id'] ?? '');
-  }
-
-  // Карточка уже убрана из стора, но из DOM уйдёт только после рендера — фокус
-  // переносим тогда: на «Edit» соседней карточки (у карточки нет главной ссылки),
-  // а если список опустел — на Add Card.
-  private focusAfterDelete(neighbor: string | undefined): void {
-    // Ответ DELETE может прийти после ухода со страницы (запись не отменяем):
-    // инжектор уничтоженного компонента для afterNextRender уже недоступен.
-    if (this.destroyed) return;
-    afterNextRender(
-      () => {
-        const edit = this.editButtons().find((b) => b.nativeElement.dataset['id'] === neighbor);
-        // Последняя карточка выдачи: на её месте плашка «No … match», фокус — на контейнер.
-        const fallback = this.cardsService.isSearching() ? this.results() : this.addButton();
-        (edit ?? fallback)?.nativeElement.focus();
-      },
-      { injector: this.injector },
-    );
-  }
-
   private openCardDialog(data: AddCardDialogData): void {
     this.dialog.open(AddCardDialog, { width: '90vw', maxWidth: '500px', data });
   }
 
   private openPlayDialog(mode: { reversed: boolean; quiz: boolean }): void {
+    // Окно само тянет все карточки категории (страница списка для игры не годится);
+    // категорию фиксируем на момент открытия.
+    const categoryId = this.list.id();
     this.dialog.open(PlayDialog, {
       width: '90vw',
       maxWidth: '500px',
-      data: { load: () => of(Object.values(this.cardsService.cards())), ...mode },
+      data: { load: () => this.cardsService.loadAllCards(categoryId), ...mode },
       // Диалог открывается из mat-menu: «предыдущий активный» элемент (пункт меню)
       // уже уничтожен, поэтому возвращаем фокус на кнопку Play явно.
       restoreFocus: this.playButton()?.nativeElement ?? true,
