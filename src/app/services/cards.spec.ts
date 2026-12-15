@@ -3,7 +3,7 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Card, CardsService } from './cards';
 
-const API = 'http://localhost:3000/api/cards';
+const API = '/api/cards';
 const FAIL = { status: 500, statusText: 'Server Error' };
 const A: Card = { title: 'A', definition: 'defA', notes: '' };
 const B: Card = { title: 'B', definition: 'defB', notes: 'nB' };

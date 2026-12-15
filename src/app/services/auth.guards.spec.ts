@@ -10,10 +10,12 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { stubWebStorage } from '../testing/memory-storage';
 import { AuthService } from './auth';
-import { authGuard, publicGuard, pendingEmailGuard, emailVerifiedGuard } from './auth.guards';
+import { authGuard, publicGuard, pendingEmailGuard, verifiedGuard } from './auth.guards';
+import { AuthFlowService, Flow } from './auth-flow';
 
 describe('auth guards', () => {
   let auth: AuthService;
+  let flows: AuthFlowService;
   let router: Router;
 
   beforeEach(() => {
@@ -22,16 +24,19 @@ describe('auth guards', () => {
       providers: [provideRouter([]), provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     auth = TestBed.inject(AuthService);
+    flows = TestBed.inject(AuthFlowService);
     router = TestBed.inject(Router);
   });
 
   afterEach(() => vi.unstubAllGlobals());
 
-  function run(guard: typeof authGuard) {
+  function run(guard: typeof authGuard, data: Record<string, unknown> = {}) {
     return TestBed.runInInjectionContext(() =>
-      guard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+      guard({ data } as unknown as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
     );
   }
+
+  const runFlow = (guard: typeof authGuard, flow: Flow) => run(guard, { flow });
 
   function expectRedirect(result: unknown, url: string): void {
     expect(result).toBeInstanceOf(UrlTree);
@@ -65,37 +70,76 @@ describe('auth guards', () => {
     });
   });
 
-  describe('pendingEmailGuard (verify требует только pendingEmail)', () => {
-    it('без pendingEmail -> /auth/register/email', () => {
-      expectRedirect(run(pendingEmailGuard), '/auth/register/email');
+  describe.each<[Flow, string]>([
+    ['register', '/auth/register/email'],
+    ['reset', '/auth/reset/email'],
+  ])(
+    'pendingEmailGuard (%s): verify требует только адрес, на который ушёл код',
+    (flow, emailUrl) => {
+      it('без адреса -> шаг email', () => {
+        expectRedirect(runFlow(pendingEmailGuard, flow), emailUrl);
+      });
+
+      it('с адресом пропускает, токен не нужен', () => {
+        flows.state(flow).email.set('x@y.co');
+        expect(runFlow(pendingEmailGuard, flow)).toBe(true);
+      });
+    },
+  );
+
+  describe('verifiedGuard (регистрация): details требует токен', () => {
+    it('нет ни адреса, ни токена -> /auth/register/email', () => {
+      expectRedirect(runFlow(verifiedGuard, 'register'), '/auth/register/email');
     });
 
-    it('с pendingEmail пропускает, emailVerified не нужен', () => {
-      auth.pendingEmail.set('x@y.co');
-      expect(run(pendingEmailGuard)).toBe(true);
+    it('есть адрес, но не подтверждён -> /auth/register/verify', () => {
+      flows.register.email.set('x@y.co');
+      expectRedirect(runFlow(verifiedGuard, 'register'), '/auth/register/verify');
+    });
+
+    it('токен без адреса -> /auth/register/email', () => {
+      flows.register.token.set('vt');
+      expectRedirect(runFlow(verifiedGuard, 'register'), '/auth/register/email');
+    });
+
+    it('адрес + токен пропускает', () => {
+      flows.register.email.set('x@y.co');
+      flows.register.token.set('vt');
+      expect(runFlow(verifiedGuard, 'register')).toBe(true);
     });
   });
 
-  describe('emailVerifiedGuard', () => {
-    it('нет ни pendingEmail, ни emailVerified -> /auth/register/email', () => {
-      expectRedirect(run(emailVerifiedGuard), '/auth/register/email');
+  describe('verifiedGuard (сброс): новый пароль требует resetToken', () => {
+    it('нет токена -> /auth/reset/email, даже если адрес есть', () => {
+      expectRedirect(runFlow(verifiedGuard, 'reset'), '/auth/reset/email');
+      flows.reset.email.set('x@y.co');
+      expectRedirect(runFlow(verifiedGuard, 'reset'), '/auth/reset/email');
     });
 
-    it('есть pendingEmail, но не подтверждён -> /auth/register/verify', () => {
-      auth.pendingEmail.set('x@y.co');
-      expectRedirect(run(emailVerifiedGuard), '/auth/register/verify');
+    it('адрес + токен пропускает', () => {
+      flows.reset.email.set('x@y.co');
+      flows.reset.token.set('rt');
+      expect(runFlow(verifiedGuard, 'reset')).toBe(true);
+    });
+  });
+
+  describe('состояния флоу не пересекаются', () => {
+    it('подтверждённая регистрация не открывает новый пароль сброса', () => {
+      flows.register.email.set('x@y.co');
+      flows.register.token.set('vt');
+      expectRedirect(runFlow(verifiedGuard, 'reset'), '/auth/reset/email');
+      expectRedirect(runFlow(pendingEmailGuard, 'reset'), '/auth/reset/email');
     });
 
-    it('emailVerified без pendingEmail -> /auth/register/email', () => {
-      auth.emailVerified.set(true);
-      expectRedirect(run(emailVerifiedGuard), '/auth/register/email');
+    it('подтверждённый сброс не открывает details регистрации', () => {
+      flows.reset.email.set('x@y.co');
+      flows.reset.token.set('rt');
+      expectRedirect(runFlow(verifiedGuard, 'register'), '/auth/register/email');
+      expectRedirect(runFlow(pendingEmailGuard, 'register'), '/auth/register/email');
     });
+  });
 
-    it('pendingEmail + emailVerified пропускает (токен не обязателен — старый API)', () => {
-      auth.pendingEmail.set('x@y.co');
-      auth.emailVerified.set(true);
-      expect(auth.verificationToken()).toBeNull();
-      expect(run(emailVerifiedGuard)).toBe(true);
-    });
+  it('маршрут без data.flow — ошибка конфигурации, а не молчаливая регистрация', () => {
+    expect(() => run(pendingEmailGuard)).toThrow('data.flow');
   });
 });

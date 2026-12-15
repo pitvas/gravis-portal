@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { MatDialog } from '@angular/material/dialog';
+import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 import { provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { AuthService } from '../../services/auth';
@@ -74,5 +76,140 @@ describe('MainLayout (drawer)', () => {
     viewport.next({ matches: true });
     await settle();
     expect(fixture.componentInstance.sidebarOpen()).toBe(false);
+  });
+});
+
+describe('MainLayout: диалоги при уходе со страницы', () => {
+  it('уничтожение layout-а закрывает открытый диалог (router.navigate его иначе не закрывает)', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        {
+          provide: BreakpointObserver,
+          useValue: { observe: () => new BehaviorSubject({ matches: false }) },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(MainLayout);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    // Настоящий MatDialog из инжектора layout-а, как у страниц внутри него.
+    const dialog = fixture.debugElement.injector.get(MatDialog);
+    dialog.open(ConfirmDialog, { data: { title: 'T', message: 'M' } });
+    fixture.detectChanges();
+    expect(document.querySelector('mat-dialog-container')).not.toBeNull();
+
+    fixture.destroy();
+    await new Promise((r) => setTimeout(r, 400));
+
+    expect(dialog.openDialogs).toHaveLength(0);
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(document.querySelector('.cdk-overlay-backdrop')).toBeNull();
+  });
+});
+
+describe('MainLayout: диалог смены пароля', () => {
+  const USER = { id: 'u1', email: 'ann@lee.co', firstName: 'Ann', lastName: 'Lee' };
+  let fixture: ComponentFixture<MainLayout>;
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const avatar = () => el().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r, 400));
+    fixture.detectChanges();
+  };
+  const chooseChangePassword = async () => {
+    avatar().click();
+    fixture.detectChanges();
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((i) => i.textContent!.includes('Change password'))!
+      .click();
+    await settle();
+  };
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal(USER),
+            isAuthenticated: signal(true),
+            changePassword: vi.fn(),
+          },
+        },
+        {
+          provide: BreakpointObserver,
+          useValue: { observe: () => new BehaviorSubject({ matches: false }) },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(MainLayout);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
+  });
+
+  it('пункт меню открывает диалог: ширина, заголовок, Esc закрывает', async () => {
+    await chooseChangePassword();
+
+    const container = document.querySelector<HTMLElement>('mat-dialog-container')!;
+    expect(container).not.toBeNull();
+    expect(container.querySelector('h2')!.textContent).toBe('Change Password');
+    const panel = container
+      .closest('.cdk-global-overlay-wrapper')!
+      .querySelector<HTMLElement>('.cdk-overlay-pane')!;
+    expect(panel.style.width).toBe('90vw');
+    expect(panel.style.maxWidth).toBe('400px');
+  });
+
+  it('фокус после открытия — в «Current password», меню его не перебивает', async () => {
+    await chooseChangePassword();
+    expect(document.activeElement).toBe(
+      document.querySelector('mat-dialog-container input[name="currentPassword"]'),
+    );
+  });
+
+  it('открывается с restoreFocus на кнопку-аватар', async () => {
+    const dialog = fixture.debugElement.injector.get(MatDialog);
+    const open = vi.spyOn(dialog, 'open');
+    await chooseChangePassword();
+
+    expect(open).toHaveBeenCalledTimes(1);
+    const config = open.mock.calls[0][1]!;
+    expect(config.restoreFocus).toBe(avatar());
+    expect(config.width).toBe('90vw');
+    expect(config.maxWidth).toBe('400px');
+  });
+
+  it('после закрытия (Cancel) фокус возвращается на кнопку-аватар, а не на body', async () => {
+    await chooseChangePassword();
+    document
+      .querySelector<HTMLButtonElement>('mat-dialog-container button[mat-dialog-close]')!
+      .click();
+    await settle();
+
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(document.activeElement).toBe(avatar());
+  });
+
+  it('после закрытия по Esc фокус тоже на аватаре', async () => {
+    await chooseChangePassword();
+    document
+      .querySelector('mat-dialog-container')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+    await settle();
+
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(document.activeElement).toBe(avatar());
   });
 });

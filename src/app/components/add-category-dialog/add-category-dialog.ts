@@ -100,7 +100,7 @@ export class AddCategoryDialog {
     this.dialogRef.disableClose = true;
     // Без takeUntilDestroyed: отписка от HttpClient обрывает запрос (xhr.abort), а
     // запись уже отправлена — она должна доехать, даже если диалог успели закрыть
-    // (closeOnNavigation). Стор и snackbar обновляет сама функция save на странице.
+    // (Back браузера, уход с MainLayout). Стор и snackbar обновляет сама функция save на странице.
     this.data.save(name).subscribe({
       next: () => {
         if (this.destroyed) return;

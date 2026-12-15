@@ -12,7 +12,7 @@
    - Если открытое drawer-окно расширили до `md+`, состояние сбрасывается.
    - Пока drawer открыт, колонка header + main `inert`: фон не читается скринридером и недоступен для Tab; фокус на гамбургер возвращается после снятия `inert` (после рендера).
    - Анимация выезда (`sidebar.scss`): при открытии `visibility` включается мгновенно (иначе `focus()` в первый кадр игнорируется), при закрытии выключается после анимации (`transition: visibility 0s linear 200ms`).
-4. Через аватар в header открывает меню аккаунта (имя, email, «Sign out»). Имя/email в меню — только визуально (`aria-hidden`, внутри `role="menu"` допустимы лишь пункты); скринридер получает их из `aria-label` аватара: «Account menu for {fullName} ({email})».
+4. Через аватар в header открывает меню аккаунта (имя, email, «Change password», «Sign out»). «Change password» открывает диалог смены пароля, см. [auth.md](auth.md). Имя/email в меню — только визуально (`aria-hidden`, внутри `role="menu"` допустимы лишь пункты); скринридер получает их из `aria-label` аватара: «Account menu for {fullName} ({email})».
 5. Неавторизованный пользователь видит `AuthLayout`: только header без меню/поиска, карточка формы по центру.
 
 ## UI
@@ -25,12 +25,12 @@
 - **AuthLayout** (`components/auth-layout`): header + `main` с центрированным `router-outlet`.
 - Кнопка **Add Category** живёт не в layout, а на странице Category (см. [categories.md](categories.md)).
 - **Требования к компонентам**: standalone, `ChangeDetectionStrategy.OnPush`, шаблон в отдельном `.html`, стили в `.scss`; состояние и `input()/output()` — на signal API, в шаблоне читаются сигналы; приложение zoneless-совместимо (мутации обычных полей не перерисовывают вид). Страницы и layout-ы грузятся лениво (`loadComponent`), чтобы уложиться в бюджет initial-бандла 500 kB (`angular.json`).
-- **Заголовки страниц** (WCAG 2.4.2): у каждого маршрута `title` — «Log in – Gravis», «Create account – Gravis», «Verify your email – Gravis», «Your details – Gravis», «Categories – Gravis», «Cards – Gravis»; `index.html` `<title>` — «Gravis».
+- **Заголовки страниц** (WCAG 2.4.2): у каждого маршрута `title` — «Log in – Gravis», «Create account – Gravis», «Verify your email – Gravis», «Your details – Gravis», «Reset password – Gravis», «Check your email – Gravis», «New password – Gravis», «Categories – Gravis», «Cards – Gravis»; `index.html` `<title>` — «Gravis».
 - **Фокус при навигации** (2.4.3, `services/route-focus.ts`, `provideRouteFocus()` в `app.config.ts`): на `NavigationEnd` (кроме первой навигации и смены только query/fragment) после рендера фокус переносится на `h1` внутри `<main>`, а если его нет — на сам `main` (`tabindex="-1"`, без outline при программном фокусе).
 - **Фокус-кольцо кнопок Material** (1.4.11/2.4.7, `styles.scss`): `.mat-mdc-button-base:focus-visible` — outline 2px `primary-700`, offset 2px (штатная заливка state layer ~1.2:1 недостаточна).
 - **Единое фокус-кольцо** (`styles.scss`): `:where(a, button):focus-visible` — outline 2px `primary-700`, offset 2px для всех остальных ссылок и кнопок (Add Category/Card, Play, ссылки категорий, сайдбар, аватар). Нулевая специфичность через `:where()`: правила компонентов и Material (кольцо флип-карточки Play, `outline: 0` у пунктов mat-menu, правило для `.mat-mdc-button-base`) его перебивают.
 - **Уведомления** (`services/notify.ts`, `NotifyService`): `success(message)` — snackbar «Close», 5 с; `error(message)` — без автозакрытия, «Close», `politeness: 'assertive'` (WCAG 2.2.1: ошибка не должна исчезать сама). Все snackbar страниц категорий/карточек и регистрации идут через него.
-- **Диалоги модальны для скринридера**: `MAT_DIALOG_DEFAULT_OPTIONS = { ...new MatDialogConfig(), ariaModal: true }` (Material 22 по умолчанию `false`). Провайдеры (вместе с `MatDialog`, который `providedIn: 'root'`) лежат на ленивом `MainLayout` (`main-layout/dialog-providers.ts`), а не в `app.config.ts`: импорт диалога в config раздувает initial-чанк на ~113 kB.
+- **Диалоги модальны для скринридера**: `MAT_DIALOG_DEFAULT_OPTIONS = { ...new MatDialogConfig(), ariaModal: true }` (Material 22 по умолчанию `false`). Провайдеры (вместе с `MatDialog`, который `providedIn: 'root'`) лежат на ленивом `MainLayout` (`main-layout/dialog-providers.ts`), а не в `app.config.ts`: импорт диалога в config раздувает initial-чанк на ~113 kB. Открытые диалоги `MainLayout` закрывает сам, когда уничтожается: `closeOnNavigation` у Material срабатывает только на Back/Forward браузера, и при истёкшей сессии диалог остался бы поверх `/auth/login`.
 - Роуты (`app.routes.ts`): `/auth/**` (publicGuard), `/` -> `/category`, `/category`, `/category/:id/cards` (authGuard).
 
 ## Контракт API
@@ -45,9 +45,10 @@
 - [ ] Пока drawer открыт, колонка с header и main имеет `inert`.
 - [ ] Активный пункт меню имеет `aria-current="page"`.
 - [ ] При ширине >= 768 px sidebar виден всегда, гамбургера нет.
-- [ ] Меню аккаунта показывает `firstName lastName`, email и «Sign out»; инициал на аватаре — первая буква `firstName` в верхнем регистре.
+- [ ] Меню аккаунта показывает `firstName lastName`, email, «Change password» и «Sign out»; инициал на аватаре — первая буква `firstName` в верхнем регистре.
 - [ ] В AuthLayout нет sidebar, аватара, поиска и уведомлений.
 - [ ] Цвета primary/фона/текста берутся из токенов `@theme` (нет хардкода hex в шаблонах страниц).
+- [ ] Сессия истекла, пока открыт диалог: после перехода на `/auth/login` ни диалога, ни затемнения на экране нет.
 - [ ] У каждого маршрута свой `title`; `<title>` в `index.html` — «Gravis».
 - [ ] После навигации (не первой) фокус на `h1` страницы внутри `main`, без `h1` — на `main`.
 - [ ] Кнопки Material при фокусе с клавиатуры имеют видимый outline (2px `primary-700`).

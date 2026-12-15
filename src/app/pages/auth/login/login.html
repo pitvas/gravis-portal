@@ -6,7 +6,7 @@
     </mat-card-header>
 
     <form #formEl [formGroup]="form" (ngSubmit)="onLogin()">
-      <mat-card-content class="mt-4 flex flex-col gap-2">
+      <mat-card-content class="mt-4">
         <mat-form-field appearance="outline" class="w-full">
           <mat-label>Email</mat-label>
           <input
@@ -15,7 +15,7 @@
             name="email"
             formControlName="email"
             placeholder="you@example.com"
-            autocomplete="email"
+            autocomplete="username"
             spellcheck="false"
             autocapitalize="none"
           />
@@ -31,22 +31,33 @@
           <mat-label>Password</mat-label>
           <input
             matInput
-            type="password"
+            [type]="passwordToggle.type()"
             name="password"
             formControlName="password"
             autocomplete="current-password"
+          />
+          <app-password-toggle
+            matSuffix
+            #passwordToggle="appPasswordToggle"
+            label="Show password"
           />
           @if (form.controls.password.hasError('required') && form.controls.password.touched) {
             <mat-error>Password is required</mat-error>
           }
         </mat-form-field>
+        <div class="flex justify-end -mt-2">
+          <a mat-button routerLink="/auth/reset/email" (click)="onForgotPassword()">
+            Forgot password?
+          </a>
+        </div>
         <p role="alert" class="m-0 text-sm text-error-700">{{ formError() }}</p>
       </mat-card-content>
 
-      <mat-card-actions align="end" class="flex items-center justify-between">
+      <mat-card-actions align="end">
         <a mat-button routerLink="/auth/register/email">Create account</a>
         <button
           mat-flat-button
+          class="ms-auto"
           color="primary"
           type="submit"
           disabledInteractive

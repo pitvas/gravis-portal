@@ -6,14 +6,16 @@ SPA для изучения слов карточками: категории �
 
 ## Команды
 
-- `npm start` — dev-сервер на http://localhost:4200; API ожидается на http://localhost:3000
-  (`src/environments/environment.ts`), поднимается из `../gravis-api` через `npm run dev`.
+- `npm start` — dev-сервер на http://localhost:4200; запросы `/api/*` он проксирует на
+  http://localhost:3000 (`proxy.conf.json`), API поднимается из `../gravis-api` через `npm run dev`.
 - `npm run build` — prod-сборка в `dist/gravis-portal/browser`. Бюджет initial-чанка:
   warning 500 kB, error 1 MB.
-- `npm test` — разовый прогон Vitest (`@angular/build:unit-test`, jsdom); `npm run test:watch` — watch.
-  Спеки — `*.spec.ts` рядом с кодом.
-- `npm run lint` — angular-eslint (flat config `eslint.config.js`, без type-aware правил).
-- `npm run check` — lint + тесты + сборка; `npm run format` — prettier по `src/`.
+- `npm test` — разовый прогон Vitest: портал (`@angular/build:unit-test`, jsdom) и затем Function
+  (`npm run test:functions`, `vitest.functions.config.mts`, node, тесты в `tests/functions/`);
+  `npm run test:watch` — watch портала. Спеки портала — `*.spec.ts` рядом с кодом.
+- `npm run lint` — angular-eslint (flat config `eslint.config.js`, без type-aware правил) по `src/`,
+  `functions/`, `tests/`; `npm run typecheck:functions` — `tsc --noEmit` по `tsconfig.functions.json`.
+- `npm run check` — lint + typecheck:functions + тесты + сборка; `npm run format` — prettier по `src/`, `functions/`, `tests/`.
 - Husky-хуки: pre-commit = lint-staged (eslint --fix + prettier), pre-push = тесты + `npm run build`.
 - Форматирование — prettier (`.prettierrc`).
 - Node: `.node-version` (24.22.1) и `engines` в package.json — Angular 22 требует Node `^22.22.3 || ^24.15.0 || >=26`; Cloudflare Pages берёт версию из `.node-version`.
@@ -22,19 +24,48 @@ SPA для изучения слов карточками: категории �
 
 - `src/app/app.routes.ts` — все страницы и layout-ы грузятся лениво (`loadComponent`):
   при eager-импортах Material попадает в initial-чанк и сборка вылетает за бюджет.
-  - `/auth/*` (`AuthLayout`, `publicGuard`): `login`, `register/email` →
-    `register/verify` (`pendingEmailGuard`) → `register/details` (`emailVerifiedGuard`).
+  - `/auth/*` (`AuthLayout`, `publicGuard`): `login`; регистрация `register/email` →
+    `register/verify` (`pendingEmailGuard`) → `register/details` (`verifiedGuard`); сброс пароля
+    `reset/email` → `reset/verify` (`pendingEmailGuard`) → `reset/password` (`verifiedGuard`).
+    Шаги email и verify — общие компоненты (`pages/auth/auth-email`, `auth-verify`), вариант задаёт
+    `data: { flow: 'register' | 'reset' }` маршрута; guard-ы читают тот же `data.flow`.
   - `/` (`MainLayout`, `authGuard`): `category`, `category/:id/cards`.
-- `src/app/pages/` — страницы; `src/app/components/` — layout-ы и диалоги
-  (add-card, add-category, confirm, play).
+- `src/app/pages/` — страницы; `src/app/components/` — layout-ы, диалоги
+  (add-card, add-category, confirm, play, change-password) и `password-toggle` (кнопка показа пароля
+  для `mat-form-field`). Диалог смены пароля открывает `MainLayout` по событию пункта «Change password»
+  из `Header` (тот общий с `AuthLayout`, импортировать диалог в него нельзя: код попал бы на страницы
+  входа); `restoreFocus` — кнопка-аватар, которую Header отдаёт в событии.
 - `src/app/services/` — HTTP и состояние на signals:
   - `auth.ts` — access-токен только в памяти (signal), профиль в localStorage лишь как
     кэш UI; при старте `init()` восстанавливает сессию через `/api/auth/refresh` (httpOnly-cookie);
-  - `auth.interceptor.ts` — Bearer-заголовок; на 401 один общий refresh для всех
-    параллельных запросов, при неудаче — logout и редирект на `/auth/login`;
+    `refresh()` — единственный вызов `/refresh` (init и interceptor): один общий запрос на вкладку
+    (параллельные вызовы его делят, отписка подписчика его не отменяет), под замком вкладок
+    `navigator.locks`, таймаут 10 с;
+  - `auth.ts` также `changePassword()` (`POST /api/account/password`, вне `/api/auth/`, чтобы
+    interceptor ставил Bearer): успех кладёт токен и профиль, ответ не теряется при отписке;
+  - `auth.interceptor.ts` — Bearer-заголовок; на 401 вызывает `auth.refresh()` и повторяет свой запрос
+    (если токен уже обновился — сразу повтор), при неудаче refresh — один раз logout и редирект на `/auth/login` (при `401` ставит `AuthService.sessionExpired`,
+    сообщение показывает страница логина: snackbar не должен попадать в initial-чанк);
+  - `auth-lock.ts` — общий замок вкладок (`AUTH_LOCK_NAME`, `runUnderAuthLock`) и `authLockInterceptor`:
+    запрос с меткой `UNDER_AUTH_LOCK` в `HttpContext` (сейчас смена пароля) выполняется под тем же
+    замком, что и `/refresh`, с потолком 20 с; отписка подписчика запрос не отменяет. Список
+    interceptor-ов — `auth-interceptors.ts` (`AUTH_INTERCEPTORS`, его же берёт `app.config.ts`): lock-interceptor
+    стоит ПОСЛЕ `authInterceptor`, иначе на 401 `refresh()` ждёт замок, который держит сам запрос, и оба
+    виснут;
+  - `auth-flow.ts` — состояние флоу регистрации и сброса (email, токен, метка конца кулдауна
+    «Resend code», черновик поля email; только в памяти) и запросы кодов; `auth-errors.ts` — тексты
+    ошибок по `code` API (одна таблица, N минут из `Retry-After`); `auth-forms.ts` — email-паттерн,
+    длина пароля в code points после NFC, матчер подтверждения; `countdown.ts` — отсчёт до метки
+    времени;
   - `category.ts`, `cards.ts` — CRUD + состояние списков; `load-status.ts` — `LoadStatus`.
-- `src/environments/` — `apiBaseUrl`; prod-версия подменяется через `fileReplacements`.
-- `public/_redirects` — SPA-фолбэк для Cloudflare Pages.
+- `src/environments/` — `apiBaseUrl` пустой: запросы относительные (`/api/...`), без CORS и `withCredentials`;
+  prod-версия подменяется через `fileReplacements`.
+- `functions/api/[[path]].ts` — Cloudflare Pages Function, same-origin прокси `/api/*` в API
+  (env `API_ORIGIN`, `PROXY_SECRET`; спека `docs/specs/api-proxy.md`). Тесты и конфиги в `functions/` не
+  класть: Cloudflare делает маршрут из любого `.ts` там.
+- `public/_redirects` — SPA-фолбэк для Cloudflare Pages; `public/_routes.json` — Function только для `/api/*`;
+  `public/_headers` — CSP и прочие заголовки безопасности (поэтому в `angular.json` `inlineCritical: false`:
+  встроенные скрипты `script-src 'self'` блокирует).
 
 ## Соглашения
 
@@ -57,6 +88,9 @@ SPA для изучения слов карточками: категории �
 `docs/specs/assets/gravis.png`). Новая фича начинается с новой спеки; изменение
 поведения — с правки спеки. Критерии приёмки в спеках — основа для тестов.
 
+`docs/design-system.md` — текущий визуальный стиль (токены, типографика, паттерны компонентов).
+Новый экран строится из его паттернов; новый паттерн сначала описывается там.
+
 ## Git-флоу
 
 1. Ветка от `dev`: `git checkout -b <name> origin/dev`.
@@ -65,15 +99,24 @@ SPA для изучения слов карточками: категории �
 4. PR `dev` → `main` → merge. `main` — продовая ветка.
 
 Напрямую в `dev` и `main` не пушить никогда; в `main` попадает только `dev`.
-Branch protection на GitHub недоступна (приватный репозиторий на free-плане), поэтому
-правила страхует хук `.claude/hooks/guard-bash.sh`: блокирует push в `dev`/`main`,
-force-push, PR и merge в `main` не из `dev`, `reset --hard`, `clean -f`, `branch -D`
-и чтение `.env`.
+Репозиторий **публичный** (портфолио), `../gravis-api` — приватный. Незакрытые уязвимости,
+остаточные риски и внутренние слабости API описываем только там (`docs/security-review.md`,
+`docs/asvs-auth.md`), а не в спеках, коммитах и PR портала.
+
+Branch protection на GitHub не настроена, поэтому правила страхует хук
+`.claude/hooks/guard-bash.sh`: блокирует push в `dev`/`main`, force-push, PR и merge
+в `main` не из `dev`, `reset --hard`, `clean -f`, `branch -D` и чтение `.env`.
 
 ## Агенты и скиллы
 
 - Код и тесты пишет субагент `portal-developer` (Sonnet 5.5, скиллы `angular-developer`
   и `vitest`). Координатор ставит задачу, проверяет результат и ведёт git-флоу.
+- Дизайн до кода — субагент `ui-designer` (Sonnet 5.5, скиллы `frontend-design` и
+  `better-accessibility`): на этапе спеки пишет раздел UI (макет, состояния, тексты, компоненты
+  и токены, доступность) и ведёт `docs/design-system.md`; код не пишет. Вызывается, если нужен
+  экран, диалог или компонент без паттерна в `design-system.md`, или при явной визуальной
+  правке; правки только поведения и переиспользование готового паттерна — без него.
+  `design-system.md` для него — brief: новые шрифты, цвета и формы он не вводит.
 - Ревью UI/UX и доступности — субагент `ui-reviewer` (Sonnet 5.5, скиллы
   `web-design-guidelines` и `better-accessibility`): код не меняет, отдаёт находки с готовыми
   правками; вносит их `portal-developer`. Браузерные проверки — только против localhost,
@@ -82,4 +125,4 @@ force-push, PR и merge в `main` не из `dev`, `reset --hard`, `clean -f`, `
   восстановить: `npx skills install`. Ставить новые — после проверки skillspector,
   `npx skills add <owner/repo> -s <skill> -p -a claude-code --copy`.
 - Визуальная проверка UI — Playwright MCP против `npm start` с локальным API;
-  сверять с `docs/specs/assets/gravis.png`.
+  сверять с `docs/design-system.md` и `docs/specs/assets/gravis.png`.

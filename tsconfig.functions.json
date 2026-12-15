@@ -1,0 +1,18 @@
+{
+  // Только проверка типов (noEmit): Cloudflare сам собирает functions/ через esbuild.
+  // Типы контекста Pages описаны в самой функции, пакет @cloudflare/workers-types не нужен.
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "noImplicitReturns": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM"],
+    "types": []
+  },
+  "include": ["functions/**/*.ts", "tests/**/*.ts", "vitest.functions.config.mts"]
+}

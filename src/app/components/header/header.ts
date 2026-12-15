@@ -64,11 +64,35 @@ export class Header {
     return u ? `Account menu for ${this.fullName()} (${u.email})` : 'Account menu';
   });
 
+  // Пункт «Change password» выбран. Диалог открывает MainLayout, а не Header: Header общий
+  // с AuthLayout, и импорт диалога утяжелил бы страницы входа. В событии — кнопка-аватар,
+  // на которую после закрытия диалога нужно вернуть фокус: пункт меню к тому моменту
+  // уничтожен, и фокус упал бы на body.
+  readonly changePasswordRequested = output<HTMLElement>();
+  private readonly avatarButton = viewChild<ElementRef<HTMLButtonElement>>('avatarButton');
+  private changePasswordPending = false;
+
   readonly isLoggingOut = signal(false);
 
   // После закрытия drawer фокус возвращается на гамбургер, который его открыл.
   focusMenuButton(): void {
     this.menuButton()?.nativeElement.focus();
+  }
+
+  onChangePassword(): void {
+    // Не открываем сразу: при закрытии меню Material сам возвращает фокус на аватар и
+    // перебил бы автофокус диалога. Событие уходит из onMenuClosed, когда меню уже закрыто.
+    this.changePasswordPending = true;
+  }
+
+  onMenuClosed(): void {
+    if (!this.changePasswordPending) return;
+    this.changePasswordPending = false;
+    const avatar = this.avatarButton()?.nativeElement;
+    if (!avatar) return;
+    // Подписчик меню, возвращающий фокус на аватар, стоит в той же рассылке `closed` после
+    // этого обработчика; микрозадача выполняется уже после него.
+    queueMicrotask(() => this.changePasswordRequested.emit(avatar));
   }
 
   onLogout(): void {

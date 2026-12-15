@@ -1,65 +1,318 @@
 # Аутентификация
 
 ## Цель
-Регистрация по email с подтверждением кодом (3 шага), вход по email/паролю, сохранение сессии между перезагрузками, прозрачное обновление токена и выход.
+Регистрация по email с подтверждением кодом (3 шага), вход по email/паролю, смена пароля, сохранение сессии между перезагрузками, прозрачное обновление токена и выход. Ориентир по безопасности — OWASP ASVS 5.0 L1 (матрица — `gravis-api/docs/asvs-auth.md`), правила паролей и восстановления — NIST SP 800-63B-4.
+
+Спека описывает поведение, которое есть в коде; решения и отличия — раздел «Статус и расхождения».
+
+Связанные спеки: [password-reset.md](password-reset.md) — восстановление пароля и тексты всех писем; [api-proxy.md](api-proxy.md) — same-origin прокси и заголовки.
 
 ## Пользовательский сценарий
 **Регистрация**
-1. `/auth/register/email`: пользователь вводит email, жмёт Next -> `send-code`, на почту уходит 6-значный код (TTL 10 мин).
-2. `/auth/register/verify`: вводит код, Next -> `verify-code`. Если `verified: true` — портал помечает email подтверждённым (`emailVerified`), сохраняет `verificationToken` в памяти (если пришёл) и идёт дальше, иначе ошибка на поле кода («Code is incorrect or expired») и фокус в нём.
+1. `/auth/register/email`: пользователь вводит email, жмёт Next -> `send-code`, на почту уходит 6-значный код (TTL 10 мин). Если email уже занят, вместо кода приходит письмо «у вас уже есть аккаунт»; ответ API и экран те же.
+2. `/auth/register/verify`: вводит код, Next -> `verify-code`. Если `verified: true` — портал сохраняет `verificationToken` в памяти и идёт дальше, иначе ошибка на поле кода и фокус в нём. Код не пришёл — «Resend code».
 3. `/auth/register/details`: first name, last name, password, confirm password, Finish -> `register` (с `verificationToken`). Без подтверждённого email (например, после перезагрузки) шаг недоступен — редирект назад. Успех: snackbar «Account created successfully» (5 с), переход на `/category` (пользователь сразу залогинен).
 
-**Вход**: `/auth/login`, email + пароль, Log in -> `/category`. Ссылка «Create account» ведёт на регистрацию.
+**Вход**: `/auth/login`, email + пароль, Log in -> `/category`. Ссылка «Create account» ведёт на регистрацию, «Forgot password?» — на [восстановление пароля](password-reset.md).
+
+**Блокировка входа** (считается по email, есть такой аккаунт или нет):
+- первые 5 неудач подряд — обычная ошибка «Invalid credentials»;
+- с 6-й — временная блокировка: 1 мин, затем вдвое дольше после каждой новой неудачи, максимум 60 мин. Во время блокировки отклоняется и верный пароль, а попытки не засчитываются;
+- после 100 неудач подряд вход по паролю отключён, вернуть его можно только сбросом пароля (NIST 800-63B-4 §3.2.2);
+- успешный вход или сброс обнуляет счётчик.
+
+**Смена пароля**: аватар -> «Change password» -> диалог: текущий пароль, новый, подтверждение -> `account/password`. Успех: диалог закрыт, snackbar, пользователь остаётся в аккаунте на этом устройстве, остальные сессии завершены, приходит письмо «пароль изменён». Неверный текущий пароль засчитывается в блокировку входа: иначе украденная сессия позволяла бы подбирать пароль без ограничений.
+
+**Назад** (кнопка «Back», ведёт на явный маршрут; системную кнопку браузера не перехватываем):
+
+| Экран | Ведёт на | Состояние |
+|---|---|---|
+| `register/email` | `/auth/login` | email переносится в форму логина |
+| `register/verify` | `/auth/register/email` | email подставлен, можно исправить опечатку |
+| `register/details` | `/auth/register/email` | подтверждение email сбрасывается, введённые имена и пароль теряются |
+
+С `details` не возвращаемся на `verify`: код там уже использован. Шаги сброса — в [password-reset.md](password-reset.md).
+
+**Повторная отправка кода** (шаги verify регистрации и сброса): «Resend code» неактивна 60 с после отправки и показывает обратный отсчёт. Новый код аннулирует старый.
+- Если пользователь вернулся на шаг email и нажал Next с тем же адресом, пока идёт кулдаун, портал не шлёт запрос, а ведёт на verify: код уже отправлен, отсчёт продолжается.
+- Ответ `429 CODE_COOLDOWN` (например, после перезагрузки) портал обрабатывает так же: переход на verify, отсчёт из `Retry-After`. Если он пришёл на саму «Resend code», пользователь остаётся на шаге и видит тот же отсчёт.
 
 **Перезагрузка**: при старте приложение тихо вызывает `/refresh` (cookie), токен в памяти восстанавливается до первой навигации.
 
-**Протухший access-токен**: защищённый запрос получил 401 -> interceptor вызывает `/refresh`, повторяет запрос; параллельные 401 ждут один общий refresh. Если refresh упал — сессия очищается, переход на `/auth/login`.
+**Протухший access-токен**: защищённый запрос получил 401 -> interceptor вызывает `/refresh`, повторяет запрос; параллельные 401 ждут один общий refresh. Если refresh упал — сессия очищается, переход на `/auth/login`; при ответе `401` там же snackbar «Your session has expired. Please sign in again.». При старте приложения без cookie сообщения нет.
+
+**Несколько вкладок**: refresh выполняется под общим для вкладок замком (Web Locks API, `navigator.locks`). Без него вкладки, открытые одновременно, отправили бы один и тот же refresh-токен, API принял бы второй запрос за кражу и завершил сессию. В браузере без Web Locks refresh идёт без замка.
 
 **Выход**: аватар -> Sign out -> `logout`, затем полная перезагрузка на `/auth/login`.
 
 ## UI
-Каждый шаг — отдельный компонент с `mat-card` по центру (`max-w-md`), кнопки в `mat-card-actions`.
-- **Форма и Enter**: поля и кнопка действия внутри `<form (ngSubmit)>`, кнопка `type="submit"`. Обработчик первой строкой отсекает невалидную форму и повторную отправку во время запроса (`isSubmitting`); на невалидной форме (Enter или клик) все поля помечаются touched (видны `mat-error`) и фокус уходит на первое невалидное поле.
+Каждый шаг — отдельный компонент с `mat-card` по центру (`max-w-md`), кнопки в `mat-card-actions`. Токены и паттерны — [design-system.md](../design-system.md): п. 10.1–10.6, 10.9, 10.15–10.17.
+
+### Общие правила (действуют и сейчас)
+- **Форма и Enter**: поля и кнопка действия внутри `<form (ngSubmit)>`, кнопка `type="submit"`. Обработчик первой строкой отсекает невалидную форму и повторную отправку во время запроса (`isSubmitting`); на невалидной форме (Enter или клик) все поля помечаются touched (видны `mat-error`) и фокус уходит на первое невалидное поле. Все остальные кнопки внутри `<form>` («Back», «Resend code», показ пароля) — `type="button"` (или ссылки): они не отправляют форму и не реагируют на Enter в поле.
 - **disabledInteractive**: кнопка действия при невалидной форме или во время запроса не `disabled`, а `aria-disabled="true"` (`disabledInteractive`), выглядит как disabled, но остаётся в Tab-порядке и не теряет фокус при отправке.
 - **Заголовок**: название шага — `<h1 tabindex="-1">` внутри `mat-card-title` (фокус после навигации, см. [app-shell.md](app-shell.md)).
-- **Ошибки**: ошибка запроса, относящаяся к форме, показывается inline в постоянной области `<p role="alert">` над кнопками (текст из сигнала `formError`, цвет `error-700`, сбрасывается при новой отправке и при правке любого поля формы). Snackbar — только для ошибок, после которых происходит переход на другую страницу (без автозакрытия, с кнопкой Close).
+- **Ошибки**: ошибка запроса, относящаяся к форме, показывается inline в постоянной области `<p role="alert">` над кнопками (текст из сигнала `formError`, цвет `error-700`, сбрасывается при новой отправке и при правке любого поля формы). Ошибка, которую можно привязать к полю (неверный код, слабый пароль, неверный текущий пароль), — `mat-error` на поле, фокус в поле, без `role="alert"` (иначе объявится трижды: alert, live-подвал поля, фокус); снимается правкой поля. Snackbar — только для ошибок, после которых происходит переход на другую страницу (без автозакрытия, с кнопкой Close). Тексты по кодам API — таблица «Тексты ошибок».
 - **Поля**: у всех есть `name`; у email `spellcheck="false"` и `autocapitalize="none"`, у кода `autocapitalize="none"`.
-- **register-email**: поле Email; обязательно, паттерн `^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`. Ошибка отправки: inline «Failed to send verification code».
-- **register-verify**: подзаголовок «Enter the 6-digit code sent to {pendingEmail}»; поле `maxlength=6`, `inputmode=numeric`, паттерн `^\d{6}$`. Сетевая ошибка: inline «Failed to verify code». Неверный код (`verified: false`): только ошибка `invalidCode` на контроле (`aria-invalid`, `mat-error` «Code is incorrect or expired», снимается правкой кода) и фокус в поле; `role="alert"` не используется, чтобы не объявлять ошибку трижды (alert + live-подвал поля + фокус).
-- **register-details**: firstName, lastName (обязательны, max 50), password (обязателен, min 8), confirmPassword (обязателен, совпадение с password — валидатор группы `passwordsMatch`; `ErrorStateMatcher` на поле учитывает ошибку группы, поэтому confirmPassword получает `aria-invalid` и видимый «Passwords do not match»). Ошибка `400 Email not verified`: snackbar «Verification expired, please confirm your email again» (без автозакрытия) и переход на `/auth/register/email`. Прочие ошибки: inline `err.error.error` или «Failed to create account».
-- **login**: email (тот же паттерн), password (обязателен). Ошибка: inline `err.error.error` или «Invalid email or password».
+
+### Раскладка
+Выравнивание: весь текст и поля — по левому краю, ничего не центрируется. Вспомогательное действие поля («Forgot password?», «Resend code») — **справа под полем**, по его правому краю. Строка `mat-card-actions`: «Back» (или вторичная ссылка) слева, основное действие справа. Паттерны — design-system 10.15, 10.16.
+
+Логин, десктоп (карточка 448 px) и 320 px (карточка 288 px, поля 256 px) — структура одна, меняется только ширина:
+```
+┌ mat-card ─────────────────────────────────────┐
+│ Welcome back                          (h1)    │
+│ Log in to your Gravis account                 │
+│ [ Email*                                    ] │
+│ [ Password*                            (eye)] │
+│                           [Forgot password?]  │  справа, по краю поля
+│ (область ошибки: пусто)                       │
+│ [Create account]                   [ Log in ] │
+└───────────────────────────────────────────────┘
+```
+Шаг с «Back» (email, verify, details, шаги сброса):
+```
+│ [← Back]                            [ Next ]  │
+```
+- На 320 px обе кнопки остаются в одной строке (замер на логине: «Create account» 120 px + «Log in» 87 px при ширине строки 272 px; «Back» ≈ 75 px; «Change password» оценочно ≈ 150 px — проверить при верстке). Если не помещаются (зум 200 %, длинные подписи), `mat-card-actions` переносит вторую кнопку на новую строку; основная остаётся справа за счёт `ms-auto`, «Back» слева.
+- **Как добиться разнесения** (расхождение 18): `align="end"` оставляем, `justify-between` не используем — утилита Tailwind лежит в `@layer utilities` и проигрывает безслойному `.mat-mdc-card-actions-align-end { justify-content: flex-end }`. Основной кнопке — класс `ms-auto` (`margin-inline-start: auto` забирает всё свободное место; проверено в браузере на `/auth/login`, 320 и 1200 px, в том числе правилом из `@layer utilities`: Material не задаёт кнопке margin, поэтому утилита действует). Для строки вспомогательного действия нужна обёртка `div.flex.justify-end`: `mat-card-content` — `display: block` (`flex flex-col gap-2` на нём не действует, расхождение 24), поэтому `self-end` внутри него не работает.
+- Нужен ли `-mt-2`/`mt-3` у обёртки — зависит от `subscriptSizing` поля над ней, см. «Вспомогательное действие» ниже.
+
+### Логин
+- Порядок в DOM и Tab: Email, Password, «Show password», «Forgot password?», «Create account», «Log in».
+- «Forgot password?» — `<a mat-button routerLink="/auth/reset/email">` в обёртке `div.flex.justify-end.-mt-2` сразу под полем пароля (поле с фиксированным subscript, `-mt-2` компенсирует его 20 px: зазор до ссылки ≈ 12 px, замер в макете на 320 и 1200 px). Область ошибки остаётся последней в `mat-card-content`, ниже ссылки.
+- «Create account» остаётся `<a mat-button>` слева в `mat-card-actions`; «Back» на логине нет.
+- Email из поля логина передаётся в «Forgot password?» через сервис (не через URL; критерий в [password-reset.md](password-reset.md)).
+
+| Состояние | Что видно / доступно |
+|---|---|
+| default | поля пустые, «Log in» `aria-disabled` (бледная); ссылка и «Create account» активны |
+| валидно | «Log in» заполнена primary |
+| отправка | «Log in» снова `aria-disabled`, фокус на ней; индикатора нет (расхождение 22); «Forgot password?», «Create account» активны |
+| `401` | область ошибки: текст сервера «Invalid credentials» (запасной «Invalid email or password»), `role="alert"`, фокус остаётся на «Log in» |
+| `LOGIN_LOCKED` | область ошибки: «Too many failed attempts. Try again in {N} min or reset your password.»; «Log in» **не** блокируется (пользователь может повторить после ожидания) |
+| `PASSWORD_DISABLED` | область ошибки: «Sign-in is disabled after too many failed attempts. Reset your password to continue.»; «Forgot password?» остаётся ссылкой на выход из ситуации |
+| `RATE_LIMITED` | область ошибки: «Too many requests. Try again in {N} min.» |
+
+`N` = `max(1, ceil(Retry-After / 60))`. Сообщение статично, не обновляется по таймеру; сбрасывается при правке любого поля и новой отправке.
+
+### Шаги email и verify: регистрация и сброс
+Компоненты общие, тексты задаёт `data.flow`. Раскладка и состояния одинаковы.
+
+| Что | `register` | `reset` |
+|---|---|---|
+| email: `<title>` | Create account – Gravis | Reset password – Gravis |
+| email: h1 | Create your account | Reset your password |
+| email: подзаголовок | Enter your email to get started | Enter the email you used to sign up |
+| email: ошибка отправки | Failed to send verification code | Failed to send reset code |
+| verify: `<title>` | Verify your email – Gravis | Check your email – Gravis |
+| verify: h1 | Verify your email | Check your email |
+| verify: подзаголовок | Enter the 6-digit code from the email we sent to {email} | If an account exists for {email}, we sent an 8-digit code to that address |
+| verify: длина кода | 6 цифр, placeholder `123456` | 8 цифр, placeholder `12345678` |
+| verify: ошибка сети | Failed to verify code | Failed to verify code |
+| Back с email | на `/auth/login` | на `/auth/login` |
+| Back с verify | на `/auth/register/email` | на `/auth/reset/email` |
+
+- Подзаголовок verify верен в обоих случаях: регистрация на занятый email — тоже «письмо отправлено», только без кода; сброс не утверждает, что аккаунт есть. Отдельной подсказки «кода нет в письме» на экране нет: причину объясняет само письмо. Адрес в подзаголовке — `[overflow-wrap:anywhere]` (длинный email не распирает карточку на 320 px).
+- Подписи: поле email — «Email», placeholder `you@example.com`; поле кода — «Verification code», placeholder по длине кода; основная кнопка обоих шагов — «Next» (одно действие — одно название; на verify нет второго глагола вроде «Verify»).
+- Фокус при открытии шага — на h1 (route-focus). Поле email при подстановке из логина/«Back» уже заполнено, фокус в него не переносится.
+
+**Email**
+
+| Состояние | Что видно / доступно |
+|---|---|
+| default | поле (пустое или с подставленным email), «Back» активна, «Next» `aria-disabled`, если email невалиден |
+| отправка | «Next» и «Back» `aria-disabled` (клик и Enter игнорируются) |
+| ошибка сети / `500` | область ошибки: «Failed to send verification code» / «Failed to send reset code» |
+| `CODE_HOURLY_LIMIT` | область ошибки: «Too many codes requested for this email. Try again in {N} min.» |
+| `RATE_LIMITED` | область ошибки: «Too many requests. Try again in {N} min.» |
+| `CODE_COOLDOWN` или тот же адрес во время кулдауна | ошибки нет: переход на verify, отсчёт продолжается |
+
+**Verify**
+
+| Состояние | Что видно / доступно |
+|---|---|
+| default | поле кода, под ним «Resend in m:ss» (кулдаун идёт) или «Resend code»; «Back»; «Next» `aria-disabled`, пока код неполный (6 цифр в регистрации, 8 в сбросе) |
+| отправка | «Next», «Back» и «Resend code» `aria-disabled` |
+| `invalid` | `mat-error` «Code is incorrect or expired», `aria-invalid`, фокус в поле, поле не очищается |
+| `attempts_exceeded` | `mat-error` «Too many attempts — request a new code», фокус в поле; «Resend code» доступна, когда закончится кулдаун; код вводить дальше бессмысленно, но Next не блокируется — ответ будет тем же |
+| ошибка сети | область ошибки: «Failed to verify code» |
+| `RATE_LIMITED` | область ошибки: «Too many requests. Try again in {N} min.» |
+
+Поле кода и поле нового пароля (ниже) — `subscriptSizing="dynamic"`: их сообщения длиннее одной строки на 320 px, а при `fixed` (по умолчанию) вторая строка выходит за зарезервированные 20 px и налезает на следующий элемент. Цена — поле «подрастает» при появлении ошибки; обёртка вспомогательного действия под таким полем получает `mt-3` вместо `-mt-2` (те же ≈ 12 px зазора).
+
+### Resend code (verify регистрации и сброса)
+Кнопка `mat-button type="button" disabledInteractive` в обёртке `div.flex.justify-end.mt-3` под полем кода, рядом ничего. Подпись: «Resend code» -> «Sending…» (идёт запрос) -> «Resend in 1:00» … «Resend in 0:01» -> «Resend code». Формат `m:ss`, цифры — `tabular-nums`, чтобы кнопка не дрожала.
+
+| Состояние | Подпись | Доступность |
+|---|---|---|
+| готова | Resend code | обычная кнопка |
+| отправка | Sending… | `aria-disabled="true"`, фокус на кнопке |
+| кулдаун 60 с | Resend in 0:42 | `aria-disabled="true"`, клик и Enter игнорируются, фокус не теряется |
+| успех | сразу кулдаун | статус «Code sent»; поле кода очищено, ошибка `invalidCode` снята, фокус остаётся на кнопке |
+| `CODE_COOLDOWN` на самой кнопке | кулдаун из `Retry-After` | статус «A code was sent a moment ago. Check your email.»; запрос не повторяется |
+| `CODE_HOURLY_LIMIT`, `RATE_LIMITED`, сбой | снова «Resend code» | область ошибки с текстом из «Тексты ошибок» (для сбоя — «Failed to send verification code» / «Failed to send reset code»), кулдауна нет |
+
+- Объявления скринридеру: один постоянный пустой `<p role="status" class="sr-only">` в карточке (политика `polite`). В него пишутся только «Code sent» (успех повторной отправки), «A code was sent a moment ago. Check your email.» (`CODE_COOLDOWN`) и «You can request a new code now» (кулдаун истёк). Секунды в регион не попадают. Перед повторной записью регион очищается, иначе одинаковый текст второй раз не прозвучит.
+- Доступное имя в кулдауне не меняется каждую секунду: видимая подпись — `<span aria-hidden="true">Resend in 0:42</span>`, рядом `<span class="sr-only">Resend code</span>`; состояние «недоступна» читается из `aria-disabled`. Видимая подпись и имя совпадают по первому слову, но не целиком (WCAG 2.5.3, пока кнопка неактивна): принято сознательно, чтобы имя не «тикало» в скринридере.
+- Отсчёт считается от метки времени окончания (она хранится в сервисе и переживает уход на email и возврат), а не счётчиком: вкладка в фоне не сбивает его. После 0 подпись переключается сама, фокус не двигается.
+- Обновление подписи раз в секунду — не анимация, `prefers-reduced-motion` её не затрагивает; другого движения у шага нет.
+
+### Шаг details
+Прежние поля и правила; добавлено: «Back», поле пароля с показом (см. ниже), подсказка под паролем. Лейблы: «Password», «Confirm password». Основная кнопка — «Finish». Заголовок и подзаголовок прежние («Complete your profile» / «Tell us a bit about yourself»).
+- `PASSWORD_TOO_COMMON` -> `mat-error` на «Password»: «This password is too common. Choose another one»; `PASSWORD_PERSONAL` -> «Password is based on your name, email or "Gravis". Choose another one». Фокус в поле «Password», ошибка снимается правкой. Область ошибки при этом пуста.
+- «Back» ведёт на `/auth/register/email`; поля формы и подтверждение email теряются без диалога подтверждения: цена ошибки — новый код и повторный ввод.
+
+### Поле пароля (login, details, сброс, смена)
+`mat-form-field appearance="outline"` + `matInput type="password"` (переключается на `text`) + `matSuffix`-кнопка. Вставка не блокируется. `autocomplete`: `current-password` (login; «Current password» в диалоге), `new-password` (новый пароль и подтверждение). Чтобы менеджер паролей знал, какому аккаунту принадлежит пароль, у email на логине `autocomplete="username"`, а в формах нового пароля (details, сброс, смена) перед полями пароля стоит скрытое поле `username` с email: оно не входит в форму, в Tab-порядок и в дерево доступности.
+- **Доступность кнопки: постоянное имя + `aria-pressed`.** `<button mat-icon-button matSuffix type="button" aria-label="Show password" [attr.aria-pressed]="visible">` — скринридер читает «Show password, toggle button, not pressed / pressed». Имя не меняется, поэтому нет противоречия «Hide password, pressed». Иконка показывает состояние поля: `visibility_off` — пароль скрыт, `visibility` — показан; `mat-icon` декоративен (`aria-hidden`). Тултипа нет (имя есть у кнопки, у паттерна в проекте тултип только на Play).
+- Имена кнопок различаются по объекту: «Show password» (login, details), «Show password confirmation» (details), «Show current password» / «Show new password» / «Show new password confirmation» (диалог смены; шаг сброса — «Show new password» / «Show new password confirmation»).
+- Каждая кнопка переключает только своё поле. Начальное состояние всегда «скрыт»; после отправки с ошибкой состояние сохраняется. Фокус после нажатия остаётся на кнопке; Enter и Space не отправляют форму (`type="button"`).
+- Зона нажатия — стандартная `mat-icon-button` (40 px, зона 48 px), в Tab-порядке сразу после своего поля.
+- **Подсказка под новым паролем** (details «Password», сброс «New password», диалог «New password»; у подтверждения и текущего пароля подсказки нет): `<mat-hint>` «At least 8 characters. A phrase of several words works well.»; при ошибке поля Material заменяет её на `mat-error`. Подсказка связывается с полем через `aria-describedby` (Material делает это сам) и читается при фокусе.
+- Ошибки поля: обязательность «{Поле} is required» — по прежним правилам; минимум «Password must be at least 8 characters»; максимум 128 «Max 128 characters»; подтверждение — «Please confirm your password» / «Passwords do not match» (для сброса и смены — «Please confirm your new password»).
+
+### Смена пароля: меню и диалог
+**Меню аватара** (п. 10.9): новый пункт `mat-menu-item` над «Sign out» — иконка `lock` + «Change password». Выбор пункта открывает диалог по п. 10.6. Открывает его `MainLayout` (там `DIALOG_PROVIDERS`), header только сообщает о выборе: он общий с `AuthLayout`, и импорт диалога в нём утяжелил бы страницы входа.
+
+```
+┌ Change Password ──────────────────┐   ширина 90vw, max 400 px
+│ [ Current password*         (eye)]│
+│ [ New password*             (eye)]│
+│ At least 8 characters. A phrase   │
+│ of several words works well.      │
+│ [ Confirm new password*     (eye)]│
+│ (область ошибки: пусто)           │
+│                 [Cancel] [Change] │
+└───────────────────────────────────┘
+```
+Заголовок — Title Case, как у остальных диалогов («Change Password»); пункт меню — sentence case, как «Sign out» (расхождение 15 уже описано). Кнопки: `Cancel` слева, `Change` справа — одно слово, как «Add»/«Save»; результат называется тем же глаголом в snackbar. Форма `id="change-password-form"`, кнопка вне `<form>` связана `form="change-password-form"`, `disabledInteractive`. Верстка полей — как в диалоге категории (`dialog-form-content`, `flex flex-col gap-2` на форме).
+
+| Состояние | Что видно / доступно |
+|---|---|
+| default | три пустых поля, «Change» `aria-disabled`; фокус на «Current password» |
+| сохранение | оверлей-спиннер (п. 10.6, видим через 200 мс), поля `readonly`, `disableClose`, «Cancel» disabled, «Change» `aria-disabled`; sr-only статус «Changing password…» |
+| `CURRENT_PASSWORD_INVALID` | `mat-error` «Current password is incorrect» на первом поле, фокус в него; диалог открыт; поле не очищается |
+| `PASSWORD_TOO_COMMON` / `PASSWORD_PERSONAL` | `mat-error` на «New password» (тексты как на details), фокус в поле |
+| `LOGIN_LOCKED` | область ошибки: «Too many failed attempts. Try again in {N} min.» |
+| `PASSWORD_DISABLED` | область ошибки: «Sign-in is disabled after too many failed attempts. Sign out and reset your password to continue.» |
+| `RATE_LIMITED` | область ошибки: «Too many requests. Try again in {N} min.» |
+| сбой сети / `500` | область ошибки: «Failed to change password. Please try again.» |
+| успех | диалог закрыт, snackbar «Password changed. Other devices were signed out» (5 с) |
+| потеря сессии (`401` -> refresh не удался) | диалог закрывается при уходе на `/auth/login` (его закрывает `MainLayout`, см. [app-shell.md](app-shell.md)), там snackbar «Your session has expired. Please sign in again.» |
+
+Запрос меняет refresh-cookie, поэтому идёт под тем же замком вкладок, что и `/refresh` (см. «Несколько вкладок»): иначе ответ параллельного `/refresh` соседней вкладки мог бы записать поверх новой cookie уже отозванную. На `401` (истёк access-токен) замок сначала освобождается, затем обычный порядок: `/refresh` и один повтор. Потолок ожидания ответа — 20 с, после него текст сбоя сети.
+
+Фокус: при открытии — на «Current password»; после закрытия (отмена, Esc, успех) — на кнопку-аватар. Явно передать `restoreFocus` с элементом аватара: диалог открывается из пункта меню, а он к моменту закрытия уничтожен, и фокус по умолчанию упал бы на `body`. Поведение ошибок и Enter — по общим правилам; область ошибки — вне прокручиваемого content (п. 10.3).
+
+### Тексты ошибок (по `code` API)
+| Код | Где | Текст | Место |
+|---|---|---|---|
+| `LOGIN_LOCKED` | login | Too many failed attempts. Try again in {N} min or reset your password. | область ошибки |
+| `LOGIN_LOCKED` | смена пароля | Too many failed attempts. Try again in {N} min. | область ошибки диалога |
+| `PASSWORD_DISABLED` | login | Sign-in is disabled after too many failed attempts. Reset your password to continue. | область ошибки |
+| `PASSWORD_DISABLED` | смена пароля | Sign-in is disabled after too many failed attempts. Sign out and reset your password to continue. | область ошибки диалога |
+| `RATE_LIMITED` | везде | Too many requests. Try again in {N} min. | область ошибки |
+| `CODE_HOURLY_LIMIT` | email, Resend | Too many codes requested for this email. Try again in {N} min. | область ошибки |
+| `CODE_COOLDOWN` | email, Resend | текста нет: переход на verify / кулдаун; на Resend — статус для скринридера | — |
+| `invalid` | verify | Code is incorrect or expired | `mat-error` поля кода |
+| `attempts_exceeded` | verify | Too many attempts — request a new code | `mat-error` поля кода |
+| `PASSWORD_TOO_COMMON` | details, сброс, смена | This password is too common. Choose another one | `mat-error` нового пароля |
+| `PASSWORD_PERSONAL` | details, сброс, смена | Password is based on your name, email or "Gravis". Choose another one | `mat-error` нового пароля |
+| `CURRENT_PASSWORD_INVALID` | смена пароля | Current password is incorrect | `mat-error` текущего пароля |
+| `RESET_TOKEN_INVALID` | сброс | Reset expired, please request a new code | snackbar (ошибка) + переход |
+| `EMAIL_NOT_VERIFIED` | details | Verification expired, please confirm your email again | snackbar (ошибка) + переход |
+
+Нетипизированный сбой: «Failed to {send verification code | send reset code | verify code | create account | change password}» в области ошибки формы; в диалоге — «Failed to change password. Please try again.».
+
+### Snackbar
+| Когда | Текст | Вид |
+|---|---|---|
+| успешный сброс, переход на `/auth/login` | Password changed. Sign in with your new password | `success`, 5 с |
+| успешная смена пароля, диалог закрыт | Password changed. Other devices were signed out | `success`, 5 с |
+| успешная регистрация | Account created successfully | `success`, 5 с (как сейчас) |
+| `RESET_TOKEN_INVALID` | Reset expired, please request a new code | `error`, без автозакрытия |
+| `EMAIL_NOT_VERIFIED` | Verification expired, please confirm your email again | `error`, без автозакрытия (как сейчас) |
+| refresh не удался на `401` | Your session has expired. Please sign in again. | `error`, без автозакрытия |
+
+### Фокус и объявления
+| Событие | Куда уходит фокус | Что объявляется |
+|---|---|---|
+| Переход на шаг (в т. ч. «Back», кроме первой навигации) | `<h1>` нового шага | заголовок; `<title>` обновлён |
+| Отправка невалидной формы | первое невалидное поле | ошибка поля через `aria-describedby` |
+| Ошибка запроса, привязанная к форме | остаётся на основной кнопке | область `role="alert"` (один раз) |
+| Ошибка, привязанная к полю (`invalid`, `attempts_exceeded`, слабый пароль, неверный текущий пароль) | в это поле | `mat-error` через `aria-describedby`, без `role="alert"` |
+| Показ/скрытие пароля | остаётся на кнопке | «pressed» / «not pressed» |
+| «Resend code» нажата | остаётся на кнопке | «Code sent» (status) |
+| Кулдаун закончился | не двигается | «You can request a new code now» (status) |
+| Открытие диалога смены пароля | поле «Current password» | заголовок диалога, затем поле |
+| Закрытие диалога | кнопка-аватар | snackbar (при успехе) сам объявляется Material |
+| Переход после сброса пароля | `<h1>` логина | snackbar «Password changed. Sign in with your new password» |
+
+Reflow: при 320 px и зуме 200 % горизонтального скролла нет; подсказка и сообщения об ошибках переносятся; `mat-card-actions` переносит вторую кнопку на новую строку, не обрезая её. Контраст — по токенам (`error-700`, `on-surface`, `text-secondary`), новых цветов нет.
 
 ## Контракт API
-Базовый путь `/api/auth`. Все вызовы с `withCredentials: true`. Тело запроса проходит zod: email = `z.string().trim().toLowerCase().pipe(z.email())` (пробелы вокруг email обрезаются до валидации формата, 400 не дают).
+Запросы относительные (`/api/...`), см. [api-proxy.md](api-proxy.md). Тело проходит zod: email = `z.string().trim().toLowerCase().pipe(z.email())` (пробелы вокруг email обрезаются до валидации формата, 400 не дают). Ошибка — `{ error, code? }`: `code` есть там, где портал выбирает по нему поведение.
+
+Базовый путь `/api/auth`:
 
 | Метод | Путь | Тело | Успех | Ошибки |
 |---|---|---|---|---|
-| POST | `/send-code` | `{ email }` | `200 { success: true }`. Если email уже зарегистрирован — тоже `200 { success: true }`, но письмо не шлётся (не раскрываем существование) | `400` validation; `429 { error: "Too many code requests, try again later" }` (5 / 15 мин / IP); `502 { error: "Email delivery failed" }` |
-| POST | `/verify-code` | `{ email, code }`, `code` = `^\d{6}$` | `200 { verified: true, verificationToken }` (старый API токен не возвращает; 64 hex-символа, одноразовый) при верном коде. Неверный/истёкший/отсутствующий код — `200 { verified: false }` без токена (не 4xx). На код — 5 проверок (засчитывается и верная); после лимита даже верный код даёт `verified: false`, неподтверждённый код удаляется (нужен новый `send-code`), а уже подтверждённый и его токен сохраняются | `400` validation; `429 { error: "Too many requests, try again later" }` (10 / 15 мин / IP) |
-| POST | `/register` | `{ email, firstName (1–50, trim), lastName (1–50, trim), password (8–128), verificationToken (отправляется, только если есть) }` | `201 { token, user: { id, email, firstName, lastName } }` + `Set-Cookie: refreshToken` | `400 { error: "Email not verified" }` (нет/неверный `verificationToken` — это или `400 Validation failed`); `409 { error: "Email already registered" }`; `400` validation; `429` |
-| POST | `/login` | `{ email, password (min 1) }` | `200 { token, user }` + cookie | `401 { error: "Invalid credentials" }` (и для неизвестного email, и для неверного пароля); `400`; `429` |
-| POST | `/refresh` | пусто; refresh-токен из cookie | `200 { token, user }` + новая cookie (ротация) | `401 { error: "Unauthorized" }` (нет cookie, cookie чистится); `401 "Invalid refresh token"`; `401 "Token reuse detected"` (вся семья токенов удаляется); `401 "Refresh token expired"`; `401 "User not found"`; `429` (60 / 15 мин) |
-| POST | `/logout` | пусто; cookie | `200 { success: true }`; cookie очищается. Без/с неизвестной cookie — тоже успех | `429` |
+| POST | `/send-code` | `{ email }` | `200 { success: true }` для любого валидного email. Email занят — уходит письмо «аккаунт уже есть», а не код | `400` validation; `429` с `code`: `CODE_COOLDOWN` (60 с на email), `CODE_HOURLY_LIMIT` (5 в час на email), `RATE_LIMITED` (5 / 15 мин / IP); везде `Retry-After` |
+| POST | `/verify-code` | `{ email, code }`, `code` = `^\d{6}$` | `200 { verified: true, verificationToken }` (64 hex, одноразовый) или `200 { verified: false, reason }`, `reason` = `invalid` (неверный или истёкший) \| `attempts_exceeded`. На код — 5 проверок, верная тоже засчитывается; подтверждённую запись неверные коды не стирают | `400` validation; `429 RATE_LIMITED` (10 / 15 мин / IP) |
+| POST | `/register` | `{ email, firstName (1–50, trim), lastName (1–50, trim), password, verificationToken }` | `201 { token, user: { id, email, firstName, lastName } }` + cookie | `400 EMAIL_NOT_VERIFIED`; `400 PASSWORD_TOO_COMMON`; `400 PASSWORD_PERSONAL`; `409 { error: "Email already registered" }`; `400` validation; `429 RATE_LIMITED` |
+| POST | `/login` | `{ email, password }` | `200 { token, user }` + cookie | `401 { error: "Invalid credentials" }` (и для неизвестного email, и для неверного пароля); `429 LOGIN_LOCKED` + `Retry-After`; `403 PASSWORD_DISABLED`; `400`; `429 RATE_LIMITED` (10 / 15 мин / IP) |
+| POST | `/refresh` | пусто; токен из cookie | `200 { token, user }` + новая cookie (ротация) | `401` (нет cookie, токен неизвестен, истёк, использован повторно, сессия завершена); `403` (чужой `Origin`); `429 RATE_LIMITED` (60 / 15 мин / IP) |
+| POST | `/logout` | пусто; cookie | `200 { success: true }`; cookie очищается. Без cookie или с неизвестной — тоже успех | `403` (чужой `Origin`); `429 RATE_LIMITED` (60 / 15 мин / IP) |
+| POST | `/password-reset/*` | — | см. [password-reset.md](password-reset.md) | — |
 
-Токены:
-- Токен подтверждения email (`verificationToken`): выдаётся `verify-code`, привязывает `register` к клиенту, подтвердившему email. Хранится только в памяти портала (`AuthService.verificationToken`); факт подтверждения — отдельный `AuthService.emailVerified`, не в `localStorage`/`sessionStorage`.
-- Access: JWT `{ userId, email }`, подпись `JWT_SECRET`, TTL `JWT_ACCESS_TTL` (по умолчанию `15m`). Хранится только в памяти портала (`AuthService.token`).
-- Refresh: 40 случайных байт hex; в БД хранится sha256; cookie `refreshToken`: `httpOnly`, `secure` в production, `sameSite` из `COOKIE_SAMESITE` (`lax`|`none`), `path=/api/auth`, `maxAge` = `REFRESH_TTL_DAYS` (по умолчанию 30) дней. Ротация: старый токен получает `usedAt`, выдаётся новый в той же `familyId`; повторное использование -> удаление всей семьи.
-- Пароль: bcrypt, 10 раундов. Код подтверждения: sha256, `CODE_TTL` 10 мин, максимум 5 попыток.
-- Email-провайдер: `EMAIL_PROVIDER` = `console` | `resend` | `brevo`.
+Смена пароля, нужен `Authorization: Bearer`:
+
+| Метод | Путь | Тело | Успех | Ошибки |
+|---|---|---|---|---|
+| POST | `/api/account/password` | `{ currentPassword, newPassword }` | `200 { token, user }` + новая cookie | `400 CURRENT_PASSWORD_INVALID`; `400 PASSWORD_TOO_COMMON`; `400 PASSWORD_PERSONAL`; `429 LOGIN_LOCKED`; `403 PASSWORD_DISABLED`; `401`; `429 RATE_LIMITED` (10 / 15 мин / IP) |
+
+- Путь вне `/api/auth/`, потому что interceptor портала не ставит Bearer на `/api/auth/*`. Неверный текущий пароль — `400`, а не `401`: на `401` interceptor запустил бы refresh и повторил запрос.
+- У каждого эндпоинта свой счётчик по IP, чтобы неудачные входы не расходовали лимит `logout`.
+
+**Пароль**
+- 8–128 символов, считаются Unicode code points после нормализации NFC; правил состава нет. NFC применяется и при установке, и при проверке. Правила действуют только при установке: существующие пароли продолжают работать.
+- Чёрный список: локальный набор популярных и утёкших паролей (`PASSWORD_TOO_COMMON`).
+- Личные слова (`PASSWORD_PERSONAL`): пароль, если оставить в нём только буквы и не учитывать регистр, целиком состоит из слов: `gravis`, email, его локальная часть, имя, фамилия (одно слово или сочетание). «Gravis2026!» отклоняется, «gravis blue river» — нет: NIST требует сравнивать пароль целиком, а не искать в нём подстроки.
+- Хеш — argon2id (m=19 MiB, t=2, p=1). Старый bcrypt-хеш при успешном входе пересчитывается.
+- Вход с неизвестным email проверяет пароль по фиктивному хешу, чтобы время ответа не выдавало наличие аккаунта.
+
+**Сессия и токены**
+- `Session` — запись на каждый вход: срок 30 дней от входа, ротация его не продлевает; 7 дней без активности тоже завершают сессию (env `SESSION_ABSOLUTE_DAYS`, `SESSION_IDLE_DAYS`).
+- Access: JWT HS256 `{ userId, email, sid, typ: 'access', iss, aud, exp }`, TTL `JWT_ACCESS_TTL` (`15m`), в портале только в памяти (`AuthService.token`). API на каждом запросе проверяет, что сессия `sid` существует и не истекла, поэтому выход, сброс и смена пароля действуют сразу, а не через 15 минут.
+- Refresh: 40 случайных байт hex, в БД sha256, привязан к `Session`. Ротация атомарная: повторно предъявленный токен завершает сессию.
+- Смена пароля завершает все сессии, включая текущую, и открывает новую для этого устройства (ASVS 7.2.4: новый токен после повторной проверки пароля). Для пользователя это выглядит как «остался в аккаунте».
+- Cookie: `httpOnly`, `SameSite=Lax`, `Path=/`; в production имя `__Host-refreshToken` и `Secure`, в dev — `refreshToken`. `/refresh` и `/logout` требуют `Origin`, равный origin из `PORTAL_URL`.
+- `verificationToken` и `resetToken` хранятся только в памяти портала.
 
 ## Критерии приёмки
 - [ ] `/auth/register/verify` без введённого email (после перезагрузки страницы `pendingEmail` пуст) редиректит на `/auth/register/email` (`pendingEmailGuard`).
 - [ ] На шаге email кнопка Next disabled при пустом/невалидном email; при валидном вызывает `POST /send-code` с `{ email }` и ведёт на `/auth/register/verify`.
-- [ ] На шаге verify код не из 6 цифр блокирует Next; `{ verified: false }` оставляет на шаге, ставит ошибку на поле кода и фокус в него (без `role="alert"`); `{ verified: true, verificationToken }` сохраняет токен в памяти и ведёт на `/auth/register/details`.
+- [ ] На шаге verify неполный код или не цифры (6 цифр в регистрации, 8 в сбросе) блокируют Next; `{ verified: false }` оставляет на шаге, ставит ошибку на поле кода и фокус в него (без `role="alert"`): «Code is incorrect or expired» для `invalid`, «Too many attempts — request a new code» для `attempts_exceeded`; `{ verified: true, verificationToken }` сохраняет токен в памяти и ведёт на `/auth/register/details`.
 - [ ] `/auth/register/details` без `emailVerified` (в т.ч. после перезагрузки) редиректит на `/auth/register/verify`, если есть `pendingEmail`, иначе на `/auth/register/email` (`emailVerifiedGuard`). Шаг verify требует только `pendingEmail`.
-- [ ] `verificationToken` и `emailVerified` хранятся только в памяти (не в `localStorage`/`sessionStorage`); `register` отправляет токен в теле, а без токена опускает поле; очищаются после успешной регистрации, в `clearSession()` и при новом `send-code`.
-- [ ] При ответе `verified: true` без `verificationToken` (старый API) флоу продолжается на details; `register` уходит без поля `verificationToken`.
-- [ ] `register` с `400 Email not verified`: snackbar «Verification expired, please confirm your email again» (без автозакрытия), токен сброшен, переход на `/auth/register/email`.
-- [ ] На шаге details Finish disabled, пока: пустое поле, password < 8, firstName/lastName > 50, пароли не совпадают.
+- [ ] `verificationToken` хранится только в памяти (не в `localStorage`/`sessionStorage`), уходит в теле `register`, очищается после успешной регистрации, в `clearSession()`, при новом `send-code` и при Back с details.
+- [ ] `register` с `400 EMAIL_NOT_VERIFIED`: snackbar «Verification expired, please confirm your email again» (без автозакрытия), токен сброшен, переход на `/auth/register/email`.
+- [ ] На шаге details Finish disabled, пока: пустое поле, password короче 8 или длиннее 128 символов (code points), firstName/lastName > 50 или состоят из пробелов, пароли не совпадают.
+- [ ] `PASSWORD_TOO_COMMON` и `PASSWORD_PERSONAL` (регистрация, сброс, смена): ошибка с причиной на поле нового пароля и фокус в нём, снимается правкой поля.
 - [ ] Успешный `register` сохраняет `token` в памяти и `user` в `localStorage['gravis.user']`, очищает `pendingEmail`, ведёт на `/category`.
 - [ ] `register` с ответом `409` показывает `Email already registered` inline (`role="alert"`) и остаётся на странице.
 - [ ] Login: пустой пароль или невалидный email блокируют кнопку; `401` показывает `Invalid credentials` inline; успех ведёт на `/category`.
+- [ ] Login с `429 LOGIN_LOCKED`: inline «Too many failed attempts. Try again in N min or reset your password.», N = `Retry-After` в минутах с округлением вверх; кнопка Log in не блокируется. `403 PASSWORD_DISABLED`: «Sign-in is disabled after too many failed attempts. Reset your password to continue.»
+- [ ] Back с каждого шага ведёт по таблице из раздела «Назад» и не зависит от истории браузера; email подставлен; с details сбрасывает подтверждение.
+- [ ] «Resend code»: 60 с недоступна и показывает отсчёт, затем шлёт `send-code`; отсчёт не объявляется скринридером посекундно, объявляются отправка и повторная доступность.
+- [ ] Next на шаге email с тем же адресом во время кулдауна ведёт на verify без запроса, отсчёт продолжается; `429 CODE_COOLDOWN` ведёт туда же с отсчётом из `Retry-After`; `CODE_HOURLY_LIMIT` и `RATE_LIMITED` — inline-ошибка на месте.
+- [ ] Поле пароля (login, details, сброс, смена): кнопка показа имеет постоянное имя «Show …» (по объекту: «Show password», «Show new password confirmation» и т. д.) и `aria-pressed`, переключает `type` между `password` и `text`, имеет `type="button"` (не отправляет форму), фокус остаётся на ней; вставка работает; `autocomplete` = `current-password` / `new-password`; начальное состояние — пароль скрыт.
+- [ ] Под полем нового пароля (details, сброс, смена) есть подсказка «At least 8 characters. A phrase of several words works well.»; у подтверждения и текущего пароля её нет.
+- [ ] `RATE_LIMITED` и `CODE_HOURLY_LIMIT` показывают в области `role="alert"` «Too many requests. Try again in {N} min.» и «Too many codes requested for this email. Try again in {N} min.»; N = `max(1, ceil(Retry-After / 60))`.
+- [ ] Verify: подзаголовок регистрации «Enter the 6-digit code from the email we sent to {email}» не утверждает, что код пришёл; «Resend code» — `type="button"`, в кулдауне `aria-disabled="true"`, фокус с неё не уходит; после успешной повторной отправки поле кода очищено, статус «Code sent»; `CODE_COOLDOWN` на самой кнопке запускает отсчёт из `Retry-After` без навигации; по окончании статус «You can request a new code now».
+- [ ] «Back» — кнопка `type="button"` слева в `mat-card-actions`, основное действие справа (`ms-auto`); во время запроса `aria-disabled`; на `/auth/login` её нет; «Forgot password?» стоит под полем пароля справа, в Tab-порядке после кнопки показа пароля.
+- [ ] Смена пароля: пункт «Change password» в меню аватара открывает диалог; успех закрывает его, обновляет access-токен в памяти, показывает snackbar «Password changed. Other devices were signed out» и возвращает фокус на кнопку-аватар; `CURRENT_PASSWORD_INVALID` — `mat-error` «Current password is incorrect» на поле текущего пароля с фокусом в нём, диалог открыт, `/refresh` не вызывается; во время запроса диалог не закрывается по Esc и клику по фону.
+- [ ] Смена пароля с истёкшим access-токеном: `401` -> один `/refresh` -> повтор, без взаимной блокировки на замке вкладок; пока запрос в пути, `/refresh` из другой вкладки ждёт.
 - [ ] Enter в любом поле валидной формы отправляет её; на невалидной — запроса нет; двойная отправка даёт один запрос.
 - [ ] Кнопка действия не `disabled`: при невалидной форме и во время запроса у неё `aria-disabled="true"`, фокус сохраняется.
 - [ ] Ошибки запроса видны в области `role="alert"` на странице (не в snackbar); новая отправка её очищает.
@@ -71,25 +324,47 @@
 - [ ] `authGuard`: без токена переход на `/category` -> `/auth/login`. `publicGuard`: с токеном переход на `/auth/login` -> `/category`.
 - [ ] Interceptor добавляет `Authorization: Bearer` ко всем запросам, кроме URL с `/api/auth/`.
 - [ ] 401 на защищённом запросе -> один `POST /refresh`, исходный запрос повторяется с новым токеном; три параллельных 401 дают ровно один refresh.
-- [ ] Неудачный refresh: `clearSession()`, переход на `/auth/login`, исходный запрос завершается ошибкой.
+- [ ] Неудачный refresh: `clearSession()`, переход на `/auth/login`, исходный запрос завершается ошибкой; при `401` — snackbar «Your session has expired. Please sign in again.», при старте приложения — без него.
+- [ ] Две вкладки, одновременно вызвавшие refresh, обе остаются в аккаунте: запросы идут по очереди под `navigator.locks`.
 - [ ] Refresh успешен, но повторный запрос упал (500, 404, повторный 401): ошибка уходит вызывающему как есть, сессия и новый токен остаются, редиректа на `/auth/login` и второго `/refresh` нет.
 - [ ] Sign out: вызывается `POST /logout`, после ответа (успех или ошибка) локальная сессия очищена и браузер ушёл на `/auth/login`; повторный запуск приложения не восстанавливает сессию.
-- [ ] API: `refresh` со старым (уже использованным) токеном возвращает 401 и инвалидирует новые токены той же семьи.
+- [ ] API: `refresh` с уже использованным токеном возвращает `401` и завершает сессию: её новый refresh- и access-токен тоже отвечают `401`. Из двух параллельных `refresh` с одним токеном успешен не больше чем один.
+- [ ] API: после `logout` access-токен этой сессии сразу отвечает `401`, другая сессия того же пользователя работает.
+- [ ] API: через 30 дней после входа `refresh` отвечает `401`, даже если ротация шла всё время; через 7 дней без активности — тоже.
+- [ ] API: токен с другим `alg`, `iss`, `aud` или `typ` либо без `sid` -> `401`.
+- [ ] API: `refresh` и `logout` без `Origin` или с чужим -> `403`.
+- [ ] API: 6-я неудача подряд блокирует вход на 1 мин, каждая следующая удваивает срок до 60 мин; верный пароль во время блокировки -> `429`; 100-я неудача -> `403 PASSWORD_DISABLED`. Ответы для существующего и несуществующего email одинаковы. Параллельные запросы не дают лишних проверок.
+- [ ] API: успешный вход со старым bcrypt-хешем сохраняет argon2id-хеш, повторный вход работает.
+- [ ] API: пароль из 64 кириллических символов работает, а с изменённым последним символом отклоняется (нет обрезки).
+- [ ] API: `account/password` меняет пароль, завершает остальные сессии, отдаёт рабочий новый токен, отправляет письмо; неверный текущий пароль увеличивает счётчик блокировки.
+- [ ] API: `send-code` на занятый email отвечает как на свободный, уходит письмо «аккаунт уже есть».
 - [ ] API: `register` без предшествующего `verify-code` (`verified: true`) либо без/с неверным `verificationToken` -> `400` (`Validation failed` или `Email not verified`).
 
 ## Статус и расхождения
-Реализовано полностью, исходная спека («бекенд пока не реализован») устарела.
-- Исходная спека: «verify на бэкенде проверит код и направит дальше» — по факту `verify-code` возвращает `verified` и одноразовый `verificationToken`, а `register` требует этот токен и перепроверяет серверную отметку `verified` (закрывает захват чужого email, пока жертва на шаге details). Портал совместим с обеими версиями API: без токена в ответе verify-code флоу идёт дальше, register шлётся без поля; проверку токена делает API.
-- Расширения относительно исходной спеки: refresh-токены с ротацией и детектом кражи, rate-limit, bcrypt/sha256, 3 email-провайдера.
-- **Нет периодического refresh**: комментарий в `gravis-api/src/middleware/rate-limit.ts` говорит «вызывается автоматически каждые 15 мин», но портал вызывает `/refresh` только при старте и после 401 (`services/auth.ts`, `auth.interceptor.ts`). Функционально ок, но комментарий неточен.
-- **Контракт портал/API по валидации**: портал не ограничивает password сверху (API: max 128 -> 400 с `details`, snackbar покажет «Validation failed»); firstName/lastName из пробелов проходят `Validators.required` портала, но API после `trim` отклонит (400).
-- Портал не приводит email к нижнему регистру — это делает API.
-- `send-code` для уже зарегистрированного email возвращает успех; пользователь пройдёт на шаг verify, но код не придёт, а `verify-code` вернёт `verified: false` (нет UX-подсказки «аккаунт уже существует»). Ссылки с verify/details на повторную отправку кода нет.
-- Нет восстановления пароля и смены пароля.
-- `pendingEmail`, `emailVerified` и `verificationToken` хранятся только в памяти -> перезагрузка на шаге verify возвращает на шаг 1, на шаге details — на verify/email (подтверждение потеряно, нужен новый код).
-- Logout делает `window.location.href = '/auth/login'` (полная перезагрузка), а не `router.navigate`, чтобы сбросить in-memory сторы.
+**В коде сейчас:** регистрация в 3 шага и восстановление пароля в 4 шага на общих компонентах email/verify, вход (показ пароля, «Forgot password?», тексты блокировки и лимитов), «Back», «Resend code» с отсчётом, сообщение об истёкшей сессии, выход, смена пароля из аккаунта (пункт меню и диалог), refresh с ротацией под замком вкладок, guard-ы и interceptor-ы.
+
+Портал сделан в три PR:
+
+| PR | Что добавляет | Статус |
+|---|---|---|
+| P1 | Относительный `/api` через прокси, Web Locks для refresh, заголовки безопасности | смержен |
+| P2 | Back, Resend code, восстановление пароля, показ пароля, сообщения о блокировке и истёкшей сессии | смержен |
+| P3 | Диалог смены пароля, общий замок вкладок для запросов, меняющих refresh-cookie | в коде, проверено в браузере |
+
+API: PR A1–A3, состав и статус — в `gravis-api/docs/asvs-auth.md`.
+
+- **Выкатка одна**, после всех PR: портал и API меняют контракт одновременно, все пользователи один раз входят заново. Поэтому ветка портала «старый API без `verificationToken`» в P2 удалена: `emailVerified` как отдельного факта нет, шаг details открывает наличие токена.
+- **Состояние флоу** (`services/auth-flow.ts`, `AuthFlowService`): раздельно для регистрации и сброса — адрес, токен, метка конца кулдауна и «черновик» поля email; общий для кодов запрос `sendCode`/`verifyCode` с `flow`. Тексты ошибок по `code` — `services/auth-errors.ts`, правила форм и проверка длины пароля — `services/auth-forms.ts`, кнопка показа пароля — `components/password-toggle/`; диалог смены пароля берёт их же.
+- **Замок вкладок** (`services/auth-lock.ts`): запрос с меткой `UNDER_AUTH_LOCK` оборачивает `authLockInterceptor`. Он стоит после `authInterceptor` (`services/auth-interceptors.ts`), поэтому держит замок только на время самого запроса; при обратном порядке `401` привёл бы к взаимной блокировке с `/refresh`.
+- **Сообщение об истёкшей сессии** показывает страница логина: interceptor лишь поднимает флаг `AuthService.sessionExpired` (его грузит initial-чанк, а snackbar — ленивый). Флаг ставится только при `401` от `/refresh`; таймаут, сетевой сбой и старт приложения без cookie его не ставят.
+- Что спека оставила открытым и как решено в P2: во время повторной отправки кода «Next» и «Back» тоже `aria-disabled`; «Sending…» на кнопке «Resend code» — `aria-hidden` с тем же `sr-only` именем «Resend code»; пустой `Retry-After` в тексте ошибки превращается в «Try again later», а не «in NaN min»; email на «Create account» с логина не переносится (спека описывает только «Forgot password?»).
+- **Периодического refresh нет**: `/refresh` вызывается при старте и после `401`.
+- **409 на `register`** возможен только при гонке двух регистраций одного адреса: код для занятого email не отправляется, без `verificationToken` до проверки не дойти.
+- `email` флоу и токены — только в памяти: перезагрузка на шаге verify возвращает на шаг email, на шаге details подтверждение теряется.
+- Выход делает `window.location.href = '/auth/login'` (полная перезагрузка), а не `router.navigate`, чтобы сбросить in-memory сторы.
 - `localStorage['gravis.user']` — только кэш для UI (имя в header), не источник авторизации.
+- **Сознательно нет** MFA, списка активных сессий, смены email и удаления аккаунта. Минимум пароля 8, а не 15 по NIST. Обоснования — `gravis-api/docs/asvs-auth.md`, «Отступления».
 
 ## Связанные файлы
-Портал: `src/app/services/{auth.ts,auth.guards.ts,auth.interceptor.ts}`, `app.config.ts` (`provideAppInitializer`), `app.routes.ts`, `components/auth-layout/`, `components/header/`, `pages/auth/{login,register-email,register-verify,register-details}/`.
-API: `src/routes/auth.routes.ts`, `controllers/auth.controller.ts`, `services/auth.service.ts`, `services/email/*`, `middleware/{validate,auth,rate-limit,error-handler}.ts`, `models/{user,verification-code,refresh-token}.model.ts`, `config/env.ts`.
+Портал: `src/app/services/{auth.ts,auth-flow.ts,auth-errors.ts,auth-forms.ts,countdown.ts,auth.guards.ts,auth.interceptor.ts,auth-lock.ts,auth-interceptors.ts}`, `app.config.ts` (`provideAppInitializer`), `app.routes.ts`, `components/{auth-layout,main-layout,header,password-toggle,change-password-dialog}/`, `pages/auth/{login,auth-email,auth-verify,register-details,reset-password}/`.
+API: `src/routes/{auth,account}.routes.ts`, `controllers/{auth,account}.controller.ts`, `services/{auth.service,session,password,password-policy,password-change,login-attempts,verification-codes}.ts`, `services/email/*`, `middleware/{validate,auth,origin,rate-limit,error-handler}.ts`, `models/{user,session,refresh-token,verification-code}.model.ts`, `config/env.ts`.

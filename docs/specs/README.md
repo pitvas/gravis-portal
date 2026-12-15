@@ -14,12 +14,14 @@
 | Фича | Файл | Статус |
 |---|---|---|
 | Каркас приложения (layout, header, sidebar, дизайн) | [app-shell.md](app-shell.md) | реализовано (поиск и уведомления в header — заглушки) |
-| Аутентификация | [auth.md](auth.md) | реализовано (нет периодического refresh, нет восстановления пароля) |
+| Аутентификация | [auth.md](auth.md) | реализовано (ориентир — ASVS 5.0 L1) |
+| Восстановление пароля | [password-reset.md](password-reset.md) | реализовано |
+| Same-origin прокси и заголовки безопасности | [api-proxy.md](api-proxy.md) | реализовано |
 | Категории | [categories.md](categories.md) | реализовано |
 | Карточки | [cards.md](cards.md) | реализовано (отличия от исходной спеки — в файле) |
 | Режим игры | [play-mode.md](play-mode.md) | реализовано, шире исходной спеки (3 режима) |
 
-Дизайн-референс: [assets/gravis.png](assets/gravis.png).
+Дизайн-референс: [assets/gravis.png](assets/gravis.png). Дизайн-система (токены, паттерны компонентов): [../design-system.md](../design-system.md); раздел UI новой спеки проектирует `ui-designer` в её рамках.
 
 ## Шаблон новой спеки
 
@@ -51,7 +53,7 @@
 
 ## Общее для всех эндпоинтов API
 
-- Базовый URL: `environment.apiBaseUrl` (dev: `http://localhost:3000`), пути начинаются с `/api`.
+- Базовый URL: `environment.apiBaseUrl` (dev: `http://localhost:3000`), пути начинаются с `/api`. С PR P1 — относительный `/api`, см. [api-proxy.md](api-proxy.md).
 - `/api/categories/*` и `/api/cards/*` требуют `Authorization: Bearer <access JWT>`; иначе `401 { "error": "Unauthorized" }`.
-- Формат ошибок: `{ "error": string }`. Ошибка валидации zod: `400 { "error": "Validation failed", "details": ZodIssue[] }`. Невалидный ObjectId в пути (Mongoose CastError): `400 { "error": "Invalid id" }`. Непредвиденное: `500 { "error": "Internal server error" }`.
+- Формат ошибок: `{ "error": string, "code"?: string }`; `code` — машинное поле, появляется с PR A1–A3 там, где портал выбирает по нему поведение. Ошибка валидации zod: `400 { "error": "Validation failed", "details": ZodIssue[] }`. Невалидный ObjectId в пути (Mongoose CastError): `400 { "error": "Invalid id" }`. Непредвиденное: `500 { "error": "Internal server error" }`.
 - Чужие и несуществующие ресурсы неразличимы (изоляция по `userId`): изменение и удаление отдают `404`. Исключение — `GET /api/cards/:categoryId`: для чужой или несуществующей категории он отдаёт `200 {}` (см. [cards.md](cards.md)).

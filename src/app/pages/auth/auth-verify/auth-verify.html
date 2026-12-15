@@ -1,0 +1,99 @@
+<div class="w-full max-w-md mx-auto">
+  <mat-card>
+    <mat-card-header>
+      <mat-card-title
+        ><h1 tabindex="-1">{{ copy.verifyTitle }}</h1></mat-card-title
+      >
+      <mat-card-subtitle>
+        @if (flow === 'register') {
+          Enter the 6-digit code from the email we sent to
+          <span class="[overflow-wrap:anywhere]">{{ email() }}</span>
+        } @else {
+          If an account exists for <span class="[overflow-wrap:anywhere]">{{ email() }}</span>, we
+          sent an 8-digit code to that address
+        }
+      </mat-card-subtitle>
+    </mat-card-header>
+
+    <form #formEl [formGroup]="form" (ngSubmit)="onNext()">
+      <mat-card-content class="mt-4">
+        <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+          <mat-label>Verification code</mat-label>
+          <input
+            matInput
+            #codeInput
+            type="text"
+            name="code"
+            autocapitalize="none"
+            inputmode="numeric"
+            [attr.maxlength]="codeLength"
+            [formControl]="codeControl"
+            [placeholder]="placeholder"
+            autocomplete="one-time-code"
+            spellcheck="false"
+          />
+          @if (codeControl.hasError('required') && codeControl.touched) {
+            <mat-error>Code is required</mat-error>
+          }
+          @if (codeControl.hasError('pattern') && codeControl.touched) {
+            <mat-error>Code must be {{ codeLength }} digits</mat-error>
+          }
+          @if (codeControl.hasError('invalidCode')) {
+            <mat-error>Code is incorrect or expired</mat-error>
+          }
+          @if (codeControl.hasError('attemptsExceeded')) {
+            <mat-error>Too many attempts — request a new code</mat-error>
+          }
+        </mat-form-field>
+
+        <div class="flex justify-end mt-3">
+          <button
+            mat-button
+            type="button"
+            disabledInteractive
+            [disabled]="isBusy() || remaining() > 0"
+            (click)="onResend()"
+          >
+            @if (isResending()) {
+              <span aria-hidden="true">Sending…</span>
+              <span class="sr-only">Resend code</span>
+            } @else if (remaining() > 0) {
+              <span aria-hidden="true" class="tabular-nums text-[var(--mat-sys-on-surface-variant)]"
+                >Resend in {{ remainingLabel() }}</span
+              >
+              <span class="sr-only">Resend code</span>
+            } @else {
+              Resend code
+            }
+          </button>
+        </div>
+
+        <p role="alert" class="m-0 text-sm text-error-700">{{ formError() }}</p>
+        <p role="status" class="sr-only">{{ status() }}</p>
+      </mat-card-content>
+
+      <mat-card-actions align="end">
+        <button
+          mat-button
+          type="button"
+          disabledInteractive
+          [disabled]="isBusy()"
+          (click)="onBack()"
+        >
+          <mat-icon aria-hidden="true">arrow_back</mat-icon>
+          Back
+        </button>
+        <button
+          mat-flat-button
+          class="ms-auto"
+          color="primary"
+          type="submit"
+          disabledInteractive
+          [disabled]="formatInvalid() || isBusy()"
+        >
+          Next
+        </button>
+      </mat-card-actions>
+    </form>
+  </mat-card>
+</div>

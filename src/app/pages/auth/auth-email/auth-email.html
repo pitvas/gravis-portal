@@ -1,8 +1,10 @@
 <div class="w-full max-w-md mx-auto">
   <mat-card>
     <mat-card-header>
-      <mat-card-title><h1 tabindex="-1">Create your account</h1></mat-card-title>
-      <mat-card-subtitle>Enter your email to get started</mat-card-subtitle>
+      <mat-card-title
+        ><h1 tabindex="-1">{{ copy.emailTitle }}</h1></mat-card-title
+      >
+      <mat-card-subtitle>{{ copy.emailSubtitle }}</mat-card-subtitle>
     </mat-card-header>
 
     <form #formEl [formGroup]="form" (ngSubmit)="onNext()">
@@ -31,7 +33,18 @@
 
       <mat-card-actions align="end">
         <button
+          mat-button
+          type="button"
+          disabledInteractive
+          [disabled]="isSubmitting()"
+          (click)="onBack()"
+        >
+          <mat-icon aria-hidden="true">arrow_back</mat-icon>
+          Back
+        </button>
+        <button
           mat-flat-button
+          class="ms-auto"
           color="primary"
           type="submit"
           disabledInteractive
