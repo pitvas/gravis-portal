@@ -1,0 +1,31 @@
+<div class="deck">
+  @for (edge of edges(); track $index) {
+    <span class="edge" [class.edge-far]="$index === 1" aria-hidden="true"></span>
+  }
+
+  <div class="card">
+    @if (step(); as step) {
+      <div class="nav">
+        <button
+          mat-button
+          class="back"
+          type="button"
+          disabledInteractive
+          [disabled]="busy()"
+          (click)="onBack()"
+        >
+          <mat-icon aria-hidden="true">arrow_back</mat-icon>
+          Back
+        </button>
+        <span class="step" [id]="stepId">Step {{ step }} of {{ total }}</span>
+      </div>
+    }
+
+    <!-- Фокус после навигации уходит на h1; aria-describedby заставляет скринридер
+         прочитать и номер шага. -->
+    <h1 tabindex="-1" [attr.aria-describedby]="step() ? stepId : null">{{ title() }}</h1>
+    <p class="subtitle"><ng-content select="[subtitle]" /></p>
+
+    <ng-content />
+  </div>
+</div>

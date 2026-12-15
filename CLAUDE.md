@@ -31,8 +31,9 @@ SPA для изучения слов карточками: категории �
     `data: { flow: 'register' | 'reset' }` маршрута; guard-ы читают тот же `data.flow`.
   - `/` (`MainLayout`, `authGuard`): `category`, `category/:id/cards`.
 - `src/app/pages/` — страницы; `src/app/components/` — layout-ы, диалоги
-  (add-card, add-category, confirm, play, change-password) и `password-toggle` (кнопка показа пароля
-  для `mat-form-field`). Диалог смены пароля открывает `MainLayout` по событию пункта «Change password»
+  (add-card, add-category, confirm, play, change-password), `auth-card` (карточка шага `/auth/*`:
+  «Back», номер шага, заголовок, вид кнопок) и `password-toggle` (кнопка показа пароля для
+  `mat-form-field`). Диалог смены пароля открывает `MainLayout` по событию пункта «Change password»
   из `Header` (тот общий с `AuthLayout`, импортировать диалог в него нельзя: код попал бы на страницы
   входа); `restoreFocus` — кнопка-аватар, которую Header отдаёт в событии.
 - `src/app/services/` — HTTP и состояние на signals:

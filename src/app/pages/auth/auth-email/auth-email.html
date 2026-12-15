@@ -1,58 +1,37 @@
-<div class="w-full max-w-md mx-auto">
-  <mat-card>
-    <mat-card-header>
-      <mat-card-title
-        ><h1 tabindex="-1">{{ copy.emailTitle }}</h1></mat-card-title
-      >
-      <mat-card-subtitle>{{ copy.emailSubtitle }}</mat-card-subtitle>
-    </mat-card-header>
+<app-auth-card [title]="copy.emailTitle" [step]="1" [busy]="isSubmitting()" (back)="onBack()">
+  <span subtitle>{{ copy.emailSubtitle }}</span>
 
-    <form #formEl [formGroup]="form" (ngSubmit)="onNext()">
-      <mat-card-content class="mt-4">
-        <mat-form-field appearance="outline" class="w-full">
-          <mat-label>Email</mat-label>
-          <input
-            matInput
-            type="email"
-            name="email"
-            [formControl]="emailControl"
-            placeholder="you@example.com"
-            autocomplete="email"
-            spellcheck="false"
-            autocapitalize="none"
-          />
-          @if (emailControl.hasError('required') && emailControl.touched) {
-            <mat-error>Email is required</mat-error>
-          }
-          @if (emailControl.hasError('pattern') && emailControl.touched) {
-            <mat-error>Enter a valid email address</mat-error>
-          }
-        </mat-form-field>
-        <p role="alert" class="m-0 text-sm text-error-700">{{ formError() }}</p>
-      </mat-card-content>
+  <form #formEl [formGroup]="form" (ngSubmit)="onNext()">
+    <mat-form-field appearance="outline" class="w-full mb-5" subscriptSizing="dynamic">
+      <mat-label>Email</mat-label>
+      <input
+        matInput
+        type="email"
+        name="email"
+        [formControl]="emailControl"
+        placeholder="you@example.com"
+        autocomplete="email"
+        spellcheck="false"
+        autocapitalize="none"
+      />
+      @if (emailControl.hasError('required') && emailControl.touched) {
+        <mat-error>Email is required</mat-error>
+      }
+      @if (emailControl.hasError('pattern') && emailControl.touched) {
+        <mat-error>Enter a valid email address</mat-error>
+      }
+    </mat-form-field>
+    <p role="alert" class="m-0 text-sm text-error-700 not-empty:mb-4">{{ formError() }}</p>
 
-      <mat-card-actions align="end">
-        <button
-          mat-button
-          type="button"
-          disabledInteractive
-          [disabled]="isSubmitting()"
-          (click)="onBack()"
-        >
-          <mat-icon aria-hidden="true">arrow_back</mat-icon>
-          Back
-        </button>
-        <button
-          mat-flat-button
-          class="ms-auto"
-          color="primary"
-          type="submit"
-          disabledInteractive
-          [disabled]="emailControl.invalid || isSubmitting()"
-        >
-          Next
-        </button>
-      </mat-card-actions>
-    </form>
-  </mat-card>
-</div>
+    <button
+      mat-flat-button
+      class="w-full"
+      color="primary"
+      type="submit"
+      disabledInteractive
+      [disabled]="emailControl.invalid || isSubmitting()"
+    >
+      Send code
+    </button>
+  </form>
+</app-auth-card>

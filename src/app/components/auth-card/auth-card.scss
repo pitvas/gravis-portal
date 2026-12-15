@@ -1,0 +1,121 @@
+// Переменные на :host действуют и на спроецированную форму страницы (как .confirm-delete
+// в confirm-dialog.scss): на auth один фиолетовый, кнопки 48px с радиусом 8px.
+:host {
+  display: block;
+  width: 100%;
+  max-width: 448px;
+  margin: 0 auto;
+
+  // Подсказка пароля не должна переносить последнее слово из-за трекинга Material.
+  --mat-form-field-subscript-text-tracking: 0;
+  --mat-sys-primary: var(--color-primary-500, #7c3aed);
+
+  --mat-button-filled-container-height: 48px;
+  --mat-button-filled-container-shape: 8px;
+  --mat-button-filled-label-text-size: 16px;
+  --mat-button-filled-state-layer-color: var(--color-primary-900, #3b0764);
+  // Неактивная кнопка при наведении не должна заливаться: выглядело бы нажимаемой.
+  --mat-button-filled-disabled-state-layer-color: transparent;
+  --mat-button-outlined-disabled-state-layer-color: transparent;
+  --mat-button-filled-disabled-container-color: var(--color-primary-100, #ede9fe);
+  --mat-button-filled-disabled-label-text-color: var(--color-primary-700, #5b21b6);
+
+  --mat-button-outlined-container-height: 48px;
+  --mat-button-outlined-container-shape: 8px;
+  --mat-button-outlined-label-text-size: 16px;
+  --mat-button-outlined-label-text-color: var(--color-text-primary, #1f2937);
+  --mat-button-outlined-outline-color: #d1d5db;
+  --mat-button-outlined-disabled-label-text-color: var(--color-text-secondary, #6b7280);
+  --mat-button-outlined-disabled-outline-color: #e5e7eb;
+}
+
+// Колода: края лежат под карточкой (z-index < 0), поэтому изолируем контекст наложения.
+.deck {
+  position: relative;
+  isolation: isolate;
+}
+
+.edge {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: -10px;
+  height: 48px;
+  z-index: -1;
+  box-sizing: border-box;
+  border: 2px solid var(--color-primary-200, #ddd6fe);
+  border-radius: 16px;
+  background: var(--color-bg-card, #fff);
+
+  &.edge-far {
+    left: 28px;
+    right: 28px;
+    bottom: -20px;
+    z-index: -2;
+    background: var(--color-primary-50, #f5f3ff);
+  }
+}
+
+// Рамка, радиус и тень — как у карточки Play (play-dialog.scss).
+.card {
+  box-sizing: border-box;
+  padding: 30px;
+  border: 2px solid var(--color-primary-200, #ddd6fe);
+  border-radius: 16px;
+  background: var(--color-bg-card, #fff);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+
+  @media (max-width: 639.98px) {
+    padding: 22px;
+  }
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -8px 0 12px;
+}
+
+// Оптическое выравнивание: левый край стрелки (иконка 18px, поля внутри глифа ~3px) встаёт
+// на одну вертикаль с левым краем заголовка.
+.back {
+  margin-left: -11px;
+  --mat-button-text-with-icon-horizontal-padding: 12px;
+  --mat-button-text-label-text-size: 14px;
+
+  .mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.step {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-secondary, #6b7280);
+}
+
+h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  color: var(--color-text-primary, #1f2937);
+
+  @media (max-width: 639.98px) {
+    font-size: 24px;
+    line-height: 30px;
+  }
+}
+
+.subtitle {
+  margin: 8px 0 28px;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  color: var(--color-text-secondary, #6b7280);
+}

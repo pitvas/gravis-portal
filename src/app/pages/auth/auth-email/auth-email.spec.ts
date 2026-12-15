@@ -15,7 +15,7 @@ const CASES: Record<
     send: '/api/auth/send-code',
     verify: '/auth/register/verify',
     h1: 'Create your account',
-    subtitle: 'Enter your email to get started',
+    subtitle: "Enter your email and we'll send you a code",
     failure: 'Failed to send verification code',
   },
   reset: {
@@ -37,7 +37,7 @@ describe.each<Flow>(['register', 'reset'])('AuthEmail (flow: %s)', (flow) => {
 
   const root = (): HTMLElement => fixture.nativeElement;
   const input = () => root().querySelector('input') as HTMLInputElement;
-  const next = () => buttonByText(root(), 'Next');
+  const next = () => buttonByText(root(), 'Send code');
   const back = () => buttonByText(root(), 'Back');
   const form = () => root().querySelector('form') as HTMLFormElement;
   const alertText = () => visibleText(root().querySelector('[role="alert"]'));
@@ -71,8 +71,8 @@ describe.each<Flow>(['register', 'reset'])('AuthEmail (flow: %s)', (flow) => {
 
   it('тексты шага по флоу: h1 и подзаголовок', () => {
     create();
-    expect(visibleText(root().querySelector('mat-card-title h1'))).toBe(c.h1);
-    expect(visibleText(root().querySelector('mat-card-subtitle'))).toBe(c.subtitle);
+    expect(visibleText(root().querySelector('app-auth-card h1'))).toBe(c.h1);
+    expect(visibleText(root().querySelector('app-auth-card .subtitle'))).toBe(c.subtitle);
   });
 
   it('поле email: name, spellcheck=false, autocapitalize=none, placeholder', () => {
@@ -84,16 +84,19 @@ describe.each<Flow>(['register', 'reset'])('AuthEmail (flow: %s)', (flow) => {
   });
 
   describe('валидация', () => {
-    it.each(['', 'nope', 'a@b', 'a b@c.co'])('«%s»: Next aria-disabled, запрос не уходит', (v) => {
-      create();
-      typeInto(input(), v);
-      fixture.detectChanges();
-      expect(next().getAttribute('aria-disabled')).toBe('true');
-      next().click();
-      httpMock.expectNone(c.send);
-    });
+    it.each(['', 'nope', 'a@b', 'a b@c.co'])(
+      '«%s»: «Send code» aria-disabled, запрос не уходит',
+      (v) => {
+        create();
+        typeInto(input(), v);
+        fixture.detectChanges();
+        expect(next().getAttribute('aria-disabled')).toBe('true');
+        next().click();
+        httpMock.expectNone(c.send);
+      },
+    );
 
-    it('валидный email: Next активна', () => {
+    it('валидный email: «Send code» активна', () => {
       create();
       typeInto(input(), 'a@b.co');
       fixture.detectChanges();
@@ -133,7 +136,7 @@ describe.each<Flow>(['register', 'reset'])('AuthEmail (flow: %s)', (flow) => {
       expect(other.cooldownUntil()).toBe(0);
     });
 
-    it('двойная отправка (Enter дважды) — один запрос; во время запроса Next и Back aria-disabled, фокус не теряется', () => {
+    it('двойная отправка (Enter дважды) — один запрос; во время запроса «Send code» и Back aria-disabled, фокус не теряется', () => {
       create();
       typeInto(input(), 'a@b.co');
       next().focus();
@@ -293,12 +296,12 @@ describe.each<Flow>(['register', 'reset'])('AuthEmail (flow: %s)', (flow) => {
       expect(flows.takeLoginEmail()).toBe('typo@exampl.co');
     });
 
-    it('это кнопка type="button" слева; Next справа (ms-auto)', () => {
+    it('это кнопка type="button" в карточке, «Send code» на всю ширину; шаг 1 из 3', () => {
       create();
       expect(back().getAttribute('type')).toBe('button');
-      expect(next().classList.contains('ms-auto')).toBe(true);
-      const actions = root().querySelector('mat-card-actions')!;
-      expect(actions.firstElementChild).toBe(back());
+      expect(root().querySelector('app-auth-card .nav')!.contains(back())).toBe(true);
+      expect(next().classList.contains('w-full')).toBe(true);
+      expect(visibleText(root().querySelector('app-auth-card .step'))).toBe('Step 1 of 3');
     });
 
     it('Enter в поле не нажимает «Back»', () => {
@@ -326,9 +329,9 @@ describe.each<Flow>(['register', 'reset'])('AuthEmail (flow: %s)', (flow) => {
     });
   });
 
-  it('у страницы один h1 в mat-card-title', () => {
+  it('у страницы один h1 в карточке', () => {
     create();
     expect(root().querySelectorAll('h1')).toHaveLength(1);
-    expect(root().querySelector('mat-card-title h1')?.getAttribute('tabindex')).toBe('-1');
+    expect(root().querySelector('app-auth-card h1')?.getAttribute('tabindex')).toBe('-1');
   });
 });

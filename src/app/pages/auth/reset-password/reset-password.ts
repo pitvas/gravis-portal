@@ -10,11 +10,10 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
+import { AuthCard } from '../../../components/auth-card/auth-card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { finalize } from 'rxjs';
 import { focusFirstInvalid } from '../../../services/form-focus';
 import {
@@ -36,11 +35,10 @@ import { PasswordToggle } from '../../../components/password-toggle/password-tog
   selector: 'app-reset-password',
   imports: [
     ReactiveFormsModule,
-    MatCardModule,
+    AuthCard,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
-    MatIconModule,
     PasswordToggle,
   ],
   templateUrl: './reset-password.html',
