@@ -9,13 +9,14 @@
 ## 1. Назначение и как пользоваться
 
 - Brief для `ui-designer`: новый экран, диалог или компонент проектируется из токенов и
-  паттернов ниже; новые шрифты, цвета, радиусы и тени не вводятся.
+  паттернов ниже; новые шрифты, цвета, радиусы и тени не вводятся. Исключение — визуальная
+  переделка по прямой просьбе пользователя (`.claude/agents/ui-designer.md`).
 - Ориентир для `portal-developer` (что брать при вёрстке) и `ui-reviewer` (с чем сверять).
 - **Правило:** новый паттерн сначала описывается здесь (что, когда, из чего, пример), потом
   кодируется. Раздел UI в спеке фичи ссылается на паттерны отсюда, а не переписывает их.
 - UI-правила, уже записанные в спеках (`docs/specs/app-shell.md`, `docs/specs/auth.md`),
   здесь обобщены в паттерны и не дублируются; при расхождении источник правды — спека.
-- Пометка «(план)» — паттерн описан по спеке, ещё не свёрстан (сейчас таких нет); источник — указанная спека.
+- Пометка «(план)» — паттерн или значение описаны по спеке, ещё не свёрстаны (сейчас таких нет); источник — указанная спека.
 - Референс `gravis.png` дал только палитру, сетку layout и стиль карточек
   (`docs/specs/app-shell.md:19`). Это дашборд «All In One»; страниц портала в нём нет.
 
@@ -25,14 +26,14 @@
 |---|---|---|
 | Material 3 | тема `mat.theme`: primary `mat.$violet-palette`, tertiary `mat.$green-palette`, typography `Roboto`, density `0`; `color-scheme: light` (тёмной темы нет) | `src/styles.scss:6-15`, `:19` |
 | Tailwind 4 | `@use 'tailwindcss'`; свои токены в `@theme` (`--color-*`) | `src/styles.scss:1`, `:112-158` |
-| Шрифты | Roboto 300/400/500 и Material Icons — с Google Fonts (CDN) | `src/index.html:9-15` |
+| Шрифты | Roboto 300/400/500/600/700 и Material Icons — с Google Fonts (CDN) | `src/index.html:9-15` |
 | База | `body`: фон `--mat-sys-surface`, текст `--mat-sys-on-surface`, `font: --mat-sys-body-medium`; `html lang="en"` | `src/styles.scss:18-25`, `src/index.html:2` |
 
 Кто за что (`CLAUDE.md`, «Соглашения»):
 
 | Material | Tailwind |
 |---|---|
-| диалоги, snackbar, меню, тултипы, `mat-card`, `mat-form-field`, кнопки в формах/диалогах/Retry, icon-button, спиннеры | раскладка (flex/grid/gap/padding), контейнеры, кастомные кнопки в шапке страницы (Add Category/Card, Play), строки списка, header/sidebar, текстовые цвета через токены |
+| диалоги, snackbar, меню, тултипы, `mat-form-field`, кнопки в формах/диалогах/Retry, icon-button, спиннеры | раскладка (flex/grid/gap/padding), контейнеры, кастомные кнопки в шапке страницы (Add Category/Card, Play), строки списка, header/sidebar, текстовые цвета через токены |
 
 Две палитры сосуществуют: Material-цвета (`--mat-sys-*`, primary `#7d00fa` по замеру) и
 `@theme`-токены (`primary-500 #7c3aed`) — см. раздел 12.
@@ -77,13 +78,13 @@
 
 | Роль | Значение | Где видна |
 |---|---|---|
-| `--mat-sys-primary` | `#7d00fa` | `mat-flat-button color="primary"`, `mat-button`-ссылки («Create account») |
+| `--mat-sys-primary` | `#7d00fa`; внутри `app-auth-card` — `primary-500` `#7c3aed` | `mat-flat-button color="primary"`, `mat-button` в диалогах и на страницах списков; на auth — кнопки, «Back», фокус поля |
 | `--mat-sys-surface` | `#fef8fc` | `body` (перекрыто `bg-bg-main` на layout-ах) |
-| `--mat-sys-on-surface` | `#1d1b1e` | заголовок и подзаголовок карточки, текст полей |
+| `--mat-sys-on-surface` | `#1d1b1e` | текст полей |
 | `--mat-sys-outline` | `#7b757f` | рамка outline-полей |
 | `--mat-sys-error` | `#ba1a1a` | `mat-error`, рамка и label невалидного поля |
-| фон `mat-card` | `#f8f2f6` (замер `rgb(248,242,246)`) | auth-карточка |
-| disabled-кнопка | контейнер `on-surface` 12 %, текст 38 % | `aria-disabled` кнопка «Log in» |
+| фон диалога | тональная поверхность Material, не белая | диалоги |
+| disabled-кнопка | контейнер `on-surface` 12 %, текст 38 %; на auth — `primary-100` + `primary-700` (п. 10.4) | `aria-disabled` кнопки диалогов; «Log in» |
 
 ### 3.3 Правила применения
 
@@ -107,8 +108,9 @@
 | Роль | Источник | Размер/вес/высота строки | Где |
 |---|---|---|---|
 | Базовый текст | `--mat-sys-body-medium` | 400 14/20 | `body` (`styles.scss:22`) |
-| Заголовок auth-шага | `mat-card-title` (`title-large`) | 400 22/28 (замер) | `<h1>` в `login.html:4` |
-| Подзаголовок auth-шага | `mat-card-subtitle` | 500 16/24, цвет `on-surface` (замер) | `login.html:5` |
+| Заголовок auth-шага | `auth-card.scss` | 700 28/34, `letter-spacing: -0.01em`, `text-primary`; < 640 px — 24/30 | `<h1>` в `auth-card.html` |
+| Подзаголовок auth-шага | `auth-card.scss` | 400 16/24, `text-secondary`; адрес email в нём — 500, `text-primary` | `auth-card.html`, `auth-verify.html` |
+| Код подтверждения | переменные `--mat-form-field-container-text-*` | 500 24 px, `letter-spacing: .35em`, `tabular-nums` | `auth-verify.scss` |
 | Значение поля | Material | 400 16/24 (замер) | `matInput` |
 | Label/hint/`mat-error` | Material | 12/16 (замер error) | поля |
 | Текст кнопки Material | `label-large` | 500 14/20 (замер) | `mat-button`/`mat-flat-button` |
@@ -126,19 +128,19 @@
 | Цифры результатов Play | Tailwind | `text-3xl font-bold` | `play-dialog.html:18` |
 | Слово/definition в Play | Tailwind | `text-2xl font-bold` / `text-lg text-text-secondary` | `play-dialog.html:86,150-153` |
 
-Подгружены веса Roboto 300/400/500 (`index.html:12`); `font-semibold` (600) и `font-bold`
-(700) в разметке есть (см. раздел 12). Моноширинного и других шрифтов нет. Заголовки в
+Подгружены веса Roboto 300/400/500/600/700 (`index.html`). Моноширинного и других шрифтов нет. Заголовки в
 sentence case (раздел 11).
 
 ## 5. Форма и глубина
 
 | Элемент | Радиус | Тень/граница | Источник |
 |---|---|---|---|
-| `mat-card` (auth) | 12 px (M3 corner-medium, замер) | M3 level1 (замер: `0 2px 1px -1px …`) | Material |
+| Auth-карточка | 16 px | рамка 2 px `primary-200`, `0 4px 12px rgba(0,0,0,.08)` — как карточка Play; под ней края «колоды» (п. 10.1) | `auth-card.scss` |
 | Строка категории, карточка слова, плашки ошибки/пусто | `rounded-xl` (12 px) | `shadow-sm` + `border border-gray-200`; категория на hover `border-primary-300` | `category.html:32,56`, `cards.html:75` |
 | Блок заметок | `rounded-lg` (8 px) | фон `bg-bg-main`, без рамки | `cards.html:127` |
 | Кнопки Add Category/Card, Play | `rounded-lg` (8 px) | `shadow-sm` | `category.html:10`, `cards.html:12,34` |
 | Кнопки Material (flat/text) | pill, 9999 px (замер), высота 40 px | state layer, без тени | Material |
+| Кнопки действий auth (filled, outlined) | 8 px, высота 48 px | outlined — рамка 1 px | `auth-card.scss` |
 | Icon-кнопки header/sidebar | `rounded-lg` 36×36 (`w-9 h-9`) | — | `header.html:12`, `sidebar.html:40` |
 | Логотип-круг 32×32, аватар и колокольчик 36×36 | `rounded-full` | — | `header.html:36,91,114` |
 | Поле ввода (outline) | 4 px (замер), высота 56 px | рамка `outline` 1 px, при ошибке `error` | Material |
@@ -149,8 +151,8 @@ sentence case (раздел 11).
 | Header | — | `border-b border-gray-200`, фон `bg-card` | `header.html:2` |
 
 Поверхности: страница `bg-bg-main` (`#f8f8fb`); контентные карточки и chrome `bg-bg-card`
-(`#ffffff`); `mat-card` и диалоги — тональные поверхности Material (замер карточки
-`#f8f2f6`, не белая). Elevation: у страничных карточек — `shadow-sm` + рамка; у Material —
+(`#ffffff`); диалоги — тональная поверхность Material, не белая. Elevation: у страничных
+карточек — `shadow-sm` + рамка; у карточек Play и auth — тень из таблицы; у Material —
 свои уровни; другие тени не вводить.
 
 ## 6. Отступы и раскладка
@@ -159,19 +161,19 @@ sentence case (раздел 11).
 |---|---|---|
 | Базовый шаг | Tailwind spacing (4 px) | — |
 | `main` | `p-4 md:p-6` (16 → 24 px); `overflow-y-auto`, `tabindex="-1"` | `main-layout.html:17`, `auth-layout.html:4-6` |
-| Auth-контейнер | `flex h-dvh overflow-hidden`; `main` — `flex flex-1 min-h-0 items-center-safe justify-center overflow-y-auto`; карточка в `w-full max-w-md mx-auto` (448 px, замер) | `auth-layout.html:1-6`, `login.html:1` |
+| Auth-контейнер | `flex h-dvh overflow-hidden`; `main` — `flex flex-1 min-h-0 items-center-safe justify-center overflow-y-auto`; карточка max 448 px | `auth-layout.html:1-6`, `auth-card.scss` |
 | Main-layout | `flex h-screen`: sidebar `w-60` (на `md+` статичный) + колонка `flex-1 overflow-hidden` (header + main) | `main-layout.html:1-5`, `sidebar.html:12` |
 | Header | `px-4 md:px-6 py-4`, `flex justify-between`; высота 65 px (десктоп) / 61 px (320 px, замер) | `header.html:2` |
 | Шапка страницы списка | `flex flex-wrap items-center justify-between gap-3 mb-6`: H1 слева, кнопки справа; кнопки в `flex flex-wrap gap-3` | `category.html:1`, `cards.html:1-3` |
 | Список категорий | `ul.grid gap-3`; строка `px-5 py-4`, `gap-3` | `category.html:49,56` |
 | Сетка карточек | `grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4`; карточка `p-5` | `cards.html:72,75` |
-| Auth-карточка | `mat-card-content` `mt-4`; flex-утилиты на нём не действуют (`display: block`, расхождение 24) — зазор между полями дают subscript-области полей, у поля с `subscriptSizing="dynamic"` ещё `mb-4`; padding Material: header `16 16 0`, content `16 16 0`, actions `8` (замер) | `login.html:9` |
+| Auth-карточка | padding 30 px (< 640 px — 22 px) + рамка 2 px; зазор между полями дают subscript-области (20 px); последнее поле перед кнопкой или ссылкой — `subscriptSizing="dynamic"` со своим отступом (до кнопки 20 px, до ссылки 12 px): при `fixed` текст ошибки упирается в соседний элемент; подзаголовок → форма 28 px | `auth-card.scss` |
 | Диалоги | ширина `90vw`, `maxWidth` 400 px (категория, confirm) / 500 px (карточка, Play) | `category.ts:101,116`, `confirm-dialog.ts:17-18`, `cards.ts:241,246-247` |
 | Брейкпоинты | Tailwind: `md` = 768 px (sidebar/drawer, `md:p-6`), `lg` = 1024 px (3 колонки, поиск `lg:w-64`); `DESKTOP_QUERY (min-width: 768px)` | `main-layout.ts:19`, `cards.html:72` |
 
 Поведение на 320 px (замер `/auth/login`): горизонтального скролла нет (`scrollWidth` = 320),
-карточка 288 px, `main` `p-4`, обе кнопки `mat-card-actions` в одной строке (Create account
-120 px + Log in 87 px). Кнопки шапки списка переносятся (`flex-wrap`); сетка карточек — 1
+карточка 288 px, `main` `p-4`, поля и основная кнопка 240 px; на verify «Resend in 0:42» и
+«Verify» в одной строке. Кнопки шапки списка переносятся (`flex-wrap`); сетка карточек — 1
 колонка (код). Поиск скрыт `<md` (`hidden md:block`), гамбургер виден только `<md`.
 
 ## 7. Иконки и изображения
@@ -216,7 +218,7 @@ sentence case (раздел 11).
 | Исключения | флип-карточка Play и прокручиваемый список ответов — `3px primary-500`, `offset -2/-3px` внутрь; строка категории — кольцо на `::after` по всей строке | `play-dialog.scss:27-35,83-87`, `category.html:62` |
 | Программный фокус | `main` и `main h1[tabindex=-1]` без outline | `styles.scss:107-110` |
 | Фокус после навигации | на `h1` в `main`, иначе на `main`; не при первой навигации и не при смене query/fragment | `route-focus.ts:17-24,40-50` |
-| Заголовок страницы | auth: `<h1 tabindex="-1">` внутри `mat-card-title`; списки: `<h1>` в шапке страницы; у каждого маршрута `title` «… – Gravis» | `login.html:4`, `app.routes.ts:21,27,33,40,55,60` |
+| Заголовок страницы | auth: `<h1 tabindex="-1">` в `app-auth-card`, описан номером шага (`aria-describedby`); списки: `<h1>` в шапке страницы; у каждого маршрута `title` «… – Gravis» | `login.html:4`, `app.routes.ts:21,27,33,40,55,60` |
 | Невалидная отправка | все поля touched, фокус на первое `input/select/textarea.ng-invalid` формы | `form-focus.ts:4-8` |
 | Фокус после удаления строки | на соседа (следующая, иначе предыдущая) | `list-focus.ts:4-8` |
 | Retry | фокус на контейнер результата `#results` (`tabindex="-1"`, `outline-none`) | `category.html:23-25` |
@@ -235,37 +237,36 @@ sentence case (раздел 11).
 ### 10.1 Auth-карточка-шаг
 
 **Когда:** шаг на `/auth/*` — одна задача, одна форма. **Состав:** `AuthLayout` (header без меню +
-центрированный `main`) → `div.w-full.max-w-md.mx-auto` → `mat-card` → `mat-card-header`
-(`mat-card-title` с `<h1 tabindex="-1">`, `mat-card-subtitle`) → `<form>` → `mat-card-content`
-(`mt-4`, поля, область ошибки) → `mat-card-actions align="end"`.
-Пример: `src/app/pages/auth/login/login.html`; layout — `auth-layout.html`. Правила формы,
-Enter, заголовка и ошибок — `auth.md:21-25`.
+центрированный `main`) → `app-auth-card` (`components/auth-card/`) → подзаголовок и `<form>`
+страницы: поля, область ошибки, кнопка действия. Карточка рисует всё, что одинаково на шагах:
+строку «Back» + «Step N of 3», `<h1 tabindex="-1">`, место подзаголовка, края колоды и вид
+кнопок. Пример: `pages/auth/login/login.html`; правила формы, Enter и ошибок — `auth.md`,
+«Общие правила».
 
 ```
-┌ header: (●) Gravis ─────────────────────────────┐   десктоп: карточка 448 px по центру
-│                                                 │   вертикально `items-center-safe`
-│        ┌ mat-card ─────────────────────┐        │
-│        │ Welcome back        (h1, 22)  │        │   320 px: карточка 288 px (p-4),
-│        │ Log in to your Gravis account │        │   кнопки остаются в одной строке
-│        │ [ Email*               ]      │        │
-│        │ [ Password*            ]      │        │
-│        │ (область ошибки, пустая)      │        │
-│        │        Create account [Log in]│        │
-│        └───────────────────────────────┘        │
-└─────────────────────────────────────────────────┘
+╭───────────────────────────────╮   карточка 448 px по центру, белая, рамка primary-200
+│ ← Back            Step 2 of 3 │   (нет на логине) — п. 10.15
+│ Verify your email    (h1, 28) │   700, text-primary
+│ Enter the 6-digit code…       │   400 16/24, text-secondary
+│ [ 4 8 2 9 1 3               ] │
+│ (область ошибки, пустая)      │
+│ [Resend in 0:42] [  Verify  ] │   ряд действий — п. 10.16
+╰┬─────────────────────────────┬╯
+ ╰─────────────────────────────╯    края колоды: по одному на оставшийся шаг
 ```
 
-Состояния: default (кнопка действия `aria-disabled`, бледная — форма невалидна); валидно
-(кнопка заполнена primary); отправка (`isSubmitting` → снова `aria-disabled`, **визуального
+**Почему так.** Продукт — колода карточек, поэтому шаг выглядит как карточка Play (та же рамка,
+радиус, тень), а оставшиеся шаги — как карточки под ней. Края — единственная декоративная деталь
+экрана и несут смысл: 2 → 1 → 0. Других украшений и анимаций нет.
+
+Состояния: default (кнопка действия `aria-disabled`, светло-фиолетовая — форма невалидна);
+валидно (заполнена `primary-500`); отправка (`isSubmitting` → снова `aria-disabled`, **визуального
 индикатора прогресса нет**); ошибка поля (`mat-error` под полем после `touched`); ошибка
-запроса (область формы, п. 10.3). Слева от кнопки действия в `mat-card-actions` стоит
-вторичная ссылка-кнопка `mat-button` (Login: «Create account»). Заголовок — название шага
-(sentence case), подзаголовок — одна строка пояснения; динамика в подзаголовке допустима
-(`auth-verify.html:5-16`). На каждом шаге, кроме логина, слева в `mat-card-actions` стоит «Back»
-(п. 10.15), основное действие справа (`ms-auto`); под полем — вспомогательное действие (п. 10.16):
-«Forgot password?» на логине, «Resend code» с отсчётом на verify (п. 10.17); у полей паролей —
-кнопка показа (п. 10.5). Шаги email и verify общие для регистрации и сброса пароля (тексты задаёт
-`data.flow` маршрута), шаг нового пароля — `reset-password.html` (`docs/specs/password-reset.md`).
+запроса (область формы, п. 10.3). Заголовок — название шага (sentence case), подзаголовок — одна
+строка пояснения; в ней допустимы данные (email) и одна ссылка в тексте (логин: «Don't have an
+account yet? Create one»). У полей паролей — кнопка показа (п. 10.5). Шаги email и verify общие для
+регистрации и сброса пароля (тексты задаёт `data.flow` маршрута), шаг нового пароля —
+`reset-password.html` (`docs/specs/password-reset.md`).
 
 ### 10.2 Форма с отправкой
 
@@ -273,15 +274,14 @@ Enter, заголовка и ошибок — `auth.md:21-25`.
 `mat-form-field appearance="outline" class="w-full"` + `mat-label` + `matInput` с `name`,
 `autocomplete`, у email `type="email" spellcheck="false" autocapitalize="none"`
 (`login.html:10-21`). Ошибки валидации — `@if (hasError && touched) { <mat-error>… }`
-(`login.html:22-27`). `mat-card-content class="mt-4"` без flex (расхождение 24). Подсказка/счётчик — `mat-hint align="end"` (диалоги). Плейсхолдеры:
+(`login.html:22-27`). Подсказка/счётчик — `mat-hint align="end"` (диалоги). Плейсхолдеры:
 `you@example.com`, `123456`; обязательность — `*` от Material. Одна кнопка действия на форму,
 запросов — один (`isSubmitting`). Подробности — `auth.md:22-23`.
 
 ### 10.3 Область ошибки формы
 
 `<p role="alert" class="m-0 text-sm text-error-700">{{ formError() }}</p>` — **постоянный**
-элемент (пустой не занимает высоты, `alertH` 0 по замеру), стоит последним внутри
-`mat-card-content`, над кнопками (`login.html:53`). Текст сбрасывается при новой отправке и
+элемент (пустой не занимает высоты), стоит последним в форме, сразу над кнопкой действия. Текст сбрасывается при новой отправке и
 правке любого поля. Только ошибки запроса, относящиеся к форме; ошибка конкретного поля —
 `mat-error`. Исключение: неверный код на verify — только `mat-error`, без `role="alert"`
 (`auth.md:28`). В диалоге: тот же `<p role="alert">` **вне** прокручиваемого content, над
@@ -294,22 +294,25 @@ Enter, заголовка и ошибок — `auth.md:21-25`.
 
 | Роль | Компонент | Где |
 |---|---|---|
-| Primary в формах/диалогах | `mat-flat-button color="primary"` (pill, 40 px) | `login.html:58-67` |
-| Secondary | `mat-button` (текстовая; для ссылок — `<a mat-button routerLink>`) | `login.html:57`, `add-category-dialog.html:35` |
+| Primary в диалогах | `mat-flat-button color="primary"` (pill, 40 px) | `add-category-dialog.html` |
+| Primary на auth | тот же `mat-flat-button`, вид задаёт `app-auth-card`: 8 px, 48 px, во всю ширину полей; `aria-disabled` — `primary-100` + `primary-700` (7.6:1), не серая | `login.html`, `auth-card.scss` |
+| Secondary рядом с primary (auth) | `mat-stroked-button`, 8 px, 48 px, слева от primary (пара «Filter» / «See All» в `gravis.png`) | `auth-verify.html` |
+| Secondary | `mat-button` (текстовая) | `add-category-dialog.html:35` |
+| Ссылка в тексте (auth) | `<a routerLink>`: `primary-500`, 500, подчёркнута всегда | `login.html` |
 | Деструктивная | `mat-flat-button` + класс `.confirm-delete` (токены кнопки, `error-700`) | `confirm-dialog.html:11`, `.scss:4-9` |
 | Primary в шапке страницы | Tailwind: `px-4 py-2.5 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium shadow-sm` + иконка 16 px; `disabled:opacity-50 disabled:cursor-not-allowed` | `category.html:5-16` |
 | Accent в шапке страницы | то же на `bg-accent-500 text-text-primary`, hover `accent-400` | `cards.html:4-18` |
 | Icon-кнопка в строке | `mat-icon-button`, `!text-text-muted`, hover `!text-primary-500` (edit) / `!text-danger-500` (delete) | `category.html:70-87` |
 | Retry | `mat-flat-button color="primary"` | `category.html:37` |
 
-- Порядок в `mat-card-actions align="end"` (формы): вторичная слева, primary справа
-  (`login.html:56-68`); в `mat-dialog-actions align="end"`: Cancel/Close слева, primary справа
-  (`add-category-dialog.html:34-48`, `confirm-dialog.html:9-12`).
+- Порядок: вторичная слева, primary справа — в ряду действий auth (п. 10.16) и в
+  `mat-dialog-actions align="end"` (Cancel/Close слева; `add-category-dialog.html:34-48`,
+  `confirm-dialog.html:9-12`).
 - `disabledInteractive` + `[disabled]="invalid || submitting"` на кнопке действия формы:
   выглядит disabled, остаётся в Tab, не теряет фокус (`login.html:63-64`).
 - Кнопка диалога вне `<form>` связывается атрибутом `form="…-form"` (`add-card-dialog.html:94`).
 - Cancel в диалоге формы блокируется на время сохранения (`[disabled]="isSaving()"`).
-- Тексты: действие — глагол: Log in, Next, Finish, Add/Save, Cancel, Delete, Retry, Check,
+- Тексты: действие — глагол: Log in, Send code, Verify, Create account, Add/Save, Cancel, Delete, Retry, Check,
   Close, Back (раздел 11).
 
 ### 10.5 Поле пароля
@@ -466,41 +469,37 @@ drawer с затемнением (раздел 8-9), `md+` — статичны�
 токены и анимации — разделы 3, 5, 8. Особенность: `mat-dialog-actions` с `justify-between` —
 «Close» слева, навигация справа (`play-dialog.html:165-194`).
 
-### 10.15 Строка действий auth-карточки: «Back»
+### 10.15 «Back» и номер шага
 
 **Когда:** каждый шаг `/auth/*`, кроме логина (регистрация: email, verify, details; сброс:
-email, verify, password). **Состав:** `mat-card-actions align="end"` → слева `<button mat-button
-type="button">` с `<mat-icon>arrow_back</mat-icon>` и подписью «Back», справа основное действие
-(`mat-flat-button`, `type="submit"`) с классом `ms-auto`. Куда ведёт — таблицы «Назад» в
-`auth.md` и `password-reset.md`; кнопка, а не ссылка, потому что шаг назад сбрасывает
-состояние флоу. Во время запроса — `aria-disabled` (`disabledInteractive`).
+email, verify, password). **Состав:** первая строка карточки, над заголовком: слева `<button
+mat-button type="button">` с `<mat-icon>arrow_back</mat-icon>` и подписью «Back» (стрелка на одной
+вертикали с заголовком), справа «Step N of 3» (14 px, `text-secondary`). Рисует `app-auth-card` по
+входу `step`, нажатие отдаёт событием `back`. Куда ведёт — таблицы «Назад» в `auth.md` и
+`password-reset.md`; кнопка, а не ссылка, потому что шаг назад сбрасывает состояние флоу. Во время
+запроса — `aria-disabled` (`disabledInteractive`, вход `busy`).
 
-**Как разнести кнопки** (расхождение 18): `justify-between` не работает — Tailwind-утилита в
-`@layer utilities` проигрывает безслойному `.mat-mdc-card-actions-align-end`. Оставляем
-`align="end"` и ставим `ms-auto` на основную кнопку: она забирает свободное место. Проверено
-в браузере (`/auth/login`, 320 и 1200 px), в том числе правилом из `@layer utilities` (Material
-не задаёт кнопке margin): вторая кнопка у левого края, основная у правого; на 320 px обе в одной строке («Back» ≈ 75 px), при нехватке места основная
-уходит на вторую строку, оставаясь справа. На логине слева остаётся «Create account»
-(`<a mat-button>`), «Back» там нет. Пример и макет — `docs/specs/auth.md`, «Раскладка».
+**Почему не в ряду кнопок:** вместе с «Resend code» и «Verify» три кнопки на 320 px не помещаются
+(внутри карточки 240 px), а возврат — навигация, а не завершение шага. В DOM «Back» стоит до `h1`:
+фокус после перехода уходит на заголовок, и Tab сразу ведёт в поле, а не в «Back».
 
-### 10.16 Вспомогательное действие под полем
+### 10.16 Ряд действий и ссылка под полем
 
-**Когда:** действие относится к полю выше, а не к форме: «Forgot password?» под паролем на
-логине, «Resend code» под кодом. **Состав:** обёртка `div.flex.justify-end` (прямая раскладка
-не работает: `mat-card-content` — `display: block`, расхождение 24) → `mat-button` (ссылка
-`<a>` для перехода, `<button type="button">` для действия). Справа, по краю поля; весь прочий
-текст карточки — слева. Вертикальный зазор ≈ 12 px от рамки поля: под полем с фиксированным
-subscript (по умолчанию, 20 px) — `-mt-2`, под полем с `subscriptSizing="dynamic"` — `mt-3`.
-Проверено подстановкой в браузере для логина (320 и 1200 px); под полем кода verify — `mt-3` (`subscriptSizing="dynamic"`). Область ошибки формы остаётся
-последней в `mat-card-content`, под этой строкой.
+**Ряд действий** — последний в форме, левый и правый края совпадают с полями. Одна кнопка — во всю
+ширину; две (verify) — вторичная слева своей ширины, primary занимает остаток, зазор 12 px. На
+320 px ряд не переносится.
+
+**Ссылка под полем** («Forgot password?») — для действия, которое относится к полю выше, а не к
+форме: текстовая ссылка 14 px справа, по краю поля, зона нажатия не ниже 24 px. Область ошибки формы
+стоит ниже неё, сразу над рядом действий.
 
 ### 10.17 «Resend code» с обратным отсчётом
 
-Вспомогательное действие п. 10.16 с состояниями «Resend code» → «Sending…» → «Resend in m:ss»
+Вторичная кнопка ряда действий (п. 10.16), слева от «Verify», с состояниями «Resend code» → «Sending…» → «Resend in m:ss»
 (60 с) → «Resend code». Кнопка `disabledInteractive`: в кулдауне и при отправке выглядит
-disabled, остаётся в Tab-порядке и **не теряет фокус**. Цифры — `tabular-nums`, цвет подписи
-отсчёта — `--mat-sys-on-surface-variant`, а не цвет неактивной кнопки (2.33:1): это единственное
-место, где видно оставшееся время. Видимая
+disabled, остаётся в Tab-порядке и **не теряет фокус**. Ширина постоянная, цифры — `tabular-nums`:
+ряд не прыгает при смене подписей. Цвет подписи отсчёта — `text-secondary` (4.83:1), а не цвет
+неактивной кнопки Material (2.33:1): это единственное место, где видно оставшееся время. Видимая
 подпись отсчёта `aria-hidden`, рядом `sr-only` «Resend code» — имя не «тикает» каждую секунду;
 скринридер получает только «Code sent» и «You can request a new code now» из постоянного
 пустого `<p role="status" class="sr-only">` (п. 9, live-регионы), регион очищается перед
@@ -514,10 +513,10 @@ disabled, остаётся в Tab-порядке и **не теряет фоку
 | Что | Факт | Примеры |
 |---|---|---|
 | Язык | английский | — |
-| Заголовки auth-шагов, подзаголовки, labels, ошибки полей | sentence case | «Welcome back», «Verify your email», «First name», «Enter a valid email address» |
+| Заголовки auth-шагов, подзаголовки, labels, ошибки полей | sentence case | «Log in to Gravis», «Verify your email», «First name», «Enter a valid email address» |
 | Заголовки страниц списков, диалогов, кнопки в шапке страницы, пункты меню Play | Title Case | «Categories», «Add Category», «Edit Card», «Delete Category», «Mode First», «Show Notes» |
-| Кнопки форм | один глагол, sentence case | «Log in», «Next», «Finish», «Save», «Cancel», «Delete», «Retry», «Check», «Close», «Back» |
-| Подзаголовок шага | одно предложение, без точки | «Log in to your Gravis account», «Enter your email to get started» |
+| Кнопки форм | действие, которое произойдёт, sentence case | «Log in», «Send code», «Verify», «Create account», «Save», «Cancel», «Delete», «Retry», «Check», «Close», «Back» |
+| Подзаголовок шага | одно предложение, без точки | «Enter your email and we'll send you a code», «Add your name and choose a password» |
 | Ошибки полей | `{Поле} is required`; формат — «Enter a valid email address»; ограничения — «Max 50 characters», «Password must be at least 8 characters», «Passwords do not match», «Code is incorrect or expired» | `login.html:23-40` |
 | Ошибка формы (запрос) | «Failed to {действие}» или `err.error.error` с сервера; для входа «Invalid email or password» | «Failed to send verification code», «Failed to create account» |
 | Ошибка диалога | «Failed to {add|update} {category|card}. Please try again.» | `add-category-dialog.ts:113-115` |
@@ -545,9 +544,9 @@ again» — в ошибках диалогов). Обращение на «you/y
 
 **С `gravis.png`**
 
-1. Карточка Material (`mat-card`, диалоги) тональная `#f8f2f6` (замер), в референсе все
-   карточки белые; белые (`bg-card`) только страничные списки и header.
-2. Кнопки: Material-кнопки pill (9999 px, замер), кнопки в шапке страниц `rounded-lg`;
+1. Диалоги — тональная поверхность Material, в референсе все карточки белые; белые (`bg-card`) —
+   страничные списки, header, карточки Play и auth.
+2. Кнопки: Material-кнопки в диалогах pill (9999 px, замер), кнопки в шапке страниц и на auth — 8 px;
    в референсе кнопка «Download» — прямоугольник с мягким скруглением (rounded-lg).
 3. Активный пункт sidebar: сплошная заливка `primary-500` + белый текст (`sidebar.scss:1-8`);
    в референсе — светлая подложка и вертикальная полоса слева.
@@ -559,9 +558,9 @@ again» — в ошибках диалогов). Обращение на «you/y
 
 **Внутри кода**
 
-6. Два фиолетовых: Material `primary` `#7d00fa` (замер; кнопки, ссылки-кнопки, подпись
-   «Create account») и `primary-500` `#7c3aed` (логотип, аватар, Add-кнопки) — на одном экране
-   (`login.html`, `header.html:36`).
+6. Два фиолетовых: Material `primary` `#7d00fa` (замер; кнопки диалогов, Retry) и `primary-500`
+   `#7c3aed` (логотип, аватар, Add-кнопки). На auth остался один: `app-auth-card` переопределяет
+   `--mat-sys-primary`.
 7. Три красных ошибки: `mat-error` `#ba1a1a` (Material), `error-700` `#b91c1c`
    (`formError`/`saveError`), `danger-500` `#ef4444` (hover delete); `error-500` и
    `danger-500` — одно значение, `error-500` не используется.
@@ -574,19 +573,14 @@ again» — в ошибках диалогов). Обращение на «you/y
     (`app-shell.md`) про hex в шаблонах, эти утилиты под него не попадают.
 11. Два размера и вес бренда: header `text-xl font-semibold`, sidebar `text-lg font-bold`
     (`header.html:54`, `sidebar.html:34`).
-12. Веса `font-semibold` (600) и `font-bold` (700) используются (`header.html:54`,
-    `cards.html:79`, `play-dialog.html:18`), а подключены Roboto 300/400/500
-    (`index.html:12`): 600/700 рисуются ближайшим подключённым начертанием или
-    синтетическим жирным (в браузере не проверялось).
-13. H1: на auth Material `title-large` (400 22/28, замер), на страницах списков
-    `text-2xl font-semibold` (24 px); подзаголовок auth — 500 16/24 того же цвета, что
-    заголовок, то есть тяжелее и крупнее обычного вторичного текста (замер).
-14. Title страницы vs h1: «Log in – Gravis» / «Welcome back»; «Create account – Gravis» /
+12. Решено: веса 600 и 700 используются (`header.html:54`, `cards.html:79`, `play-dialog.html:18`) и
+    теперь подключены (`index.html`); раньше их рисовал синтетический жирный.
+13. H1: на auth 700 28/34 (`auth-card.scss`), на страницах списков `text-2xl font-semibold` (24 px).
+14. Title страницы vs h1: «Log in – Gravis» / «Log in to Gravis»; «Create account – Gravis» /
     «Create your account»; «Reset password – Gravis» / «Reset your password»; «Verify your email –
     Gravis» / «Verify your email», но «Check your email – Gravis» / «Check your email»; «New password –
     Gravis» / «Choose a new password»; «Your details – Gravis» / «Complete your profile»
-    (`app.routes.ts:21,27,40` vs `login.html:4`, `auth-email.html:5`,
-    `register-details.html:4`).
+    (`app.routes.ts` vs `login.html`, `flow-copy.ts`, `register-details.html`).
 15. Регистр: заголовки диалогов, кнопки в шапке страниц, пункты меню Play и «Show Notes» —
     Title Case («Add Category», «Mode First»); заголовки auth, labels, snackbar и тексты
     состояний — sentence case. Один и тот же объект в цепочке: кнопка «Add Category» →
@@ -597,10 +591,9 @@ again» — в ошибках диалогов). Обращение на «you/y
     (`play-dialog.html:176`), Back/Next — `disabledInteractive` (`:190-191`).
 17. Ошибки валидации: на auth — только после `touched`; в диалогах — сразу
     (`login.html:22` vs `add-category-dialog.html:8`).
-18. `mat-card-actions`: утилита `justify-between` не разносит кнопки — `.mat-mdc-card-actions-align-end`
-    безслойный и выигрывает у утилиты из `@layer utilities` (замер до P2: «Create account»
-    вплотную слева от «Log in» на 320 px). Решение — `ms-auto` на основной кнопке (п. 10.15):
-    применено на логине и всех шагах auth.
+18. Решено: `mat-card` на auth больше нет. Урок остаётся: Tailwind-утилита лежит в `@layer utilities`
+    и проигрывает любому безслойному правилу Material, поэтому вид Material-компонентов меняем их
+    CSS-переменными или scss компонента, а не утилитами.
 19. `color="warn"` на кнопке Close в Play (`play-dialog.html:167`): в M3 игнорируется
     (`confirm-dialog.scss:1`), кнопка выглядит как обычный `mat-button`.
 20. Размеры зон нажатия: icon-кнопки header/sidebar 36×36 (`w-9 h-9`), Material-кнопки
@@ -611,9 +604,8 @@ again» — в ошибках диалогов). Обращение на «you/y
     диалоги показывают оверлей со спиннером (`styles.scss:41-66`).
 23. Шрифты Roboto и Material Icons грузятся с Google CDN (`index.html:9-15`), локальных копий
     нет (по коду).
-24. `mat-card-content`: flex-утилиты (`flex flex-col gap-2`) не действуют — замер
-    `display: block` (безслойное правило Material побеждает утилиту, как в 18), поэтому их там нет.
-    Зазор между полями дают subscript-области, у `dynamic`-полей — `mb-4`.
+24. Решено вместе с 18 (`mat-card-content` перебивал flex-утилиты).
 25. `subscriptSizing` по умолчанию `fixed` (20 px): сообщение в две строки (подсказки и ошибки
     паролей на 320 px) выходило бы за зарезервированное место, поэтому у поля кода verify и
-    нового пароля (details, сброс) стоит `dynamic` (п. 10.5, 10.16).
+    нового пароля (details, сброс) стоит `dynamic` (п. 10.5). То же у последнего поля каждой
+    auth-формы: `fixed` резервирует ровно строку ошибки, без зазора под ней (раздел 6).

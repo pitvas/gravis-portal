@@ -61,11 +61,11 @@ describe('ResetPassword', () => {
 
   describe('вид шага', () => {
     it('заголовок, подзаголовок с адресом, подпись основной кнопки', () => {
-      expect(visibleText(root().querySelector('mat-card-title h1'))).toBe('Choose a new password');
-      expect(visibleText(root().querySelector('mat-card-subtitle'))).toBe(
+      expect(visibleText(root().querySelector('app-auth-card h1'))).toBe('Choose a new password');
+      expect(visibleText(root().querySelector('app-auth-card .subtitle'))).toBe(
         'Set a new password for x@y.co',
       );
-      expect(root().querySelector('mat-card-subtitle span')?.className).toContain(
+      expect(root().querySelector('app-auth-card .subtitle span span')?.className).toContain(
         '[overflow-wrap:anywhere]',
       );
       expect(visibleText(submitButton())).toBe('Change password');
@@ -115,10 +115,11 @@ describe('ResetPassword', () => {
       expect(root().textContent).not.toContain('Resend');
     });
 
-    it('«Back» слева (type=button), основная справа (ms-auto)', () => {
+    it('«Back» в карточке (type=button), шаг 3 из 3, основная на всю ширину', () => {
       expect(back().getAttribute('type')).toBe('button');
-      expect(submitButton().classList.contains('ms-auto')).toBe(true);
-      expect(root().querySelector('mat-card-actions')!.firstElementChild).toBe(back());
+      expect(root().querySelector('app-auth-card .nav')!.contains(back())).toBe(true);
+      expect(visibleText(root().querySelector('app-auth-card .step'))).toBe('Step 3 of 3');
+      expect(submitButton().classList.contains('w-full')).toBe(true);
     });
   });
 

@@ -129,8 +129,8 @@ describe('Login', () => {
 
   it('у страницы есть h1 и поля с name', () => {
     create('', '');
-    expect(fixture.nativeElement.querySelector('mat-card-title h1').textContent).toContain(
-      'Welcome back',
+    expect(fixture.nativeElement.querySelector('app-auth-card h1').textContent).toContain(
+      'Log in to Gravis',
     );
     expect(fixture.nativeElement.querySelector('input[name="email"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('input[name="password"]')).toBeTruthy();
@@ -302,7 +302,7 @@ describe('Login', () => {
       );
     });
 
-    it('порядок в DOM и Tab: Email, Password, Show password, Forgot password?, Create account, Log in', () => {
+    it('порядок в DOM и Tab: Create one, Email, Password, Show password, Forgot password?, Log in', () => {
       create('', '');
       const focusable = [
         ...fixture.nativeElement.querySelectorAll('input, button, a[href]'),
@@ -311,22 +311,33 @@ describe('Login', () => {
         (el) => el.getAttribute('name') ?? el.getAttribute('aria-label') ?? visibleText(el),
       );
       expect(labels).toEqual([
+        'Create one',
         'email',
         'password',
         'Show password',
         'Forgot password?',
-        'Create account',
         'Log in',
       ]);
     });
 
-    it('«Back» на логине нет; Log in справа (ms-auto), Create account слева', () => {
+    it('«Back» и номера шага на логине нет; Log in на всю ширину', () => {
       create('', '');
       expect(visibleText(fixture.nativeElement)).not.toContain('Back');
-      expect(button().classList.contains('ms-auto')).toBe(true);
-      expect(
-        fixture.nativeElement.querySelector('mat-card-actions').firstElementChild.textContent,
-      ).toContain('Create account');
+      expect(fixture.nativeElement.querySelector('.step')).toBeNull();
+      expect(fixture.nativeElement.querySelector('h1').getAttribute('aria-describedby')).toBeNull();
+      expect(button().classList.contains('w-full')).toBe(true);
+    });
+
+    it('«Create one» — ссылка на регистрацию в подзаголовке', () => {
+      create('', '');
+      const link = fixture.nativeElement.querySelector(
+        'a[href="/auth/register/email"]',
+      ) as HTMLAnchorElement;
+      expect(visibleText(link)).toBe('Create one');
+      expect(fixture.nativeElement.querySelector('.subtitle').contains(link)).toBe(true);
+      expect(visibleText(fixture.nativeElement.querySelector('.subtitle'))).toBe(
+        "Don't have an account yet? Create one",
+      );
     });
   });
 
