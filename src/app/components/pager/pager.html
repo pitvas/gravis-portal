@@ -16,7 +16,7 @@
               class="h-10 min-w-10 px-2 rounded-lg border text-sm font-medium cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700"
               [class]="
                 slot.page === page()
-                  ? 'bg-primary-500 border-transparent text-white font-semibold hover:bg-primary-600 forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:border-[Highlight]'
+                  ? 'bg-primary-500 border-transparent text-white font-semibold hover:bg-primary-600 forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:border-[Highlight] forced-colors:forced-color-adjust-none forced-colors:focus-visible:outline-[CanvasText]'
                   : 'bg-bg-card border-gray-200 text-text-primary hover:bg-gray-100'
               "
             >
@@ -33,7 +33,10 @@
     </ul>
 
     <!-- < 768 px: ‹ 3 of 9 › -->
-    <ul role="list" class="flex md:hidden items-center gap-2 m-0 p-0 list-none">
+    <ul
+      role="list"
+      class="flex md:hidden flex-wrap justify-center items-center gap-2 m-0 p-0 list-none"
+    >
       <li>
         <ng-container *ngTemplateOutlet="prev" />
       </li>
@@ -54,7 +57,7 @@
     aria-label="Previous page"
     [attr.aria-disabled]="atStart() ? 'true' : null"
     (click)="go(page() - 1)"
-    class="size-11 md:size-10 flex items-center justify-center rounded-lg border bg-bg-card border-gray-200 text-text-secondary cursor-pointer transition-colors not-aria-disabled:hover:bg-gray-100 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700"
+    class="size-11 md:size-10 flex items-center justify-center rounded-lg border bg-bg-card border-gray-200 text-text-secondary cursor-pointer transition-colors not-aria-disabled:hover:bg-gray-100 aria-disabled:[&>svg]:opacity-50 aria-disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700"
   >
     <svg aria-hidden="true" class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
@@ -68,7 +71,7 @@
     aria-label="Next page"
     [attr.aria-disabled]="atEnd() ? 'true' : null"
     (click)="go(page() + 1)"
-    class="size-11 md:size-10 flex items-center justify-center rounded-lg border bg-bg-card border-gray-200 text-text-secondary cursor-pointer transition-colors not-aria-disabled:hover:bg-gray-100 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700"
+    class="size-11 md:size-10 flex items-center justify-center rounded-lg border bg-bg-card border-gray-200 text-text-secondary cursor-pointer transition-colors not-aria-disabled:hover:bg-gray-100 aria-disabled:[&>svg]:opacity-50 aria-disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700"
   >
     <svg aria-hidden="true" class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />

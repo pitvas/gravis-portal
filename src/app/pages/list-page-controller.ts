@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -106,22 +107,21 @@ export class ListPageController<T extends { id: string }, R extends ListPage<T>>
   readonly id = signal('');
   // Страница полного списка: зеркало адреса плюс то, что страница поставила сама (клик, сброс).
   private readonly listPage = signal(1);
-  // Страница найденного живёт в памяти и привязана к своему запросу: новый запрос — первая.
-  private readonly searchPos = signal({ query: '', page: 1 });
+  // Страница найденного живёт в памяти; любая смена запроса, в том числе на пустой и обратно,
+  // сбрасывает её на первую. linkedSignal ленив, поэтому target читает его безусловно:
+  // иначе цепочка «a → '' → a» сброса бы не увидела.
+  private readonly searchPage = linkedSignal<string, number>({
+    source: () => this.search.query(),
+    computation: () => 1,
+  });
   // Порядок сменили во время поиска: при очистке открываем первую страницу и убираем `page`.
   private readonly sortChanged = signal(false);
 
   private readonly target = computed<Target>(
     () => {
       const query = this.search.query();
-      const searchPos = this.searchPos();
-      const page = query
-        ? searchPos.query === query
-          ? searchPos.page
-          : 1
-        : this.sortChanged()
-          ? 1
-          : this.listPage();
+      const searchPage = this.searchPage();
+      const page = query ? searchPage : this.sortChanged() ? 1 : this.listPage();
       return { id: this.id(), page, sort: this.cfg.sort.order(), query };
     },
     { equal: sameTarget },
@@ -239,7 +239,7 @@ export class ListPageController<T extends { id: string }, R extends ListPage<T>>
     this.intent = { kind: 'page', origin: document.activeElement };
     const query = this.search.query();
     if (query) {
-      this.searchPos.set({ query, page });
+      this.searchPage.set(page);
       return;
     }
     this.listPage.set(page);
@@ -252,7 +252,7 @@ export class ListPageController<T extends { id: string }, R extends ListPage<T>>
     const query = this.search.query();
     if (query) {
       this.sortChanged.set(true);
-      this.searchPos.set({ query, page: 1 });
+      this.searchPage.set(1);
     } else {
       this.listPage.set(1);
       this.dropPageFromAddress();
@@ -312,7 +312,7 @@ export class ListPageController<T extends { id: string }, R extends ListPage<T>>
       const query = this.search.query();
       if (query && this.target().page !== 1) {
         this.forcedReason = 'refresh';
-        this.searchPos.set({ query, page: 1 });
+        this.searchPage.set(1);
         return;
       }
       if (!query && this.listPage() !== 1) {
@@ -367,7 +367,10 @@ export class ListPageController<T extends { id: string }, R extends ListPage<T>>
   private announceStart(target: Target, reason: ListReason): void {
     const many = this.cfg.noun.many;
     // Перезапрос после операции молчит: об успехе говорит snackbar.
-    if (reason === 'refresh') return;
+    if (reason === 'refresh') {
+      this.statusMessage.set('');
+      return;
+    }
     if (reason === 'sort') this.statusMessage.set(`Sorting ${many}`);
     else this.statusMessage.set(target.query ? `Searching ${many}` : `Loading ${many}`);
   }
@@ -387,7 +390,7 @@ export class ListPageController<T extends { id: string }, R extends ListPage<T>>
     if (response.page !== target.page) {
       // API отдал другую страницу (запрошенной уже нет): цель исправляем без нового запроса.
       this.satisfied = { ...target, page: response.page };
-      if (target.query) this.searchPos.set({ query: target.query, page: response.page });
+      if (target.query) this.searchPage.set(response.page);
       else this.listPage.set(response.page);
     }
     if (!target.query) {
@@ -396,11 +399,8 @@ export class ListPageController<T extends { id: string }, R extends ListPage<T>>
       if (this.urlParam !== expected) this.navigate(expected, true);
     }
 
-    // Перезапрос после операции итог не объявляет; исключение — прежняя ошибка или пустой
-    // регион: прежний текст уже неверен.
-    const current = this.statusMessage();
-    const quiet = reason === 'refresh' && current !== '' && !current.startsWith('Could not');
-    if (!quiet) this.statusMessage.set(this.successText(response, target.query));
+    // Перезапрос после операции итог не объявляет: регион очищен с его уходом и пуст.
+    if (reason !== 'refresh') this.statusMessage.set(this.successText(response, target.query));
 
     const intent = this.intent;
     const plan = this.plan;

@@ -1,15 +1,15 @@
 <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4 min-h-11 md:min-h-10">
   <p class="m-0 text-sm text-text-secondary tabular-nums">{{ countText() }}</p>
   @if (sortable()) {
-    <div class="ml-auto flex items-center gap-2">
+    <div class="ml-auto flex min-w-0 max-w-full items-center gap-2">
       <label for="sort-order" class="text-sm text-text-secondary whitespace-nowrap">Sort by</label>
-      <div class="relative">
+      <div class="relative min-w-0">
         <select
           #select
           id="sort-order"
           name="sort"
           (change)="onChange($event)"
-          class="block h-11 md:h-10 rounded-lg bg-bg-main border border-text-muted text-base text-text-primary pl-3 pr-9 appearance-none cursor-pointer focus:border-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700"
+          class="block max-w-full h-11 md:h-10 rounded-lg bg-bg-main border border-text-muted text-base text-text-primary pl-3 pr-9 appearance-none cursor-pointer focus:border-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700"
         >
           <option value="newest" [selected]="order() === 'newest'">Newest first</option>
           <option value="title-asc" [selected]="order() === 'title-asc'">A–Z</option>

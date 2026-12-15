@@ -369,6 +369,19 @@ export function defineListPageSuite(kind: Kind): void {
         expect(history.length).toBeGreaterThan(0);
       });
 
+      it('повтор того же поиска после очистки открывает первую страницу найденного', async () => {
+        await h.load(range(1, 12), { total: 100 });
+        await h.applySearch('word 1');
+        await h.reply(h.get({ page: 1, q: 'word 1' }), range(1, 12), { total: 30 });
+        await h.click(h.pageButton(2));
+        await h.reply(h.get({ page: 2, q: 'word 1' }), range(13, 12), { page: 2, total: 30 });
+        h.search.clear();
+        await h.settle();
+        await h.reply(h.get({ page: 1, q: null }), range(1, 12), { total: 100 });
+        await h.applySearch('word 1');
+        await h.reply(h.get({ page: 1, q: 'word 1' }), range(1, 12), { total: 30 });
+      });
+
       it('очистка шлёт GET страницы из адреса', async () => {
         await h.load(range(25, 12), { page: 3, total: 100 }, url('?page=3'));
         await h.applySearch('pass');
@@ -928,20 +941,19 @@ export function defineListPageSuite(kind: Kind): void {
         expect(h.status).toBe(`No ${kind.many} yet`);
       });
 
-      it('перезапрос после добавления, правки и удаления молчит: ни «Loading», ни нового итога, даже при спиннере', async () => {
+      it('перезапрос после операции: регион очищается с уходом запроса и остаётся пустым, даже при спиннере и после ответа', async () => {
         await h.load([1, 2, 3], { total: 3 });
-        const before = h.status;
         vi.useFakeTimers(FAKE_TIMERS);
         await h.click(h.q<HTMLButtonElement>(`button[aria-label="${kind.deleteLabel(2)}"]`)!);
         h.http.expectOne((r) => r.method === 'DELETE').flush({ success: true });
         await h.settle();
-        expect(h.status).toBe(before);
+        expect(h.status).toBe('');
         await vi.advanceTimersByTimeAsync(200);
         await h.settle();
         expect(h.q('mat-spinner')).not.toBeNull();
-        expect(h.status).toBe(before);
+        expect(h.status).toBe('');
         await h.reply(h.get(), [1, 3], { total: 2 });
-        expect(h.status).toBe(before);
+        expect(h.status).toBe('');
       });
 
       it('ошибка перезапроса после операции объявляется', async () => {
