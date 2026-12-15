@@ -16,7 +16,7 @@
   кодируется. Раздел UI в спеке фичи ссылается на паттерны отсюда, а не переписывает их.
 - UI-правила, уже записанные в спеках (`docs/specs/app-shell.md`, `docs/specs/auth.md`),
   здесь обобщены в паттерны и не дублируются; при расхождении источник правды — спека.
-- Пометка «(план)» — паттерн или значение описаны по спеке, ещё не свёрстаны (сейчас таких нет); источник — указанная спека.
+- Пометка «(план)» — паттерн или значение описаны по спеке, ещё не свёрстаны; источник — указанная спека. Сейчас: п. 10.19–10.20 и правки п. 9, 10.4, 10.10, 10.11, 10.14, 11, 12.16 по `lists.md`; пометку снимает координатор, когда код готов.
 - Референс `gravis.png` дал только палитру, сетку layout и стиль карточек
   (`docs/specs/app-shell.md:19`). Это дашборд «All In One»; страниц портала в нём нет.
 
@@ -165,6 +165,7 @@ sentence case (раздел 11).
 | Main-layout | `flex h-screen`: sidebar `w-60` (на `md+` статичный) + колонка `flex-1 overflow-hidden` (header + main) | `main-layout.html:1-5`, `sidebar.html:12` |
 | Header | `px-4 md:px-6 py-4`, `flex justify-between`; высота 65 px (десктоп) / 61 px (320 px, замер) | `header.html:2` |
 | Шапка страницы списка | `flex flex-wrap items-center justify-between gap-3 mb-6`: H1 слева, кнопки справа; кнопки в `flex flex-wrap gap-3` | `category.html:1`, `cards.html:1-3` |
+| Порядок блоков страницы списка (план) | шапка → `Results for "…"` (< 768 px, при запросе) → строка числа и порядка (п. 10.19, `mb-4`) → live-регион → `#results` → переключатель страниц (п. 10.20, `mt-6`); строка и переключатель вне `#results` | `lists.md` |
 | Список категорий | `ul.grid gap-3`; строка `px-5 py-4`, `gap-3` | `category.html:82,89` |
 | Сетка карточек | `grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4`; карточка `p-5` | `cards.html:103,106` |
 | Auth-карточка | padding 30 px (< 640 px — 22 px) + рамка 2 px; зазор между полями дают subscript-области (20 px); последнее поле перед кнопкой или ссылкой — `subscriptSizing="dynamic"` со своим отступом (до кнопки 20 px, до ссылки 12 px): при `fixed` текст ошибки упирается в соседний элемент; подзаголовок → форма 28 px | `auth-card.scss` |
@@ -205,6 +206,7 @@ sentence case (раздел 11).
 | Конфетти | 2 с `ease-out`, 8×8 px | `display: none` | `play-dialog.scss:112-139,150-152` |
 | `transition-colors` на hover (кнопки, строки, пункты) | Tailwind по умолчанию | не отключается | `category.html:10,89`, `sidebar.html:75` |
 | Material (диалог, меню, snackbar, ripple, тултип) | встроенные | на стороне Material | — |
+| Прокрутка `main` к началу списка после клика по странице (п. 10.20) (план) | мгновенная (`scrollTo({ top: 0 })`, без `smooth`) | движения нет | `lists.md` |
 
 Таймеры: snackbar успеха 5 с, ошибка — без автозакрытия (`notify.ts:4,14-21`); тултип Play —
 показ/скрытие с задержкой 1000 мс (`cards.ts:38`). Автоанимаций при загрузке страницы нет.
@@ -221,6 +223,7 @@ sentence case (раздел 11).
 | Заголовок страницы | auth: `<h1 tabindex="-1">` в `app-auth-card`, описан номером шага (`aria-describedby`); списки: `<h1>` в шапке страницы; у каждого маршрута `title` «… – Gravis» | `login.html:4`, `app.routes.ts:21,27,33,40,55,60` |
 | Невалидная отправка | все поля touched, фокус на первое `input/select/textarea.ng-invalid` формы | `form-focus.ts:4-8` |
 | Фокус после удаления строки | на соседа (следующая, иначе предыдущая) | `list-focus.ts:4-8` |
+| Фокус после страницы и операции (план) | после клика по странице — на `#results`, прокрутка `main` в начало; после удаления — на запись, занявшую место удалённой; спиннер не оставляет фокус в `body`; правила и условия «не красть фокус» — `lists.md`, «Фокус и прокрутка». Было → станет: соседа выбирали до перезапроса, теперь индекс на новой странице | `lists.md` |
 | Retry | фокус на контейнер результата `#results` (`tabindex="-1"`, `outline-none`) | `category.html:44-46` |
 | Диалоги | `aria-modal="true"` по умолчанию; confirm — `role="alertdialog"` + `ariaDescribedBy`; `disableClose` на время сохранения; Play возвращает фокус на кнопку Play (`restoreFocus`) | `dialog-providers.ts:7,14-17`, `confirm-dialog.ts:19-20`, `add-category-dialog.ts:100,112`, `cards.ts:251` |
 | Drawer | `cdkTrapFocus`, `inert` на фоне, `aria-expanded`/`aria-controls` у гамбургера, закрытый — `visibility: hidden` | `sidebar.html:11`, `main-layout.html:5`, `header.html:10-11` |
@@ -228,7 +231,7 @@ sentence case (раздел 11).
 | Accessible names | иконка-кнопка — `aria-label` с объектом: «Edit category {name}», «Delete card {title}», «Toggle navigation menu», «Close menu»; аватар — «Account menu for {fullName} ({email})»; декор — `aria-hidden` | `category.html:106,115`, `cards.html:123,132`, `header.html:13`, `sidebar.html:41` |
 | Счётчик символов | визуальное «6/100» `aria-hidden`, рядом `sr-only` «6 of 100 characters» | `add-category-dialog.html:18-21` |
 | Заглушки | колокольчик — `aria-hidden`, вне Tab | `header.html:67` |
-| Disabled | кнопки действия формы — `disabledInteractive`; Play-кнопка — `aria-disabled` + тултип; Add Category/Card — нативный `disabled` на время загрузки | `login.html:63-64`, `cards.html:8`, `category.html:8` |
+| Disabled | кнопки действия формы — `disabledInteractive`; Play-кнопка — `aria-disabled` + тултип; стрелки переключателя на краю — `aria-disabled` (п. 10.20, план). Add Category/Card (план): всегда доступны, нативный `disabled` на время загрузки убирается (было → станет: ответ загрузки больше не затирает добавленное) | `login.html:63-64`, `cards.html:8`, `category.html:8`, `lists.md` |
 | Зоны нажатия | Material-кнопки 40 px; icon-кнопки header/sidebar 36×36 (`w-9 h-9`); строка категории — вся строка (stretched link) | `header.html:12`, `category.html:91-96` |
 | Reduced motion | см. раздел 8 | — |
 
@@ -300,7 +303,7 @@ account yet? Create one»). У полей паролей — кнопка пок
 | Secondary | `mat-button` (текстовая) | `add-category-dialog.html:35` |
 | Ссылка в тексте (auth) | `<a routerLink>`: `primary-500`, 500, подчёркнута всегда | `login.html` |
 | Деструктивная | `mat-flat-button` + класс `.confirm-delete` (токены кнопки, `error-700`) | `confirm-dialog.html:11`, `.scss:4-9` |
-| Primary в шапке страницы | Tailwind: `px-4 py-2.5 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium shadow-sm` + иконка 16 px; `disabled:opacity-50 disabled:cursor-not-allowed` | `category.html:5-16` |
+| Primary в шапке страницы | Tailwind: `px-4 py-2.5 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium shadow-sm` + иконка 16 px; `disabled:opacity-50 disabled:cursor-not-allowed` ((план) у Add Category/Card `disabled` больше не используется) | `category.html:5-16` |
 | Accent в шапке страницы | то же на `bg-accent-500 text-text-primary`, hover `accent-400` | `cards.html:4-18` |
 | Icon-кнопка в строке | `mat-icon-button`, `!text-text-muted`, hover `!text-primary-500` (edit) / `!text-danger-500` (delete) | `category.html:103-120` |
 | Retry | `mat-flat-button color="primary"` | `category.html:64` |
@@ -408,6 +411,7 @@ Material (своих стилей нет, успех и ошибка визуа�
 
 ### 10.10 Список и сетка
 
+- На странице списка 12 записей (`limit` по умолчанию), под списком — переключатель (п. 10.20), над ним — строка числа и порядка (п. 10.19) (план).
 - **Список категорий** (`category.html:82-123`): `<ul role="list" class="grid gap-3 list-none
   p-0 m-0">`; строка `li.relative.flex.items-center.gap-3 bg-bg-card rounded-xl shadow-sm
   border border-gray-200 px-5 py-4 hover:border-primary-300`: ссылка-«растянутая» (`::after`
@@ -435,11 +439,18 @@ Material (своих стилей нет, успех и ошибка визуа�
 | empty | та же плашка, только текст с призывом к действию | `No categories yet. Click "Add Category" to create one.` |
 | loaded | список / сетка | — |
 
-Пока `loading` или `error`, кнопки Add блокируются (`[disabled]`); Play недоступна, пока
-карточек меньше 10 (`MIN_CARDS_TO_PLAY`), причина — в тултипе «Add at least 10 cards to play»
-(`cards.ts:36,39`, `cards.html:8-10`). Текст `statusMessage` для скринридера:
-«Loading cards», «Could not load cards», «No cards yet», «N cards loaded»
-(`cards.ts:92-108`). Страница с формой (auth) в этом паттерне не участвует.
+Пока `loading` или `error`, кнопки Add блокируются (`[disabled]`) — **(план) отменено**: Add Category и
+Add Card доступны всегда, ответ загрузки больше не затирает запись (см. `lists.md`). Play недоступна, пока
+карточек меньше 10 (`MIN_CARDS_TO_PLAY`; (план) считается по `totalAll` ответа), причина — в тултипе
+«Add at least 10 cards to play» (`cards.ts:36,39`, `cards.html:8-10`). Текст `statusMessage` для скринридера:
+«Loading cards», «Could not load cards», «No cards yet», «N cards loaded» (`cards.ts:92-108`).
+
+**(план) Страницы.** Строка числа и порядка и переключатель стоят вне `#results` и переживают
+состояния: `loading` с прежним списком до 200 мс, затем спиннер (как в поиске), строка и переключатель
+остаются на месте, `<select>` не блокируется. Первая загрузка — спиннер сразу, без строки и переключателя.
+В `statusMessage` число — общее `total`, при нескольких страницах `N cards loaded, page 3 of 9`; смена
+страницы и очистка поиска — «Loading cards», смена порядка — «Sorting cards»; перезапрос после
+добавления, правки и удаления ничего не объявляет, кроме ошибки. Таблица состояний — `lists.md`. Страница с формой (auth) в этом паттерне не участвует.
 
 ### 10.12 Header
 
@@ -467,7 +478,10 @@ drawer с затемнением (раздел 8-9), `md+` — статичны�
 Диалог `mat-dialog` с 3D-флип-карточкой (3:1, рамка 2 px `primary-200`), режимами флип/квиз,
 результатами со строками `bg-green-50`/`bg-red-50`, конфетти. Полная спека — `play-mode.md`;
 токены и анимации — разделы 3, 5, 8. Особенность: `mat-dialog-actions` с `justify-between` —
-«Close» слева, навигация справа (`play-dialog.html:165-194`).
+«Close» слева, навигация справа (`play-dialog.html:165-194`). (План) Окно открывается сразу после выбора
+режима и само грузит все карточки: тело — спиннер 40 px и `Loading cards…` (через 200 мс), текст ошибки
+с «Retry» справа в actions, сообщение «мало карточек»; тело `min-h-60`, окно не прыгает. `play-mode.md`,
+«Загрузка набора».
 
 ### 10.15 «Back» и номер шага
 
@@ -521,6 +535,31 @@ drawer (< 768 px, справа кнопка Search 44×44, иконка без �
 `Results for "{query}"` + `mat-button` «Clear»; результат без совпадений — плашка п. 10.11 с
 `No … match "{query}"`. Фокус и live-регион — в спеке поиска.
 
+### 10.19 Строка числа и порядка (план)
+
+**Когда:** над списком с порядком и страницами (`/category`, `/category/:id/cards`; `lists.md`, раздел UI).
+**Состав:** `flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4 min-h-11 md:min-h-10`. Слева число
+(`text-sm text-text-secondary tabular-nums`: `57 cards`, `1 category`; при поиске `7 found`), справа
+`<label for>` «Sort by» (`text-sm text-text-secondary`) и нативный `<select>` «Newest first» / «A–Z» / «Z–A».
+Выбор — как поле поиска (п. 10.18): `h-11 md:h-10 rounded-lg bg-bg-main border border-text-muted text-base
+text-text-primary pl-3 pr-9 appearance-none`, шеврон-`svg` 16 px `text-text-muted` поверх, фокус — кольцо
+`primary-700` (п. 9). Строки нет, пока `total` не приходил или он 0; выбора нет при `total` < 2; `<select>`
+не блокируется и не удаляется во время загрузки — фокус на нём переживает смену порядка, высота строки
+постоянна. На 320 px строка с `1234 cards` и «Sort by» помещается (≈ 270 из 288 px), поэтому при поиске
+число короткое («N found»). Нового цвета, радиуса и тени нет.
+
+### 10.20 Переключатель страниц (план)
+
+**Когда:** под списком, если страниц больше одной. Не `MatPaginator`: свой компонент `Pager`. **Состав:**
+`<nav aria-label="Pagination">` и два ряда (CSS-переключение по `md`, 768 px). `md+`: `‹ номера ›` — `<button
+type="button">` `h-10 min-w-10 rounded-lg border`, номер «Page N», текущий — `aria-current="page"`,
+`bg-primary-500 text-white font-semibold` (5.70:1, как кнопки Add), остальные `bg-bg-card border-gray-200
+text-text-primary hover:bg-gray-100`. Номера — не более 7 слотов (`1 2 3 4 5 … 9`, `1 … 4 5 6 … 9`,
+`1 … 5 6 7 8 9`): ширина ряда не прыгает, многоточие (`aria-hidden`) скрывает минимум две страницы. Уже
+768 px: `‹ 3 of 9 ›`, стрелки 44×44. Стрелки на краю — `aria-disabled` (`opacity-50`, без hover), остаются в
+Tab. Кнопки, а не ссылки: при поиске страница в адрес не попадает. В `forced-colors` текущая страница —
+`Highlight`/`HighlightText`. Правила номеров, состояния и фокус — `lists.md`.
+
 ## 11. Тексты интерфейса
 
 | Что | Факт | Примеры |
@@ -537,6 +576,7 @@ drawer (< 768 px, справа кнопка Search 44×44, иконка без �
 | Snackbar ошибки | «Failed to delete {category|card}», «Verification expired, please confirm your email again» | `category.ts:182` |
 | Загрузка | «Loading {что}…» (с многоточием-символом) | «Loading cards…» |
 | Пусто | «No {что} yet. Click "{кнопка}" to create one.» | `category.html:70` |
+| Порядок и страницы (план) | «Sort by», «Newest first», «A–Z», «Z–A»; число `57 cards` / `1 category`, при поиске `7 found`; кнопки «Previous page», «Next page», «Page 3»; узкий ряд `3 of 9` | `lists.md` |
 | Поиск | «Searching {что}…», `No {что} match "{query}"`, «Couldn't search {что}. Check your connection and try again.», `Results for "{query}"` | `search.md` |
 | Ошибка загрузки | «Couldn't load {что}. Check your connection and try again.» | `category.html:57` |
 | Подтверждение удаления | `Are you sure you want to delete "{name}"?` | `cards.ts:201` |
@@ -600,8 +640,9 @@ again» — в ошибках диалогов). Обращение на «you/y
     состояний — sentence case. Один и тот же объект в цепочке: кнопка «Add Category» →
     snackbar «Category added successfully».
 16. Три способа disabled: `disabledInteractive` (кнопки форм, `login.html:63`), нативный
-    `disabled` (Add Category/Card на время загрузки, `category.html:8`), `aria-disabled` +
-    тултип (Play, `cards.html:8`); Check в Play — нативный `disabled`
+    `disabled` (Add Category/Card на время загрузки, `category.html:8`; (план) уйдёт — Add всегда
+    доступна, `lists.md`), `aria-disabled` + тултип (Play, `cards.html:8`) и стрелки переключателя
+    (план); Check в Play — нативный `disabled`
     (`play-dialog.html:176`), Back/Next — `disabledInteractive` (`:190-191`).
 17. Ошибки валидации: на auth — только после `touched`; в диалогах — сразу
     (`login.html:22` vs `add-category-dialog.html:8`).
