@@ -60,11 +60,12 @@ SPA для изучения слов карточками: категории �
     длина пароля в code points после NFC, матчер подтверждения; `countdown.ts` — отсчёт до метки
     времени;
   - `category.ts`, `cards.ts` — CRUD + состояние списков; `load-status.ts` — `LoadStatus`. Поиск
-    (`?q=`) хранится отдельно от полного списка (`search-state.ts`: `found`, свой статус, отмена прежнего GET, спиннер через 200 мс): Play,
-    `canPlay` и Add считаются по полному списку; `shown*` — то, что на экране;
+    (`?q=`) хранится отдельно от полного списка (`search-state.ts`: `found`, свой статус, спиннер через 200 мс): Play,
+    `canPlay` и Add считаются по полному списку; `shown*` — то, что на экране. Методы загрузки и поиска
+    возвращают холодный Observable: подписывается страница, прежний GET отменяет её `switchMap`;
   - `search.ts` — `SearchService`: применённый запрос (в памяти, после trim), область
     (`categories | cards`, от неё подпись поля) и `epoch` (вход на страницу сбрасывает запрос и
-    отменяет debounce поля); страницы передают запрос сервисам через `effect`;
+    отменяет debounce поля); страницы передают запрос сервисам через `toObservable`;
 - `src/environments/` — `apiBaseUrl` пустой: запросы относительные (`/api/...`), без CORS и `withCredentials`;
   prod-версия подменяется через `fileReplacements`.
 - `functions/api/[[path]].ts` — Cloudflare Pages Function, same-origin прокси `/api/*` в API
@@ -79,6 +80,9 @@ SPA для изучения слов карточками: категории �
 - Standalone-компоненты, отдельные `.html`/`.scss`, signals в шаблонах, `inject()`.
 - Загрузка списков — через `LoadStatus` (`idle | loading | loaded | error`): спиннер,
   повтор при ошибке и честное пустое состояние — разные случаи.
+- Асинхронность — RxJS по скиллу `portal-rxjs`: сервис возвращает Observable и сам не подписывается,
+  компонент собирает один `pipe` с `takeUntilDestroyed`, в `subscribe` — только синхронный финал.
+  Вложенные подписки, `await` и Promise поверх Observable не пропускает линт.
 - HTTP-вызовы — только в сервисах. Контракт API пока продублирован вручную: меняя
   типы, сверяйся с `../gravis-api/src/services/*.service.ts` и `src/middleware/validate.ts`.
 - Material — для диалогов, snackbar, меню, карточек; Tailwind — для раскладки.
@@ -116,8 +120,8 @@ Branch protection на GitHub не настроена, поэтому прави
 
 ## Агенты и скиллы
 
-- Код и тесты пишет субагент `portal-developer` (Sonnet 5.5, скиллы `angular-developer`
-  и `vitest`). Координатор ставит задачу, проверяет результат и ведёт git-флоу.
+- Код и тесты пишет субагент `portal-developer` (Sonnet 5.5, скиллы `angular-developer`,
+  `portal-rxjs` и `vitest`). Координатор ставит задачу, проверяет результат и ведёт git-флоу.
 - Дизайн до кода — субагент `ui-designer` (Sonnet 5.5, скиллы `frontend-design` и
   `better-accessibility`): на этапе спеки пишет раздел UI (макет, состояния, тексты, компоненты
   и токены, доступность) и ведёт `docs/design-system.md`; код не пишет. Вызывается, если нужен
@@ -131,7 +135,7 @@ Branch protection на GitHub не настроена, поэтому прави
   `web-design-guidelines` и `better-accessibility`): код не меняет, отдаёт находки с готовыми
   правками; вносит их `portal-developer`. Браузерные проверки — только против localhost,
   который поднял координатор.
-- Скиллы проекта лежат в `.claude/skills/`, версии — в `skills-lock.json`;
+- Скиллы проекта лежат в `.claude/skills/`; `portal-rxjs` — свой, правим его сами, у сторонних версии — в `skills-lock.json`;
   восстановить: `npx skills install`. Ставить новые — после проверки skillspector,
   `npx skills add <owner/repo> -s <skill> -p -a claude-code --copy`.
 - Визуальная проверка UI — Playwright MCP против `npm start` с локальным API;

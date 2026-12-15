@@ -8,22 +8,19 @@ description: RxJS rules for gravis-portal. Use when writing, changing or reviewi
 One asynchronous flow is **one pipeline**: a trigger, operators, one `subscribe` at the very end. RxJS
 carries everything that happens over time; signals hold state and feed templates.
 
-Where `angular-developer` disagrees, this skill wins. It recommends `httpResource` / `resource` for
-reads; this project reads through `HttpClient` + operators + `LoadStatus`, so there is one way to load
-data.
+Where `angular-developer` disagrees, this skill wins: it recommends `httpResource` / `resource` for reads,
+while this project has one way to load data, `HttpClient` + operators + `LoadStatus`.
 
 ## Who does what
 
 | Layer | Job |
 |---|---|
 | Service (`src/app/services/`) | Returns a cold `Observable`. Writes its own signals inside the pipe (`tap`, `catchError`). Leaves subscribing to the caller. |
-| Component | Owns the triggers, builds the pipeline, subscribes once, ends it with `takeUntilDestroyed`. |
+| Component | Owns the triggers (a `Subject` is only ever a trigger: `retryList$`, `submit$`), builds the pipeline, subscribes once, ends it with `takeUntilDestroyed`. |
 | `subscribe` callback | A **synchronous sink**: set a signal, show a snackbar, close a dialog, move focus. `router.navigate()` is fine as the last statement, when nothing waits for it. |
 
 Anything else that takes time (another request, a method returning an Observable, a dialog result, a
 timer, a Promise) belongs upstream, as the inner Observable of a flattening operator.
-
-Service state stays in `signal`s, so a `Subject` is only ever a trigger (`retry$`, `submit$`, `input$`).
 
 ## Pick the operator
 
@@ -50,12 +47,9 @@ Every pipeline in a component has it. Its position decides what leaving the page
 - **Write: right before the flattening operator.** Leaving the page stops new triggers, while the request
   already sent runs to completion and its inner `tap` still updates the store and shows the snackbar.
 
-Outside an injection context (`ngOnInit`, handlers) pass the ref: `takeUntilDestroyed(this.destroyRef)`.
-
 A write can outlive its component, so split its result: state that must be right either way (store,
 snackbar, last saved value) goes into the inner `tap` / `catchError`; the sink only touches the view and
 checks the component's `destroyed` flag first.
-
 Auth steps (`pages/auth/`) and logout keep `takeUntilDestroyed` last: their answer matters only while the
 page is open.
 
@@ -80,16 +74,17 @@ loadCards(id: string): Observable<CardsMap> {
 }
 
 // page
-merge(categoryId$, this.retry$.pipe(map(() => this.categoryId())))
-  .pipe(
-    switchMap((id) => this.cardsService.loadCards(id)),
-    takeUntilDestroyed(this.destroyRef),
-  )
-  .subscribe();
+merge(categoryId$, this.retryList$.pipe(map(() => this.categoryId()))).pipe(
+  switchMap((id) => this.cardsService.loadCards(id)),
+  takeUntilDestroyed(this.destroyRef),
+).subscribe();
 ```
 
-- `defer` makes `loading` start on subscribe, not when the method is called.
 - Retry needs its own `Subject`: `toObservable(signal)` stays silent when the value has not changed.
+- Independent reads (the list and its search) are separate pipelines, so one never cancels the other.
+- A guard such as "ignore Retry while a search is running" is a `filter` before `switchMap`; returning
+  `EMPTY` from inside it would cancel the running request.
+- State that means "in flight" is cleared in `finalize`: an unsubscribed request never reaches `tap`.
 
 ## Recipe: write from a form or dialog
 
@@ -124,16 +119,16 @@ this.dialog.open(ConfirmDialog, config).afterClosed().pipe(
 
 - `catchError` sits on the **inner** Observable. On the outer pipe the first failure ends the pipeline: the
   next submit, keystroke or Retry does nothing.
-- Every failure reaches the user: `LoadStatus` `error` + Retry for reads, snackbar or form text for writes.
-  `return EMPTY` follows that reaction, it does not replace it.
+- Every failure reaches the user before `return EMPTY`: `LoadStatus` `error` + Retry for reads, snackbar or
+  form text for writes.
 - Requests run once. Retrying is the user's button, so leave `retry` out.
 
 ## Promises
 
 An Observable stays an Observable. A Promise appears only where the platform API demands one:
 
-- Web Locks: `refresh()` and `changePassword()` in `auth.ts`, and `auth-lock.ts`. These use `firstValueFrom` /
-  `lastValueFrom` on purpose: unsubscribing must not abort a request that rotates the cookie.
+- Web Locks: `refresh()` and `changePassword()` in `auth.ts`, and `auth-lock.ts`. Unsubscribing there must
+  not abort a request that rotates the cookie.
 - `import()` in routes, `functions/` (no RxJS there), specs.
 
 The only subscription outside a component is `route-focus.ts`, an app-wide router listener. Both lists are
@@ -141,7 +136,9 @@ closed. If a task seems to need a new exception, keep to the rules and describe 
 
 ## Specs
 
-Vitest fake timers for time, `HttpTestingController` for requests. Cover what the operators promise:
+Vitest fake timers for time, `HttpTestingController` for requests. RxJS `timer` and `debounceTime` run on
+`setInterval`, so a `toFake` list must include `setInterval` / `clearInterval`. Cover what the operators
+promise:
 
 - read: a newer trigger cancels the older request (`req.cancelled` is `true`), and so does `fixture.destroy()`;
 - write: after `fixture.destroy()` `req.cancelled` is `false`, and flushing it still updates the store;
@@ -149,5 +146,6 @@ Vitest fake timers for time, `HttpTestingController` for requests. Cover what th
 
 ## Before you hand over
 
-Go through every `.subscribe(` in your diff and confirm all four: it is in a component, its callback is a
-synchronous sink, `takeUntilDestroyed` is in the right position, the inner request has `catchError`.
+ESLint catches nested subscribes, Promises, `subscribe` in services and a missing `takeUntilDestroyed`.
+Check by eye, for every `.subscribe(` in your diff, what it cannot see: the callback is a synchronous sink,
+`takeUntilDestroyed` is in the right position, the inner request has `catchError`.
