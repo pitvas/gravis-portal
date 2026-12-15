@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
   computed,
   inject,
@@ -14,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { Subject, catchError, exhaustMap, of } from 'rxjs';
 import { AuthService } from '../../services/auth';
 import { SearchField } from '../search-field/search-field';
 
@@ -28,7 +28,7 @@ const APP_NAME = 'Gravis';
 })
 export class Header {
   private readonly auth = inject(AuthService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly logout$ = new Subject<void>();
 
   // Кнопку-гамбургер показываем только там, где есть сайдбар (MainLayout).
   readonly showMenuButton = input(false);
@@ -75,6 +75,22 @@ export class Header {
 
   readonly isLoggingOut = signal(false);
 
+  constructor() {
+    // Выход — запись: `takeUntilDestroyed` стоит перед `exhaustMap`, поэтому уничтожение Header
+    // гасит только новые клики, а уже отправленный POST /logout доходит до конца. Иначе (например,
+    // когда interceptor при неудачном refresh сам увёл на /auth/login) запрос оборвался бы, cookie
+    // пережила бы «выход», и тихий /refresh при следующем старте молча вернул бы сессию.
+    // Ошибку игнорируем: локальная сессия уже очищена в AuthService.logout(), результат тот же.
+    this.logout$
+      .pipe(
+        takeUntilDestroyed(),
+        exhaustMap(() => this.auth.logout().pipe(catchError(() => of(null)))),
+      )
+      // Редирект и после уничтожения Header: полная перезагрузка сбрасывает in-memory сторы
+      // прежнего пользователя, а после «Sign out» человек в любом случае должен оказаться на логине.
+      .subscribe(() => this.redirectToLogin());
+  }
+
   // После закрытия drawer фокус возвращается на гамбургер, который его открыл.
   focusMenuButton(): void {
     this.menuButton()?.nativeElement.focus();
@@ -99,18 +115,7 @@ export class Header {
   onLogout(): void {
     if (this.isLoggingOut()) return;
     this.isLoggingOut.set(true);
-
-    // Ждём ответ сервера: он отзывает refresh-цепочку и гасит cookie. Уходить
-    // со страницы раньше нельзя — браузер оборвёт запрос, cookie переживёт
-    // «выход», и тихий /refresh при следующем старте молча вернёт сессию.
-    // Ошибку игнорируем: локальная сессия уже очищена в AuthService.logout().
-    this.auth
-      .logout()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => this.redirectToLogin(),
-        error: () => this.redirectToLogin(),
-      });
+    this.logout$.next();
   }
 
   // Навигацию делает interceptor только при 401; здесь — явный logout, поэтому

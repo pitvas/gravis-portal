@@ -50,8 +50,8 @@ Every pipeline in a component has it. Its position decides what leaving the page
 A write can outlive its component, so split its result: state that must be right either way (store,
 snackbar, last saved value) goes into the inner `tap` / `catchError`; the sink only touches the view and
 checks the component's `destroyed` flag first.
-Auth steps (`pages/auth/`) and logout keep `takeUntilDestroyed` last: their answer matters only while the
-page is open.
+Auth steps (`pages/auth/`) keep `takeUntilDestroyed` last: a late answer would sign the user in and navigate
+away from the page they have moved to. Sign-out is an ordinary write: it runs to completion and reloads.
 
 ## Recipe: read
 
