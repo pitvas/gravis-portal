@@ -2,3 +2,36 @@
   display: block;
   width: 100%;
 }
+
+// Цифры кода крупнее и разрежены: на метку (у неё свои переменные) это не влияет.
+.code-field {
+  --mat-form-field-container-text-size: 24px;
+  --mat-form-field-container-text-line-height: 24px;
+  --mat-form-field-container-text-weight: 500;
+  --mat-form-field-container-text-tracking: 0.35em;
+  // Метка в поднятом виде считается от размера текста поля (0.75 × 24px): возвращаем 12px.
+  --mat-form-field-outlined-label-text-populated-size: 16px;
+  --mat-form-field-outlined-label-text-tracking: normal;
+
+  // Высота явная: у input своя строка (~28px при 24px шрифте), и поле было бы выше остальных.
+  input {
+    height: 24px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// Ширина не должна прыгать при смене «Resend code» / «Sending…» / «Resend in 0:42»,
+// поэтому минимум, а не по содержимому. Утилиты Tailwind проигрывают безслойным стилям
+// Material, так что min-width задаём здесь.
+.resend {
+  // Padding 16px: самая широкая подпись («Resend in 1:00») помещается в min-width.
+  min-width: 150px;
+  flex: none;
+  --mat-button-outlined-horizontal-padding: 16px;
+
+  @media (max-width: 639.98px) {
+    min-width: 126px;
+    --mat-button-outlined-horizontal-padding: 10px;
+    --mat-button-outlined-label-text-size: 15px;
+  }
+}

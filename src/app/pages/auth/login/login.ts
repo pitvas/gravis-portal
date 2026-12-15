@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
+import { AuthCard } from '../../../components/auth-card/auth-card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
@@ -28,7 +28,7 @@ import { PasswordToggle } from '../../../components/password-toggle/password-tog
   imports: [
     ReactiveFormsModule,
     RouterLink,
-    MatCardModule,
+    AuthCard,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,

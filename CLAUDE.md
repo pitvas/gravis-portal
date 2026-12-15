@@ -31,8 +31,9 @@ SPA для изучения слов карточками: категории �
     `data: { flow: 'register' | 'reset' }` маршрута; guard-ы читают тот же `data.flow`.
   - `/` (`MainLayout`, `authGuard`): `category`, `category/:id/cards`.
 - `src/app/pages/` — страницы; `src/app/components/` — layout-ы, диалоги
-  (add-card, add-category, confirm, play, change-password) и `password-toggle` (кнопка показа пароля
-  для `mat-form-field`). Диалог смены пароля открывает `MainLayout` по событию пункта «Change password»
+  (add-card, add-category, confirm, play, change-password), `auth-card` (карточка шага `/auth/*`:
+  «Back», номер шага, заголовок, вид кнопок) и `password-toggle` (кнопка показа пароля для
+  `mat-form-field`). Диалог смены пароля открывает `MainLayout` по событию пункта «Change password»
   из `Header` (тот общий с `AuthLayout`, импортировать диалог в него нельзя: код попал бы на страницы
   входа); `restoreFocus` — кнопка-аватар, которую Header отдаёт в событии.
 - `src/app/services/` — HTTP и состояние на signals:
@@ -116,7 +117,10 @@ Branch protection на GitHub не настроена, поэтому прави
   и токены, доступность) и ведёт `docs/design-system.md`; код не пишет. Вызывается, если нужен
   экран, диалог или компонент без паттерна в `design-system.md`, или при явной визуальной
   правке; правки только поведения и переиспользование готового паттерна — без него.
-  `design-system.md` для него — brief: новые шрифты, цвета и формы он не вводит.
+  `design-system.md` для него — brief: новые шрифты, цвета и формы он не вводит. Исключение —
+  пользователь прямо просит изменить внешний вид: координатор пишет в задаче «визуальная
+  переделка» и называет экраны, тогда агент меняет и стиль, с пометкой «(план)» в `design-system.md`;
+  координатор снимает её, когда код готов.
 - Ревью UI/UX и доступности — субагент `ui-reviewer` (Sonnet 5.5, скиллы
   `web-design-guidelines` и `better-accessibility`): код не меняет, отдаёт находки с готовыми
   правками; вносит их `portal-developer`. Браузерные проверки — только против localhost,

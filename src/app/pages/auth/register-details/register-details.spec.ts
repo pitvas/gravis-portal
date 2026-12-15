@@ -71,7 +71,7 @@ describe('RegisterDetails', () => {
   const confirmInput = () =>
     fixture.nativeElement.querySelector('input[name="confirmPassword"]') as HTMLInputElement;
 
-  describe('Finish disabled, пока форма невалидна', () => {
+  describe('«Create account» disabled, пока форма невалидна', () => {
     it('валидная форма — кнопка активна', () => {
       create();
       expect(component.form.valid).toBe(true);
@@ -180,7 +180,7 @@ describe('RegisterDetails', () => {
       for (const n of ['firstName', 'lastName', 'password', 'confirmPassword']) {
         expect(fixture.nativeElement.querySelector(`input[name="${n}"]`)).toBeTruthy();
       }
-      expect(fixture.nativeElement.querySelector('mat-card-title h1')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('app-auth-card h1')).toBeTruthy();
     });
   });
 
@@ -305,7 +305,7 @@ describe('RegisterDetails', () => {
       expect(finishButton().getAttribute('aria-disabled')).toBe('true');
     });
 
-    it('128 символов проходят, 129 — «Max 128 characters», Finish заблокирована', () => {
+    it('128 символов проходят, 129 — «Max 128 characters», «Create account» заблокирована', () => {
       create({ ...VALID, password: '👍'.repeat(128), confirmPassword: '👍'.repeat(128) });
       expect(finishButton().getAttribute('aria-disabled')).toBeNull();
 
@@ -327,12 +327,15 @@ describe('RegisterDetails', () => {
   });
 
   describe('имена из одних пробелов', () => {
-    it.each(['firstName', 'lastName'] as const)('%s из пробелов блокирует Finish', (field) => {
-      create({ ...VALID, [field]: '   ' });
-      expect(finishButton().getAttribute('aria-disabled')).toBe('true');
-      component.onFinish();
-      httpMock.expectNone(REGISTER);
-    });
+    it.each(['firstName', 'lastName'] as const)(
+      '%s из пробелов блокирует «Create account»',
+      (field) => {
+        create({ ...VALID, [field]: '   ' });
+        expect(finishButton().getAttribute('aria-disabled')).toBe('true');
+        component.onFinish();
+        httpMock.expectNone(REGISTER);
+      },
+    );
   });
 
   describe('показ пароля и подсказка', () => {
@@ -464,9 +467,7 @@ describe('RegisterDetails', () => {
 
   describe('«Back»', () => {
     const backButton = () =>
-      fixture.nativeElement.querySelector(
-        'mat-card-actions button[mat-button]',
-      ) as HTMLButtonElement;
+      fixture.nativeElement.querySelector('.nav button[mat-button]') as HTMLButtonElement;
 
     it('ведёт на /auth/register/email, подтверждение сброшено, адрес сохранён для поля email', () => {
       create();
@@ -478,14 +479,14 @@ describe('RegisterDetails', () => {
       expect(flows.register.draft()).toBe('x@y.co');
     });
 
-    it('кнопка type="button" слева, Finish справа; подтверждение не затрагивает сброс', () => {
+    it('кнопка type="button" в карточке, шаг 3 из 3, «Create account» на всю ширину; подтверждение не затрагивает сброс', () => {
       flows.reset.token.set('rt');
       create();
       expect(backButton().getAttribute('type')).toBe('button');
-      expect(finishButton().classList.contains('ms-auto')).toBe(true);
-      expect(fixture.nativeElement.querySelector('mat-card-actions').firstElementChild).toBe(
-        backButton(),
-      );
+      expect(finishButton().classList.contains('w-full')).toBe(true);
+      expect(visibleText(finishButton())).toBe('Create account');
+      expect(fixture.nativeElement.querySelector('.nav').contains(backButton())).toBe(true);
+      expect(visibleText(fixture.nativeElement.querySelector('.step'))).toBe('Step 3 of 3');
       backButton().click();
       expect(flows.reset.token()).toBe('rt');
     });

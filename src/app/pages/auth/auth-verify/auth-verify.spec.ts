@@ -65,9 +65,8 @@ describe.each<Flow>(['register', 'reset'])('AuthVerify (flow: %s)', (flow) => {
   const input = () => root().querySelector('input') as HTMLInputElement;
   const form = () => root().querySelector('form') as HTMLFormElement;
   const next = () => root().querySelector('button[mat-flat-button]') as HTMLButtonElement;
-  const back = () =>
-    root().querySelector('mat-card-actions button[mat-button]') as HTMLButtonElement;
-  const resend = () => root().querySelector('div.justify-end button') as HTMLButtonElement;
+  const back = () => root().querySelector('.nav button[mat-button]') as HTMLButtonElement;
+  const resend = () => root().querySelector('button[mat-stroked-button]') as HTMLButtonElement;
   const alertText = () => visibleText(root().querySelector('[role="alert"]'));
   const status = () => root().querySelector('[role="status"]') as HTMLElement;
   const state = () => flows.state(flow);
@@ -115,24 +114,24 @@ describe.each<Flow>(['register', 'reset'])('AuthVerify (flow: %s)', (flow) => {
 
   it('тексты шага по флоу, длина кода и placeholder', () => {
     create();
-    expect(visibleText(root().querySelector('mat-card-title h1'))).toBe(c.h1);
-    expect(visibleText(root().querySelector('mat-card-subtitle'))).toBe(c.subtitle);
+    expect(visibleText(root().querySelector('app-auth-card h1'))).toBe(c.h1);
+    expect(visibleText(root().querySelector('app-auth-card .subtitle'))).toBe(c.subtitle);
     expect(input().getAttribute('placeholder')).toBe(c.placeholder);
     expect(input().getAttribute('maxlength')).toBe(String(c.length));
     expect(input().getAttribute('name')).toBe('code');
     expect(input().getAttribute('autocapitalize')).toBe('none');
     expect(input().getAttribute('spellcheck')).toBe('false');
-    expect(visibleText(next())).toBe('Next');
+    expect(visibleText(next())).toBe('Verify');
   });
 
   it('длинный адрес в подзаголовке переносится (overflow-wrap:anywhere)', () => {
     create();
-    expect(root().querySelector('mat-card-subtitle span')?.className).toContain(
+    expect(root().querySelector('app-auth-card .subtitle span span')?.className).toContain(
       '[overflow-wrap:anywhere]',
     );
   });
 
-  describe('валидация кода: Next aria-disabled, пока код неполный', () => {
+  describe('валидация кода: Verify aria-disabled, пока код неполный', () => {
     it.each(['', '1', 'abcdefgh', '12 45 78', 'x'.repeat(8)])('«%s»', (v) => {
       create();
       typeInto(input(), v);
@@ -225,7 +224,7 @@ describe.each<Flow>(['register', 'reset'])('AuthVerify (flow: %s)', (flow) => {
       expect(input().getAttribute('aria-invalid')).toBe('false');
     });
 
-    it('attempts_exceeded: текст про новый код, фокус в поле, Next не заблокирована', () => {
+    it('attempts_exceeded: текст про новый код, фокус в поле, Verify не заблокирована', () => {
       create();
       submitCode();
       httpMock.expectOne(c.verify).flush({ verified: false, reason: 'attempts_exceeded' });
@@ -270,7 +269,7 @@ describe.each<Flow>(['register', 'reset'])('AuthVerify (flow: %s)', (flow) => {
       expect(alertText()).toBe('Too many requests. Try again in 10 min.');
     });
 
-    it('двойная отправка — один запрос; Next, Back и Resend aria-disabled, фокус на Next', () => {
+    it('двойная отправка — один запрос; Verify, Back и Resend aria-disabled, фокус на Verify', () => {
       create();
       typeInto(input(), code);
       next().focus();
@@ -305,11 +304,11 @@ describe.each<Flow>(['register', 'reset'])('AuthVerify (flow: %s)', (flow) => {
       expect(state().email()).toBe('x@y.co');
     });
 
-    it('кнопка type="button" слева, Next справа; Enter в поле её не нажимает', () => {
+    it('кнопка type="button" в карточке, шаг 2 из 3; Enter в поле её не нажимает', () => {
       create();
       expect(back().getAttribute('type')).toBe('button');
-      expect(next().classList.contains('ms-auto')).toBe(true);
-      expect(root().querySelector('mat-card-actions')!.firstElementChild).toBe(back());
+      expect(root().querySelector('app-auth-card .nav')!.contains(back())).toBe(true);
+      expect(visibleText(root().querySelector('app-auth-card .step'))).toBe('Step 2 of 3');
       typeInto(input(), code);
       form().dispatchEvent(new Event('submit'));
       expect(navigate).not.toHaveBeenCalled();
@@ -454,11 +453,18 @@ describe.each<Flow>(['register', 'reset'])('AuthVerify (flow: %s)', (flow) => {
   describe('«Resend code»: отправка', () => {
     beforeEach(() => state().cooldownUntil.set(0));
 
-    it('готова: обычная кнопка «Resend code», в обёртке под полем справа', () => {
+    it('Resend стоит непосредственно перед Verify в одном ряду', () => {
+      create();
+      expect(resend().nextElementSibling).toBe(next());
+      expect(resend().parentElement).toBe(next().parentElement);
+      expect(resend().getAttribute('type')).toBe('button');
+      expect(next().getAttribute('type')).toBe('submit');
+    });
+
+    it('готова: обычная кнопка «Resend code»', () => {
       create();
       expect(visibleLabel(resend())).toBe('Resend code');
       expect(resend().getAttribute('aria-disabled')).toBeNull();
-      expect(resend().parentElement?.className).toContain('justify-end');
     });
 
     it('клик: «Sending…», aria-disabled, имя то же, фокус на кнопке', () => {
@@ -577,7 +583,7 @@ describe.each<Flow>(['register', 'reset'])('AuthVerify (flow: %s)', (flow) => {
       expect(regions).toHaveLength(1);
       expect(regions[0].classList.contains('sr-only')).toBe(true);
       expect(regions[0].tagName).toBe('P');
-      expect(root().querySelector('mat-card')!.contains(regions[0])).toBe(true);
+      expect(root().querySelector('app-auth-card')!.contains(regions[0])).toBe(true);
     });
   });
 

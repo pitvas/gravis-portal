@@ -13,7 +13,7 @@ export interface FlowCopy {
 export const FLOW_COPY: Record<Flow, FlowCopy> = {
   register: {
     emailTitle: 'Create your account',
-    emailSubtitle: 'Enter your email to get started',
+    emailSubtitle: "Enter your email and we'll send you a code",
     sendError: 'Failed to send verification code',
     verifyTitle: 'Verify your email',
   },

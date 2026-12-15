@@ -5,10 +5,10 @@
 
 ## Пользовательский сценарий
 1. `/auth/login`: ссылка «Forgot password?» под полем пароля ведёт на `/auth/reset/email`. Введённый на логине email подставляется.
-2. `/auth/reset/email`: пользователь вводит email, Next -> `password-reset/send-code`. Ответ одинаков для любого адреса, портал идёт на `/auth/reset/verify`.
+2. `/auth/reset/email`: пользователь вводит email, «Send code» -> `password-reset/send-code`. Ответ одинаков для любого адреса, портал идёт на `/auth/reset/verify`.
    - Аккаунт есть: приходит письмо с кодом (TTL 10 мин).
    - Аккаунта нет: приходит письмо «аккаунта с этим email нет» со ссылкой на регистрацию.
-3. `/auth/reset/verify`: вводит код, Next -> `password-reset/verify-code`. `verified: true` — портал сохраняет `resetToken` в памяти и идёт на `/auth/reset/password`. Код не пришёл — «Resend code».
+3. `/auth/reset/verify`: вводит код, «Verify» -> `password-reset/verify-code`. `verified: true` — портал сохраняет `resetToken` в памяти и идёт на `/auth/reset/password`. Код не пришёл — «Resend code».
 4. `/auth/reset/password`: новый пароль и подтверждение -> `password-reset`. Успех: переход на `/auth/login` с подставленным email, snackbar «Password changed. Sign in with your new password». Автоматического входа нет (OWASP Forgot Password Cheat Sheet): вход идёт обычным путём со всеми проверками.
 5. API удаляет все сессии пользователя на всех устройствах, обнуляет счётчик неудачных входов и отправляет письмо «пароль изменён».
 
@@ -22,19 +22,20 @@
 Тексты шагов email и verify для `flow: 'reset'`, их состояния, «Back», «Resend code», тексты ошибок по кодам, поле пароля и подсказка — в [auth.md](auth.md), разделы «Шаги email и verify», «Resend code», «Поле пароля», «Тексты ошибок». Здесь — только шаг нового пароля и то, что отличает сброс.
 
 ### Шаг `/auth/reset/password`
-Заголовок «Choose a new password», подзаголовок «Set a new password for {email}» (адрес `[overflow-wrap:anywhere]`; он уже подтверждён кодом, раскрытия аккаунта нет). `<title>`: «New password – Gravis». Поля: «New password» (`autocomplete="new-password"`, `subscriptSizing="dynamic"`, подсказка «At least 8 characters. A phrase of several words works well.») и «Confirm new password»; у каждого кнопка показа («Show new password», «Show new password confirmation»). Основная кнопка — «Change password» (то же действие называется так же в snackbar: «Password changed…»), слева «Back».
+Заголовок «Choose a new password», подзаголовок «Set a new password for {email}» (адрес `[overflow-wrap:anywhere]`; он уже подтверждён кодом, раскрытия аккаунта нет). `<title>`: «New password – Gravis». Поля: «New password» (`autocomplete="new-password"`, `subscriptSizing="dynamic"`, подсказка «At least 8 characters. A phrase of several words works well.») и «Confirm new password»; у каждого кнопка показа («Show new password», «Show new password confirmation»). Основная кнопка — «Change password» (то же действие называется так же в snackbar: «Password changed…»), во всю ширину полей; «Back» и «Step 3 of 3» — над заголовком.
 
 ```
-┌ mat-card ─────────────────────────────────────┐   десктоп 448 px; на 320 px (карточка 288 px)
-│ Choose a new password                 (h1)    │   подсказка переносится на две строки,
-│ Set a new password for you@example.com        │   обе кнопки остаются в одной строке
+╭───────────────────────────────────────────────╮   десктоп 448 px; на 320 px (карточка 288 px)
+│ ← Back                            Step 3 of 3 │   подсказка переносится на две строки
+│ Choose a new password                 (h1)    │
+│ Set a new password for you@example.com        │
 │ [ New password*                        (eye)] │
 │ At least 8 characters. A phrase of several    │
 │ words works well.                             │
 │ [ Confirm new password*                (eye)] │
 │ (область ошибки: пусто)                       │
-│ [← Back]                  [Change password]   │
-└───────────────────────────────────────────────┘
+│ [              Change password              ] │
+╰───────────────────────────────────────────────╯
 ```
 
 | Состояние | Что видно / доступно |
@@ -106,6 +107,6 @@ API:
 Отступления от стандарта и остаточные риски — там же.
 
 ## Связанные файлы
-Портал: `src/app/app.routes.ts`, `services/{auth-flow.ts,auth.ts,auth.guards.ts,auth-errors.ts,auth-forms.ts}`, `pages/auth/{auth-email,auth-verify,reset-password,login}/`, `components/password-toggle/`.
+Портал: `src/app/app.routes.ts`, `services/{auth-flow.ts,auth.ts,auth.guards.ts,auth-errors.ts,auth-forms.ts}`, `pages/auth/{auth-email,auth-verify,reset-password,login}/`, `components/{auth-card,password-toggle}/`.
 API: `src/routes/password-reset.routes.ts`, `controllers/password-reset.controller.ts`, `services/{password-reset.service,verification-codes,code-send-limit,session}.ts`, `services/email/*`, `models/{verification-code,code-send-limit}.model.ts`, `middleware/{validate,rate-limit}.ts`.
 Соответствие стандарту: `gravis-api/docs/asvs-auth.md`.

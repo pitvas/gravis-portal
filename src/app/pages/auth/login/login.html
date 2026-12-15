@@ -1,71 +1,67 @@
-<div class="w-full max-w-md mx-auto">
-  <mat-card>
-    <mat-card-header>
-      <mat-card-title><h1 tabindex="-1">Welcome back</h1></mat-card-title>
-      <mat-card-subtitle>Log in to your Gravis account</mat-card-subtitle>
-    </mat-card-header>
+<app-auth-card title="Log in to Gravis">
+  <span subtitle>
+    Don't have an account yet?
+    <a
+      routerLink="/auth/register/email"
+      class="rounded-sm font-medium whitespace-nowrap text-primary-500 underline decoration-1 underline-offset-[3px] hover:text-primary-700 hover:decoration-2"
+      >Create one</a
+    >
+  </span>
 
-    <form #formEl [formGroup]="form" (ngSubmit)="onLogin()">
-      <mat-card-content class="mt-4">
-        <mat-form-field appearance="outline" class="w-full">
-          <mat-label>Email</mat-label>
-          <input
-            matInput
-            type="email"
-            name="email"
-            formControlName="email"
-            placeholder="you@example.com"
-            autocomplete="username"
-            spellcheck="false"
-            autocapitalize="none"
-          />
-          @if (form.controls.email.hasError('required') && form.controls.email.touched) {
-            <mat-error>Email is required</mat-error>
-          }
-          @if (form.controls.email.hasError('pattern') && form.controls.email.touched) {
-            <mat-error>Enter a valid email address</mat-error>
-          }
-        </mat-form-field>
+  <form #formEl [formGroup]="form" (ngSubmit)="onLogin()">
+    <mat-form-field appearance="outline" class="w-full">
+      <mat-label>Email</mat-label>
+      <input
+        matInput
+        type="email"
+        name="email"
+        formControlName="email"
+        placeholder="you@example.com"
+        autocomplete="username"
+        spellcheck="false"
+        autocapitalize="none"
+      />
+      @if (form.controls.email.hasError('required') && form.controls.email.touched) {
+        <mat-error>Email is required</mat-error>
+      }
+      @if (form.controls.email.hasError('pattern') && form.controls.email.touched) {
+        <mat-error>Enter a valid email address</mat-error>
+      }
+    </mat-form-field>
 
-        <mat-form-field appearance="outline" class="w-full">
-          <mat-label>Password</mat-label>
-          <input
-            matInput
-            [type]="passwordToggle.type()"
-            name="password"
-            formControlName="password"
-            autocomplete="current-password"
-          />
-          <app-password-toggle
-            matSuffix
-            #passwordToggle="appPasswordToggle"
-            label="Show password"
-          />
-          @if (form.controls.password.hasError('required') && form.controls.password.touched) {
-            <mat-error>Password is required</mat-error>
-          }
-        </mat-form-field>
-        <div class="flex justify-end -mt-2">
-          <a mat-button routerLink="/auth/reset/email" (click)="onForgotPassword()">
-            Forgot password?
-          </a>
-        </div>
-        <p role="alert" class="m-0 text-sm text-error-700">{{ formError() }}</p>
-      </mat-card-content>
+    <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+      <mat-label>Password</mat-label>
+      <input
+        matInput
+        [type]="passwordToggle.type()"
+        name="password"
+        formControlName="password"
+        autocomplete="current-password"
+      />
+      <app-password-toggle matSuffix #passwordToggle="appPasswordToggle" label="Show password" />
+      @if (form.controls.password.hasError('required') && form.controls.password.touched) {
+        <mat-error>Password is required</mat-error>
+      }
+    </mat-form-field>
+    <div class="flex justify-end mt-3 mb-6">
+      <a
+        routerLink="/auth/reset/email"
+        class="inline-block min-h-6 rounded-sm text-sm leading-6 font-medium text-primary-500 underline decoration-1 underline-offset-[3px] hover:text-primary-700 hover:decoration-2"
+        (click)="onForgotPassword()"
+        >Forgot password?</a
+      >
+    </div>
+    <p role="alert" class="m-0 text-sm text-error-700 not-empty:mb-4">{{ formError() }}</p>
 
-      <mat-card-actions align="end">
-        <a mat-button routerLink="/auth/register/email">Create account</a>
-        <button
-          mat-flat-button
-          class="ms-auto"
-          color="primary"
-          type="submit"
-          disabledInteractive
-          [disabled]="form.invalid || isSubmitting()"
-        >
-          Log in
-        </button>
-      </mat-card-actions>
-    </form>
-  </mat-card>
-</div>
+    <button
+      mat-flat-button
+      class="w-full"
+      color="primary"
+      type="submit"
+      disabledInteractive
+      [disabled]="form.invalid || isSubmitting()"
+    >
+      Log in
+    </button>
+  </form>
+</app-auth-card>

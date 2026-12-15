@@ -10,11 +10,10 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
+import { AuthCard } from '../../../components/auth-card/auth-card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { finalize } from 'rxjs';
 import { focusFirstInvalid } from '../../../services/form-focus';
 import { authErrorMessage } from '../../../services/auth-errors';
@@ -25,14 +24,7 @@ import { FLOW_COPY, flowFromRoute } from '../flow-copy';
 // Шаг email регистрации и сброса пароля: вариант задаёт data.flow маршрута.
 @Component({
   selector: 'app-auth-email',
-  imports: [
-    ReactiveFormsModule,
-    MatCardModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-  ],
+  imports: [ReactiveFormsModule, AuthCard, MatFormFieldModule, MatInputModule, MatButtonModule],
   templateUrl: './auth-email.html',
   styleUrl: './auth-email.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
