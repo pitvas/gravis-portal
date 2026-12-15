@@ -11,7 +11,7 @@
 **Регистрация**
 1. `/auth/register/email`: пользователь вводит email, жмёт «Send code» -> `send-code`, на почту уходит 6-значный код (TTL 10 мин). Если email уже занят, вместо кода приходит письмо «у вас уже есть аккаунт»; ответ API и экран те же.
 2. `/auth/register/verify`: вводит код, «Verify» -> `verify-code`. Если `verified: true` — портал сохраняет `verificationToken` в памяти и идёт дальше, иначе ошибка на поле кода и фокус в нём. Код не пришёл — «Resend code».
-3. `/auth/register/details`: first name, last name, password, confirm password, «Create account» -> `register` (с `verificationToken`). Без подтверждённого email (например, после перезагрузки) шаг недоступен — редирект назад. Успех: snackbar «Account created successfully» (5 с), переход на `/category` (пользователь сразу залогинен).
+3. `/auth/register/details`: first name, last name, password, confirm password, «Create account» -> `register` (с `verificationToken`). Без подтверждённого email (например, после перезагрузки) шаг недоступен — редирект назад. Успех: snackbar «Account created successfully» (5 с), переход на `/category` (пользователь сразу залогинен). Там его уже ждёт стартовый набор: две категории с карточками (см. [categories.md](categories.md#стартовый-набор)).
 
 **Вход**: `/auth/login`, email + пароль, Log in -> `/category`. Ссылка «Create one» в подзаголовке ведёт на регистрацию, «Forgot password?» — на [восстановление пароля](password-reset.md).
 
