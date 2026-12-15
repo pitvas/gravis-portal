@@ -1,5 +1,8 @@
+import { provideHttpClient, withXhr } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { stubWebStorage } from '../../testing/memory-storage';
 import { AuthService } from '../../services/auth';
 import { SearchService } from '../../services/search';
 import { Header } from './header';
@@ -161,6 +164,88 @@ describe('Header (доступность)', () => {
       changePasswordItem().click();
       await Promise.resolve();
       expect(logout).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('«Sign out»', () => {
+    let http: HttpTestingController;
+    let hrefs: string[];
+
+    beforeEach(() => {
+      stubWebStorage();
+      // jsdom не выполняет навигацию по location.href: подменяем location заглушкой,
+      // которая записывает присвоенные адреса (код прода при этом не меняется).
+      hrefs = [];
+      vi.stubGlobal('location', {
+        set href(v: string) {
+          hrefs.push(v);
+        },
+      });
+      TestBed.configureTestingModule({
+        providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
+      });
+      const auth = TestBed.inject(AuthService);
+      auth.setAccessToken('tok', USER);
+      http = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(Header);
+      fixture.componentRef.setInput('showUserMenu', true);
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      http.verify();
+      vi.unstubAllGlobals();
+    });
+
+    const signOut = () => {
+      el().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
+      fixture.detectChanges();
+      [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+        .find((i) => i.textContent!.includes('Sign out'))!
+        .click();
+    };
+
+    it('успех: один POST /api/auth/logout, редирект только после ответа', () => {
+      signOut();
+      const req = http.expectOne('/api/auth/logout');
+      expect(req.request.method).toBe('POST');
+      expect(hrefs).toEqual([]);
+
+      req.flush({});
+
+      expect(hrefs).toEqual(['/auth/login']);
+    });
+
+    it('ошибка сервера: редирект всё равно происходит', () => {
+      signOut();
+      http
+        .expectOne('/api/auth/logout')
+        .flush({ message: 'boom' }, { status: 500, statusText: 'Server Error' });
+
+      expect(hrefs).toEqual(['/auth/login']);
+    });
+
+    it('повторный вызов, пока запрос в пути, второго запроса не шлёт', () => {
+      signOut();
+      fixture.componentInstance.onLogout();
+      fixture.componentInstance.onLogout();
+
+      http.expectOne('/api/auth/logout').flush({});
+      expect(hrefs).toEqual(['/auth/login']);
+    });
+
+    it('fixture.destroy() во время запроса: запрос не отменяется, сессия очищена, редирект выполнен', () => {
+      const auth = TestBed.inject(AuthService);
+      signOut();
+      const req = http.expectOne('/api/auth/logout');
+
+      fixture.destroy();
+      expect(req.cancelled).toBe(false);
+
+      req.flush({});
+
+      expect(auth.currentUser()).toBeNull();
+      expect(hrefs).toEqual(['/auth/login']);
     });
   });
 
