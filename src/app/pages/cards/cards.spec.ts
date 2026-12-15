@@ -216,8 +216,8 @@ describe('Cards (страница)', () => {
 
     it('доступность не зависит от страницы и запроса: totalAll 30 при поиске с тремя найденными', async () => {
       await h.load(ids(3), { total: 30, totalAll: 30 });
-      await h.applySearch('x');
-      await h.reply(h.get({ q: 'x' }), ids(3), { total: 3, totalAll: 30 });
+      await h.applySearch('xx');
+      await h.reply(h.get({ q: 'xx' }), ids(3), { total: 3, totalAll: 30 });
       expect(playButton().hasAttribute('aria-disabled')).toBe(false);
       await h.applySearch('zzz');
       await h.reply(h.get({ q: 'zzz' }), [], { total: 0, totalAll: 30 });

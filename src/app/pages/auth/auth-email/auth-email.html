@@ -2,7 +2,7 @@
   <span subtitle>{{ copy.emailSubtitle }}</span>
 
   <form #formEl [formGroup]="form" (ngSubmit)="onNext()">
-    <mat-form-field appearance="outline" class="w-full mb-5" subscriptSizing="dynamic">
+    <mat-form-field appearance="outline" class="w-full auth-zone-field" subscriptSizing="dynamic">
       <mat-label>Email</mat-label>
       <input
         matInput
@@ -21,7 +21,7 @@
         <mat-error>Enter a valid email address</mat-error>
       }
     </mat-form-field>
-    <p role="alert" class="m-0 text-sm text-error-700 not-empty:mb-4">{{ formError() }}</p>
+    <p role="alert" class="auth-form-error text-error-700">{{ formError() }}</p>
 
     <button
       mat-flat-button

@@ -37,7 +37,8 @@ SPA для изучения слов карточками: категории �
 - `src/app/components/` — layout-ы, диалоги
   (add-card, add-category, confirm, play, change-password; play сам загружает все карточки категории),
   `pager` (переключатель страниц) и `sort-bar` (число записей и выбор порядка), `search-field` (поле поиска: `header` —
-  live, debounce 300 мс; `drawer` — по Search/Enter; без Material, Header общий с AuthLayout), `auth-card` (карточка шага `/auth/*`:
+  live, debounce 300 мс; `drawer` — по Search/Enter; запрос от двух символов, правило — `effectiveQuery`
+  в `services/search.ts`; без Material, Header общий с AuthLayout), `auth-card` (карточка шага `/auth/*`:
   «Back», номер шага, заголовок, вид кнопок) и `password-toggle` (кнопка показа пароля для
   `mat-form-field`). Диалог смены пароля открывает `MainLayout` по событию пункта «Change password»
   из `Header` (тот общий с `AuthLayout`, импортировать диалог в него нельзя: код попал бы на страницы

@@ -475,11 +475,11 @@ export function defineListPageSuite(kind: Kind): void {
 
       it('ответ старого запроса после нового не меняет список: прежний запрос отменён', async () => {
         await h.load(range(1, 3), { total: 3 });
-        await h.applySearch('a');
-        const first = h.get({ q: 'a' });
         await h.applySearch('ab');
+        const first = h.get({ q: 'ab' });
+        await h.applySearch('abc');
         expect(first.cancelled).toBe(true);
-        await h.reply(h.get({ q: 'ab' }), [2], { total: 1 });
+        await h.reply(h.get({ q: 'abc' }), [2], { total: 1 });
         expect(h.labels).toHaveLength(1);
         expect(h.status).toBe(`1 ${kind.one} found`);
       });
@@ -800,10 +800,10 @@ export function defineListPageSuite(kind: Kind): void {
 
       it('удаление последнего найденного: фокус на #results', async () => {
         await h.load([1, 2, 3], { total: 3 });
-        await h.applySearch('x');
-        await h.reply(h.get({ q: 'x' }), [1], { total: 1 });
+        await h.applySearch('xx');
+        await h.reply(h.get({ q: 'xx' }), [1], { total: 1 });
         await del(1);
-        await h.reply(h.get({ q: 'x' }), [], { total: 0 });
+        await h.reply(h.get({ q: 'xx' }), [], { total: 0 });
         expect(document.activeElement).toBe(h.results);
       });
 
@@ -921,9 +921,9 @@ export function defineListPageSuite(kind: Kind): void {
 
       it('очистка поиска — «Loading …»; поиск — «Searching …» и итоги', async () => {
         await h.load(range(1, 3), { total: 3 });
-        await h.applySearch('x');
+        await h.applySearch('xx');
         expect(h.status).toBe(`Searching ${kind.many}`);
-        await h.reply(h.get({ q: 'x' }), range(1, 12), { total: 30 });
+        await h.reply(h.get({ q: 'xx' }), range(1, 12), { total: 30 });
         expect(h.status).toBe(`30 ${kind.many} found, page 1 of 3`);
         h.search.clear();
         await h.settle();
