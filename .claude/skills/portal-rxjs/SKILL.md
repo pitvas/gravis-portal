@@ -112,8 +112,7 @@ this.dialog.open(ConfirmDialog, config).afterClosed().pipe(
 ).subscribe();
 ```
 
-`remove(id)` returns the request with its own `tap` (store, snackbar) and `catchError`. Capture ids such as
-`categoryId` before the request: the page may show another category when the answer arrives.
+`remove(id)` is the request with its own `tap` and `catchError`; capture `categoryId` before sending it.
 
 ## Errors
 
