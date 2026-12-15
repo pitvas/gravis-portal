@@ -186,3 +186,143 @@ describe('CardsService', () => {
     });
   });
 });
+
+describe('CardsService: поиск (GET /api/cards/:id?q=)', () => {
+  let service: CardsService;
+  let httpMock: HttpTestingController;
+
+  const X = { title: 'passport', definition: 'le passeport', notes: '' };
+  const Y = { title: 'ticket', definition: 'le billet', notes: '' };
+  const searchReq = (q: string, id = 'cat1') =>
+    httpMock.expectOne((r) => r.url === `${API}/${id}` && r.params.get('q') === q);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(CardsService);
+    httpMock = TestBed.inject(HttpTestingController);
+    service.loadCards('cat1');
+    httpMock.expectOne(`${API}/cat1`).flush({ k1: X, k2: Y });
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    vi.useRealTimers();
+  });
+
+  it('шлёт GET с q для своей категории; полный список не тронут', () => {
+    service.search('cat1', 'pass');
+    expect(service.searchPending()).toBe(true);
+    expect(service.shownLoading()).toBe(false);
+    vi.advanceTimersByTime(200);
+    expect(service.shownLoading()).toBe(true);
+    expect(service.isLoading()).toBe(false);
+    searchReq('pass').flush({ k1: X });
+
+    expect(service.shown()).toEqual({ k1: X });
+    expect(Object.keys(service.cards())).toHaveLength(2);
+  });
+
+  it('спецсимволы &, + и # доходят до API без искажений', () => {
+    service.search('cat1', 'c++ & a#b');
+    const req = searchReq('c++ & a#b');
+    expect(req.request.urlWithParams).toBe(`${API}/cat1?q=c%2B%2B%20%26%20a%23b`);
+    req.flush({});
+  });
+
+  it('ответ старого запроса после нового не меняет список', () => {
+    service.search('cat1', 'a');
+    const first = httpMock.expectOne((r) => r.params.get('q') === 'a');
+    service.search('cat1', 'ab');
+    searchReq('ab').flush({ k2: Y });
+    expect(first.cancelled).toBe(true);
+    expect(service.found()).toEqual({ k2: Y });
+  });
+
+  it('очистка возвращает полный список без запроса к API', () => {
+    service.search('cat1', 'pass');
+    const req = searchReq('pass');
+    service.search('cat1', '');
+    expect(service.isSearching()).toBe(false);
+    expect(service.shown()).toBe(service.cards());
+    expect(req.cancelled).toBe(true);
+    httpMock.expectNone((r) => r.params.has('q'));
+  });
+
+  it('смена категории сбрасывает поиск и отменяет его запрос', () => {
+    service.search('cat1', 'pass');
+    const req = searchReq('pass');
+    service.loadCards('cat2');
+    expect(req.cancelled).toBe(true);
+    expect(service.isSearching()).toBe(false);
+    httpMock.expectOne(`${API}/cat2`).flush({});
+  });
+
+  it('Retry полного списка той же категории не сбрасывает активный поиск', () => {
+    service.search('cat1', 'pass');
+    searchReq('pass').flush({ k1: X });
+    service.loadCards('cat1');
+    expect(service.isSearching()).toBe(true);
+    expect(service.found()).toEqual({ k1: X });
+    httpMock.expectOne(`${API}/cat1`).flush({ k1: X, k2: Y });
+  });
+
+  it('поиск по чужой категории игнорируется (ownsStore)', () => {
+    service.search('other', 'pass');
+    expect(service.isSearching()).toBe(false);
+    httpMock.expectNone((r) => r.params.has('q'));
+  });
+
+  it('ошибка поиска и Retry того же запроса', () => {
+    service.search('cat1', 'pass');
+    searchReq('pass').flush(null, FAIL);
+    expect(service.shownError()).toBe(true);
+    expect(service.hasError()).toBe(false);
+    service.retrySearch('cat1');
+    searchReq('pass').flush({ k1: X });
+    expect(service.shown()).toEqual({ k1: X });
+  });
+
+  it('Retry, пока в пути новый запрос, его не отменяет', () => {
+    service.search('cat1', 'pass');
+    searchReq('pass').flush(null, FAIL);
+    service.search('cat1', 'port');
+    const next = searchReq('port');
+    service.retrySearch('cat1');
+    expect(next.cancelled).toBe(false);
+    httpMock.expectNone((r) => r.params.get('q') === 'pass');
+    next.flush({ k1: X });
+    expect(service.shown()).toEqual({ k1: X });
+  });
+
+  it('поиск, начатый до загрузки полного списка, не мешает ему', () => {
+    service.loadCards('cat2');
+    const full = httpMock.expectOne(`${API}/cat2`);
+    service.search('cat2', 'pass');
+    searchReq('pass', 'cat2').flush({ k1: X });
+    full.flush({ k1: X, k3: Y });
+    expect(service.found()).toEqual({ k1: X });
+    expect(Object.keys(service.cards())).toEqual(['k1', 'k3']);
+  });
+
+  it('добавление — только в полный список; правка — в оба; удаление — из обоих', () => {
+    service.search('cat1', 'pass');
+    searchReq('pass').flush({ k1: X });
+
+    service.addCardToState('cat1', 'k9', Y);
+    expect(service.cards()['k9']).toEqual(Y);
+    expect(service.found()['k9']).toBeUndefined();
+
+    service.updateCardInState('cat1', 'k1', { ...X, title: 'visa' });
+    service.updateCardInState('cat1', 'k2', { ...Y, title: 'bus' });
+    expect(service.found()['k1'].title).toBe('visa');
+    expect(service.found()['k2']).toBeUndefined();
+    expect(service.cards()['k2'].title).toBe('bus');
+
+    service.removeCardFromState('cat1', 'k1');
+    expect(service.found()).toEqual({});
+    expect(service.cards()['k1']).toBeUndefined();
+  });
+});

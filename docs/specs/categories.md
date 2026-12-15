@@ -36,7 +36,7 @@
 
 | Метод | Путь | Тело | Успех | Ошибки |
 |---|---|---|---|---|
-| GET | `/api/categories` | — | `200 { categories: { [id]: { name } } }` (пусто: `{ categories: {} }`) | `401` |
+| GET | `/api/categories` | — | `200 { categories: { [id]: { name } } }` (пусто: `{ categories: {} }`). С `?q=` — только подходящие, см. [search.md](search.md) | `401`; `400` validation (`q`) |
 | POST | `/api/categories` | `{ name }` | `201 { id, name }` | `400` validation, `401` |
 | PUT | `/api/categories/:id` | `{ name }` | `200 { id, name }` | `400` validation / `Invalid id`; `404 { error: "Category not found" }`; `401` |
 | DELETE | `/api/categories/:id` | — | `200 { success: true }`; каскадно `deleteMany` карточек `{ userId, categoryId }` | `404 { error: "Category not found" }`; `400 Invalid id`; `401` |

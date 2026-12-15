@@ -58,31 +58,9 @@
 
   <div class="flex items-center gap-3 md:gap-4">
     @if (showSearch()) {
-      <!-- Поиск и колокольчик — заглушки без логики (см. спеку app-shell). Если оставить
-           их доступными, клавиатура и скринридер находят «управление», которое ничего не
-           делает. inert убирает поле из Tab и дерева доступности, aria-hidden — на случай
-           AT без поддержки inert; визуально остаются как в макете. -->
-      <div class="relative hidden md:block" inert aria-hidden="true">
-        <input
-          type="text"
-          placeholder="Search..."
-          class="pl-10 pr-4 py-2 rounded-lg bg-bg-main border border-gray-200 text-sm text-text-secondary focus:outline-none focus:border-primary-500 w-48 lg:w-64"
-        />
-        <svg
-          aria-hidden="true"
-          class="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-          />
-        </svg>
-      </div>
+      <!-- Поле только на md+; на узких экранах поиск в боковом меню (drawer). Колокольчик ниже —
+           заглушка без действия, поэтому он aria-hidden. -->
+      <app-search-field class="hidden md:block" />
     }
 
     @if (showNotifications()) {

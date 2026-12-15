@@ -6,6 +6,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   OnInit,
   untracked,
@@ -27,6 +28,7 @@ import {
 import { ConfirmDialog, confirmDialogConfig } from '../../components/confirm-dialog/confirm-dialog';
 import { CategoryService } from '../../services/category';
 import { neighborId } from '../../services/list-focus';
+import { SearchService } from '../../services/search';
 import { NotifyService } from '../../services/notify';
 
 const PAGE_TITLE = 'Categories';
@@ -45,13 +47,15 @@ export class Category implements OnInit {
   private readonly injector = inject(Injector);
   private destroyed = false;
   readonly categoryService = inject(CategoryService);
+  readonly search = inject(SearchService);
 
   private readonly rowLinks = viewChildren('rowLink', { read: ElementRef<HTMLElement> });
   private readonly addButton = viewChild<ElementRef<HTMLElement>>('addButton');
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
 
   readonly pageTitle = PAGE_TITLE;
-  readonly isEmpty = computed(() => Object.keys(this.categoryService.categories()).length === 0);
+  // Пустота — того списка, что на экране: при поиске найденного, иначе полного.
+  readonly isEmpty = computed(() => Object.keys(this.categoryService.shown()).length === 0);
 
   // Текст для постоянного live-региона. Регион обязан существовать в DOM до
   // появления сообщения: если создавать его вместе с текстом, скринридер
@@ -61,6 +65,8 @@ export class Category implements OnInit {
   // загрузки. Иначе каждое add/delete переписывало бы регион и скринридер
   // дублировал бы snackbar («Category added…» + «4 categories loaded»).
   readonly statusMessage = computed(() => {
+    if (this.categoryService.searchPending() || this.categoryService.isSearching())
+      return this.searchMessage();
     if (this.categoryService.isLoading()) return 'Loading categories';
     if (this.categoryService.hasError()) return 'Could not load categories';
     const count = untracked(() => Object.keys(this.categoryService.categories()).length);
@@ -68,15 +74,50 @@ export class Category implements OnInit {
     return count === 1 ? '1 category loaded' : `${count} categories loaded`;
   });
 
+  // «Searching» всегда стоит между двумя итогами, поэтому одинаковый итог двух запросов
+  // подряд всё равно объявляется. Число — через untracked, как выше.
+  private searchMessage(): string {
+    if (this.categoryService.searchPending() || this.categoryService.shownLoading())
+      return 'Searching categories';
+    if (this.categoryService.shownError()) return 'Could not search categories';
+    const count = untracked(() => Object.keys(this.categoryService.found()).length);
+    if (!count) return 'No categories found';
+    return count === 1 ? '1 category found' : `${count} categories found`;
+  }
+
+  constructor() {
+    // Применённый запрос уходит в сервис. Первый прогон (запрос пуст) заодно сбрасывает
+    // поиск, оставшийся от прошлого захода на страницу.
+    effect(() => {
+      const query = this.search.query();
+      untracked(() => this.categoryService.search(query));
+    });
+  }
+
   ngOnInit(): void {
-    this.destroyRef.onDestroy(() => (this.destroyed = true));
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      // Ответ поиска после ухода со страницы не нужен: отменяем запрос.
+      this.categoryService.search('');
+    });
+    this.search.enter('categories');
     this.categoryService.loadCategories();
   }
 
   onRetry(): void {
-    this.categoryService.loadCategories();
+    if (this.categoryService.isSearching()) this.categoryService.retrySearch();
+    else this.categoryService.loadCategories();
     // Кнопка Retry исчезает при переходе в loading, и фокус ушёл бы в body.
     // Контейнер результата живёт всегда — переносим фокус на него после рендера.
+    afterNextRender(() => this.results()?.nativeElement.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
+  }
+
+  // «Clear» в строке результатов (< 768 px). Кнопка исчезает вместе с запросом, поэтому
+  // фокус переносим на контейнер результата, как после Retry.
+  onClearSearch(): void {
+    this.search.clear();
     afterNextRender(() => this.results()?.nativeElement.focus({ preventScroll: true }), {
       injector: this.injector,
     });
@@ -159,7 +200,9 @@ export class Category implements OnInit {
     afterNextRender(
       () => {
         const link = this.rowLinks().find((l) => l.nativeElement.dataset['id'] === neighbor);
-        (link ?? this.addButton())?.nativeElement.focus();
+        // Последняя запись выдачи: на её месте плашка «No … match», фокус — на контейнер.
+        const fallback = this.categoryService.isSearching() ? this.results() : this.addButton();
+        (link ?? fallback)?.nativeElement.focus();
       },
       { injector: this.injector },
     );

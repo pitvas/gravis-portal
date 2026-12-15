@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   ElementRef,
   Injector,
   afterNextRender,
@@ -28,6 +29,7 @@ import { AddCardDialog, AddCardDialogData } from '../../components/add-card-dial
 import { ConfirmDialog, confirmDialogConfig } from '../../components/confirm-dialog/confirm-dialog';
 import { PlayDialog } from '../../components/play-dialog/play-dialog';
 import { neighborId } from '../../services/list-focus';
+import { SearchService } from '../../services/search';
 import { NotifyService } from '../../services/notify';
 
 // Играть можно только когда набралось достаточно карточек.
@@ -58,6 +60,7 @@ export class Cards implements OnInit {
   private readonly injector = inject(Injector);
   private destroyed = false;
   readonly cardsService = inject(CardsService);
+  readonly search = inject(SearchService);
 
   private readonly playButton = viewChild<ElementRef<HTMLElement>>('playButton');
   private readonly addButton = viewChild<ElementRef<HTMLElement>>('addButton');
@@ -68,7 +71,8 @@ export class Cards implements OnInit {
 
   readonly categoryId = signal('');
   readonly expandedCards = signal<ReadonlySet<string>>(new Set());
-  readonly isEmpty = computed(() => Object.keys(this.cardsService.cards()).length === 0);
+  // Пустота — того списка, что на экране; Play и Add считаются по полному (`cards`).
+  readonly isEmpty = computed(() => Object.keys(this.cardsService.shown()).length === 0);
   readonly canPlay = computed(
     () => Object.keys(this.cardsService.cards()).length >= MIN_CARDS_TO_PLAY,
   );
@@ -86,6 +90,8 @@ export class Cards implements OnInit {
   // через untracked: сообщение меняется только со статусом загрузки, иначе каждое
   // add/delete дублировало бы snackbar в скринридере.
   readonly statusMessage = computed(() => {
+    if (this.cardsService.searchPending() || this.cardsService.isSearching())
+      return this.searchMessage();
     if (this.cardsService.isLoading()) return 'Loading cards';
     if (this.cardsService.hasError()) return 'Could not load cards';
     const count = untracked(() => Object.keys(this.cardsService.cards()).length);
@@ -93,8 +99,32 @@ export class Cards implements OnInit {
     return count === 1 ? '1 card loaded' : `${count} cards loaded`;
   });
 
+  // «Searching» всегда стоит между двумя итогами — см. Category.
+  private searchMessage(): string {
+    if (this.cardsService.searchPending() || this.cardsService.shownLoading())
+      return 'Searching cards';
+    if (this.cardsService.shownError()) return 'Could not search cards';
+    const count = untracked(() => Object.keys(this.cardsService.found()).length);
+    if (!count) return 'No cards found';
+    return count === 1 ? '1 card found' : `${count} cards found`;
+  }
+
+  constructor() {
+    // Применённый запрос уходит в сервис вместе с категорией. Первый прогон (запрос пуст)
+    // заодно сбрасывает поиск, оставшийся от прошлого захода.
+    effect(() => {
+      const query = this.search.query();
+      const id = this.categoryId();
+      untracked(() => this.cardsService.search(id, query));
+    });
+  }
+
   ngOnInit(): void {
-    this.destroyRef.onDestroy(() => (this.destroyed = true));
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      // Ответ поиска после ухода со страницы не нужен: отменяем запрос.
+      this.cardsService.search(this.categoryId(), '');
+    });
     // Подписка, а не route.snapshot: при переходе между категориями роутер
     // переиспользует этот же экземпляр компонента, ngOnInit больше не вызовется,
     // и снимок параметров остался бы от прошлой категории.
@@ -102,14 +132,25 @@ export class Cards implements OnInit {
       const id = params.get('id') ?? '';
       this.categoryId.set(id);
       this.expandedCards.set(new Set());
+      // Смена :id сбрасывает запрос (область та же, поэтому Header сам этого не увидит).
+      this.search.enter('cards');
       this.cardsService.loadCards(id);
     });
   }
 
   onRetry(): void {
-    this.cardsService.loadCards(this.categoryId());
+    if (this.cardsService.isSearching()) this.cardsService.retrySearch(this.categoryId());
+    else this.cardsService.loadCards(this.categoryId());
     // Кнопка Retry исчезает при переходе в loading, и фокус ушёл бы в body.
     // Контейнер результата живёт всегда — переносим фокус на него после рендера.
+    afterNextRender(() => this.results()?.nativeElement.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
+  }
+
+  // «Clear» в строке результатов (< 768 px) — см. Category.onClearSearch.
+  onClearSearch(): void {
+    this.search.clear();
     afterNextRender(() => this.results()?.nativeElement.focus({ preventScroll: true }), {
       injector: this.injector,
     });
@@ -231,7 +272,9 @@ export class Cards implements OnInit {
     afterNextRender(
       () => {
         const edit = this.editButtons().find((b) => b.nativeElement.dataset['id'] === neighbor);
-        (edit ?? this.addButton())?.nativeElement.focus();
+        // Последняя карточка выдачи: на её месте плашка «No … match», фокус — на контейнер.
+        const fallback = this.cardsService.isSearching() ? this.results() : this.addButton();
+        (edit ?? fallback)?.nativeElement.focus();
       },
       { injector: this.injector },
     );

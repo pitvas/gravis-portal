@@ -16,6 +16,27 @@
   </button>
 </div>
 
+<!-- Узкий экран: поля поиска на странице нет (оно в drawer), поэтому активный запрос
+     виден строкой с кнопкой сброса. Остаётся при спиннере, ошибке и «ничего не найдено».
+     Сама строка не объявляется: итог идёт через live-регион. -->
+@if (search.query(); as query) {
+  <div class="md:hidden flex items-start justify-between gap-2 mb-4">
+    <p class="min-w-0 py-2.5 text-sm text-text-secondary break-words [overflow-wrap:anywhere]">
+      Results for "<span class="font-medium text-text-primary">{{ query }}</span
+      >"
+    </p>
+    <button
+      type="button"
+      mat-button
+      aria-label="Clear search"
+      class="shrink-0"
+      (click)="onClearSearch()"
+    >
+      Clear
+    </button>
+  </div>
+}
+
 <!-- Живёт вне @if-ветвей и потому не пересоздаётся вместе с сообщением —
      иначе смена состояния не была бы объявлена скринридером (WCAG 4.1.3). -->
 <div role="status" aria-live="polite" class="sr-only">{{ statusMessage() }}</div>
@@ -23,15 +44,21 @@
 <!-- Контейнер результата переживает смены состояний: после Retry кнопка уничтожается,
      и фокус переносится сюда (см. onRetry), а не теряется в body. -->
 <div #results tabindex="-1" class="outline-none">
-  @if (categoryService.isLoading()) {
+  @if (categoryService.shownLoading()) {
     <div class="flex flex-col items-center justify-center gap-3 py-16">
       <mat-spinner [diameter]="40" aria-hidden="true" />
-      <p class="text-text-muted text-sm">Loading categories…</p>
+      <p class="text-text-muted text-sm">
+        {{ categoryService.isSearching() ? 'Searching categories…' : 'Loading categories…' }}
+      </p>
     </div>
-  } @else if (categoryService.hasError()) {
+  } @else if (categoryService.shownError()) {
     <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6 flex flex-col gap-3">
       <p class="text-text-secondary text-sm">
-        Couldn't load categories. Check your connection and try again.
+        {{
+          categoryService.isSearching()
+            ? "Couldn't search categories. Check your connection and try again."
+            : "Couldn't load categories. Check your connection and try again."
+        }}
       </p>
       <div>
         <button type="button" mat-flat-button color="primary" (click)="onRetry()">Retry</button>
@@ -39,15 +66,21 @@
     </div>
   } @else if (isEmpty()) {
     <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6">
-      <p class="text-text-secondary text-sm">
-        No categories yet. Click "Add Category" to create one.
-      </p>
+      @if (categoryService.isSearching()) {
+        <p class="text-text-secondary text-sm break-words [overflow-wrap:anywhere]">
+          No categories match "{{ categoryService.searchQuery() }}"
+        </p>
+      } @else {
+        <p class="text-text-secondary text-sm">
+          No categories yet. Click "Add Category" to create one.
+        </p>
+      }
     </div>
   } @else {
     <!-- role="list": Safari/VoiceOver перестаёт считать список списком, если у него
          сброшен list-style (Tailwind preflight). -->
     <ul role="list" class="grid gap-3 list-none p-0 m-0">
-      @for (entry of categoryService.categories() | keyvalue; track entry.key) {
+      @for (entry of categoryService.shown() | keyvalue; track entry.key) {
         <!-- Кнопки — соседи ссылки, а не её потомки: интерактивный элемент внутри
              <a> невалиден по HTML. Зона нажатия — вся строка (stretched link: ::after
              ссылки растягивается на строку, и фокус-кольцо рисуется на нём же, чтобы
