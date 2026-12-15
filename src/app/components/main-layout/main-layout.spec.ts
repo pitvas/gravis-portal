@@ -108,18 +108,20 @@ describe('MainLayout: поиск', () => {
     await settle();
   });
 
-  it('два поля в DOM: шапка (hidden md:block) и drawer (в md:hidden); ни одного id и aria-связки', () => {
+  it('два поля в DOM: шапка (hidden md:block) и drawer (в md:hidden); id и aria-связок нет, кроме строки подсказки drawer', () => {
     const [drawer, header] = fields(); // сайдбар в DOM раньше шапки
     expect(fields()).toHaveLength(2);
     expect(header.closest('app-header')).not.toBeNull();
     expect(header.classList).toContain('hidden');
     expect(drawer.closest('aside')).not.toBeNull();
     expect(drawer.parentElement!.classList).toContain('md:hidden');
-    for (const f of fields()) {
-      expect(
-        f.querySelector('[id], [aria-controls], [aria-labelledby], [aria-describedby]'),
-      ).toBeNull();
-    }
+    // Постоянный <p role="alert"> есть только в drawer; без подсказки поле на него не ссылается.
+    const ariaLinks = '[aria-controls], [aria-labelledby], [aria-describedby]';
+    expect(header.querySelector(`[id], ${ariaLinks}`)).toBeNull();
+    expect(drawer.querySelector(ariaLinks)).toBeNull();
+    expect([...drawer.querySelectorAll('[id]')].map((n) => n.getAttribute('role'))).toEqual([
+      'alert',
+    ]);
   });
 
   it('Search в drawer применяет запрос, закрывает меню и возвращает фокус на гамбургер', async () => {
