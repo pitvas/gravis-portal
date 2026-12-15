@@ -72,7 +72,7 @@ describe('Header (доступность)', () => {
     expect(avatar.getAttribute('aria-label')).toBe('Account menu for Ann Lee (ann@lee.co)');
   });
 
-  it('меню аккаунта: блок с именем и email скрыт от AT, виден визуально; в role=menu только Sign out', () => {
+  it('меню аккаунта: блок с именем и email скрыт от AT, виден визуально; в role=menu два пункта', () => {
     create(USER, { showUserMenu: true });
     el().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
     fixture.detectChanges();
@@ -81,8 +81,70 @@ describe('Header (доступность)', () => {
     expect(info.textContent).toContain('Ann Lee');
     expect(info.textContent).toContain('ann@lee.co');
     const items = panel.querySelectorAll('[role="menuitem"]');
-    expect(items).toHaveLength(1);
-    expect(items[0].textContent).toContain('Sign out');
+    // «Change password» стоит над «Sign out»; в тексте пункта первым идёт имя иконки.
+    expect([...items].map((i) => i.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
+      'lockChange password',
+      'logoutSign out',
+    ]);
+  });
+
+  describe('«Change password»', () => {
+    const openMenu = () => {
+      el().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
+      fixture.detectChanges();
+    };
+    const changePasswordItem = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((i) =>
+        i.textContent!.includes('Change password'),
+      )!;
+
+    it('выбор пункта сообщает MainLayout-у кнопку-аватар, когда меню уже закрыто', async () => {
+      create(USER, { showUserMenu: true });
+      const requested = vi.fn();
+      fixture.componentInstance.changePasswordRequested.subscribe(requested);
+      openMenu();
+
+      changePasswordItem().click();
+      // Не раньше закрытия меню: иначе Material вернул бы фокус на аватар поверх диалога.
+      expect(requested).not.toHaveBeenCalled();
+      await Promise.resolve();
+
+      expect(requested).toHaveBeenCalledTimes(1);
+      expect(requested).toHaveBeenCalledWith(el().querySelector('button[aria-haspopup="menu"]'));
+    });
+
+    it('закрытие меню без выбора пункта (Esc) ничего не сообщает', async () => {
+      create(USER, { showUserMenu: true });
+      const requested = vi.fn();
+      fixture.componentInstance.changePasswordRequested.subscribe(requested);
+      openMenu();
+
+      document
+        .querySelector('[role="menu"]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+      fixture.detectChanges();
+      await Promise.resolve();
+
+      // Меню действительно закрылось, а событие не ушло.
+      expect(
+        el().querySelector('button[aria-haspopup="menu"]')!.getAttribute('aria-expanded'),
+      ).toBe('false');
+      expect(requested).not.toHaveBeenCalled();
+    });
+
+    it('пункт не вызывает logout', async () => {
+      const logout = vi.fn();
+      TestBed.configureTestingModule({
+        providers: [{ provide: AuthService, useValue: { currentUser: signal(USER), logout } }],
+      });
+      fixture = TestBed.createComponent(Header);
+      fixture.componentRef.setInput('showUserMenu', true);
+      fixture.detectChanges();
+      openMenu();
+      changePasswordItem().click();
+      await Promise.resolve();
+      expect(logout).not.toHaveBeenCalled();
+    });
   });
 
   it('режим AuthLayout: ни поиска, ни колокольчика, ни аватара', () => {

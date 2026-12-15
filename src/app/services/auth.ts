@@ -1,16 +1,17 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable, finalize, firstValueFrom, from, tap, throwError, timeout } from 'rxjs';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { Observable, defer, finalize, firstValueFrom, from, tap, throwError, timeout } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthFlowService } from './auth-flow';
+import { UNDER_AUTH_LOCK, runUnderAuthLock } from './auth-lock';
 
 const API_URL = `${environment.apiBaseUrl}/api/auth`;
+// Смена пароля лежит вне /api/auth/: interceptor не ставит Bearer на /api/auth/*, а здесь он нужен.
+const CHANGE_PASSWORD_URL = `${environment.apiBaseUrl}/api/account/password`;
 const USER_KEY = 'gravis.user';
 // Ключ старой версии портала, где access-токен лежал в localStorage. Сейчас токен
 // только в памяти, а просроченный JWT остаётся в браузерах — убираем при старте.
 const LEGACY_TOKEN_KEY = 'gravis.token';
-// Имя общего для вкладок замка (Web Locks) на refresh.
-const REFRESH_LOCK = 'gravis.auth.refresh';
 // Потолок на один /refresh. Запрос держит замок, а за ним могут стоять другие вкладки,
 // поэтому зависший ответ не должен блокировать их: по таймауту запрос отменяется,
 // замок освобождается. Для маленького JSON-запроса 10 с — с большим запасом.
@@ -96,8 +97,7 @@ export class AuthService {
             tap((res) => this.setAccessToken(res.token, res.user)),
           ),
         );
-      const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
-      const run: Promise<AuthResponse> = locks ? locks.request(REFRESH_LOCK, post) : post();
+      const run = runUnderAuthLock(post);
       // Поле очищается до того, как подписчики увидят результат (finally раньше их then).
       const tracked: Promise<AuthResponse> = run.finally(() => {
         if (this.inflight === tracked) this.inflight = null;
@@ -134,6 +134,27 @@ export class AuthService {
   // останется валидной и тихий /refresh при следующем старте вернёт сессию.
   logout(): Observable<unknown> {
     return this.http.post(`${API_URL}/logout`, {}).pipe(finalize(() => this.clearSession()));
+  }
+
+  // Смена пароля из аккаунта. Ответ несёт новую пару токенов (все сессии пользователя на сервере
+  // завершены, этому устройству открыта новая) и меняет refresh-cookie, поэтому запрос идёт под
+  // тем же замком вкладок, что и /refresh: замок берёт authLockInterceptor по метке в контексте.
+  // Токен и профиль кладутся в сервис при любом исходе подписки: если диалог успели закрыть
+  // (уход со страницы), без этого в памяти остался бы уже отозванный access-токен.
+  changePassword(currentPassword: string, newPassword: string): Observable<AuthResponse> {
+    return defer(() =>
+      from(
+        firstValueFrom(
+          this.http
+            .post<AuthResponse>(
+              CHANGE_PASSWORD_URL,
+              { currentPassword, newPassword },
+              { context: new HttpContext().set(UNDER_AUTH_LOCK, true) },
+            )
+            .pipe(tap((res) => this.setAccessToken(res.token, res.user))),
+        ),
+      ),
+    );
   }
 
   // Обновляем access-токен из нового ответа /refresh (вызывается из interceptor).

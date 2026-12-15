@@ -3,6 +3,7 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService, AuthResponse, AuthUser, REFRESH_TIMEOUT_MS } from './auth';
 import { AuthFlowService } from './auth-flow';
+import { fakeLocks } from '../testing/fake-locks';
 import { MemoryStorage, stubWebStorage } from '../testing/memory-storage';
 
 const API = '/api/auth';
@@ -257,29 +258,6 @@ describe('AuthService', () => {
   describe('refresh под замком вкладок (Web Locks)', () => {
     const REFRESH = `${API}/refresh`;
     const UNAUTH = { status: 401, statusText: 'Unauthorized' };
-
-    // Минимальная модель navigator.locks: эксклюзивный замок, очередь, AbortSignal.
-    function fakeLocks() {
-      let tail: Promise<unknown> = Promise.resolve();
-      let held = false;
-      const names: string[] = [];
-      const request = vi.fn((name: string, cb: () => Promise<unknown>) => {
-        names.push(name);
-        return new Promise((resolve, reject) => {
-          tail = tail.then(async () => {
-            held = true;
-            try {
-              resolve(await cb());
-            } catch (e) {
-              reject(e);
-            } finally {
-              held = false;
-            }
-          });
-        });
-      });
-      return { request, names, isHeld: () => held };
-    }
 
     const nextRefresh = () => vi.waitFor(() => httpMock.expectOne(REFRESH));
     const tick = () => new Promise((r) => setTimeout(r, 0));

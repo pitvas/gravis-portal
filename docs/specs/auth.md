@@ -3,7 +3,7 @@
 ## Цель
 Регистрация по email с подтверждением кодом (3 шага), вход по email/паролю, смена пароля, сохранение сессии между перезагрузками, прозрачное обновление токена и выход. Ориентир по безопасности — OWASP ASVS 5.0 L1 (матрица — `gravis-api/docs/asvs-auth.md`), правила паролей и восстановления — NIST SP 800-63B-4.
 
-Спека описывает **целевое** поведение; что ещё в работе — раздел «Статус и расхождения».
+Спека описывает поведение, которое есть в коде; решения и отличия — раздел «Статус и расхождения».
 
 Связанные спеки: [password-reset.md](password-reset.md) — восстановление пароля и тексты всех писем; [api-proxy.md](api-proxy.md) — same-origin прокси и заголовки.
 
@@ -46,7 +46,7 @@
 **Выход**: аватар -> Sign out -> `logout`, затем полная перезагрузка на `/auth/login`.
 
 ## UI
-Каждый шаг — отдельный компонент с `mat-card` по центру (`max-w-md`), кнопки в `mat-card-actions`. Токены и паттерны — [design-system.md](../design-system.md): п. 10.1–10.5, 10.15–10.17 (есть в коде) и 10.6, 10.9 (диалог смены пароля — план). Раздел описывает целевое состояние; в верстке пока нет только диалога смены пароля и пункта меню «Change password» (P3).
+Каждый шаг — отдельный компонент с `mat-card` по центру (`max-w-md`), кнопки в `mat-card-actions`. Токены и паттерны — [design-system.md](../design-system.md): п. 10.1–10.6, 10.9, 10.15–10.17.
 
 ### Общие правила (действуют и сейчас)
 - **Форма и Enter**: поля и кнопка действия внутри `<form (ngSubmit)>`, кнопка `type="submit"`. Обработчик первой строкой отсекает невалидную форму и повторную отправку во время запроса (`isSubmitting`); на невалидной форме (Enter или клик) все поля помечаются touched (видны `mat-error`) и фокус уходит на первое невалидное поле. Все остальные кнопки внутри `<form>` («Back», «Resend code», показ пароля) — `type="button"` (или ссылки): они не отправляют форму и не реагируют на Enter в поле.
@@ -173,7 +173,7 @@
 - Ошибки поля: обязательность «{Поле} is required» — по прежним правилам; минимум «Password must be at least 8 characters»; максимум 128 «Max 128 characters»; подтверждение — «Please confirm your password» / «Passwords do not match» (для сброса и смены — «Please confirm your new password»).
 
 ### Смена пароля: меню и диалог
-**Меню аватара** (п. 10.9): новый пункт `mat-menu-item` над «Sign out» — иконка `lock` + «Change password». Выбор пункта открывает диалог по п. 10.6 (`DIALOG_PROVIDERS` уже на `MainLayout`, где живёт header).
+**Меню аватара** (п. 10.9): новый пункт `mat-menu-item` над «Sign out» — иконка `lock` + «Change password». Выбор пункта открывает диалог по п. 10.6. Открывает его `MainLayout` (там `DIALOG_PROVIDERS`), header только сообщает о выборе: он общий с `AuthLayout`, и импорт диалога в нём утяжелил бы страницы входа.
 
 ```
 ┌ Change Password ──────────────────┐   ширина 90vw, max 400 px
@@ -200,6 +200,8 @@
 | сбой сети / `500` | область ошибки: «Failed to change password. Please try again.» |
 | успех | диалог закрыт, snackbar «Password changed. Other devices were signed out» (5 с) |
 | потеря сессии (`401` -> refresh не удался) | диалог закрывается при уходе на `/auth/login` (его закрывает `MainLayout`, см. [app-shell.md](app-shell.md)), там snackbar «Your session has expired. Please sign in again.» |
+
+Запрос меняет refresh-cookie, поэтому идёт под тем же замком вкладок, что и `/refresh` (см. «Несколько вкладок»): иначе ответ параллельного `/refresh` соседней вкладки мог бы записать поверх новой cookie уже отозванную. На `401` (истёк access-токен) замок сначала освобождается, затем обычный порядок: `/refresh` и один повтор. Потолок ожидания ответа — 20 с, после него текст сбоя сети.
 
 Фокус: при открытии — на «Current password»; после закрытия (отмена, Esc, успех) — на кнопку-аватар. Явно передать `restoreFocus` с элементом аватара: диалог открывается из пункта меню, а он к моменту закрытия уничтожен, и фокус по умолчанию упал бы на `body`. Поведение ошибок и Enter — по общим правилам; область ошибки — вне прокручиваемого content (п. 10.3).
 
@@ -310,6 +312,7 @@ Reflow: при 320 px и зуме 200 % горизонтального скро�
 - [ ] Verify: подзаголовок регистрации «Enter the 6-digit code from the email we sent to {email}» не утверждает, что код пришёл; «Resend code» — `type="button"`, в кулдауне `aria-disabled="true"`, фокус с неё не уходит; после успешной повторной отправки поле кода очищено, статус «Code sent»; `CODE_COOLDOWN` на самой кнопке запускает отсчёт из `Retry-After` без навигации; по окончании статус «You can request a new code now».
 - [ ] «Back» — кнопка `type="button"` слева в `mat-card-actions`, основное действие справа (`ms-auto`); во время запроса `aria-disabled`; на `/auth/login` её нет; «Forgot password?» стоит под полем пароля справа, в Tab-порядке после кнопки показа пароля.
 - [ ] Смена пароля: пункт «Change password» в меню аватара открывает диалог; успех закрывает его, обновляет access-токен в памяти, показывает snackbar «Password changed. Other devices were signed out» и возвращает фокус на кнопку-аватар; `CURRENT_PASSWORD_INVALID` — `mat-error` «Current password is incorrect» на поле текущего пароля с фокусом в нём, диалог открыт, `/refresh` не вызывается; во время запроса диалог не закрывается по Esc и клику по фону.
+- [ ] Смена пароля с истёкшим access-токеном: `401` -> один `/refresh` -> повтор, без взаимной блокировки на замке вкладок; пока запрос в пути, `/refresh` из другой вкладки ждёт.
 - [ ] Enter в любом поле валидной формы отправляет её; на невалидной — запроса нет; двойная отправка даёт один запрос.
 - [ ] Кнопка действия не `disabled`: при невалидной форме и во время запроса у неё `aria-disabled="true"`, фокус сохраняется.
 - [ ] Ошибки запроса видны в области `role="alert"` на странице (не в snackbar); новая отправка её очищает.
@@ -338,20 +341,21 @@ Reflow: при 320 px и зуме 200 % горизонтального скро�
 - [ ] API: `register` без предшествующего `verify-code` (`verified: true`) либо без/с неверным `verificationToken` -> `400` (`Validation failed` или `Email not verified`).
 
 ## Статус и расхождения
-**В коде сейчас:** регистрация в 3 шага и восстановление пароля в 4 шага на общих компонентах email/verify, вход (показ пароля, «Forgot password?», тексты блокировки и лимитов), «Back», «Resend code» с отсчётом, сообщение об истёкшей сессии, выход, refresh с ротацией под замком вкладок, guard-ы и interceptor. Нет только смены пароля из аккаунта (диалог и пункт меню).
+**В коде сейчас:** регистрация в 3 шага и восстановление пароля в 4 шага на общих компонентах email/verify, вход (показ пароля, «Forgot password?», тексты блокировки и лимитов), «Back», «Resend code» с отсчётом, сообщение об истёкшей сессии, выход, смена пароля из аккаунта (пункт меню и диалог), refresh с ротацией под замком вкладок, guard-ы и interceptor-ы.
 
-**В работе:** остальное поведение из этой спеки. Портал:
+Портал сделан в три PR:
 
 | PR | Что добавляет | Статус |
 |---|---|---|
 | P1 | Относительный `/api` через прокси, Web Locks для refresh, заголовки безопасности | смержен |
-| P2 | Back, Resend code, восстановление пароля, показ пароля, сообщения о блокировке и истёкшей сессии | в коде, проверено в браузере |
-| P3 | Диалог смены пароля | не начат |
+| P2 | Back, Resend code, восстановление пароля, показ пароля, сообщения о блокировке и истёкшей сессии | смержен |
+| P3 | Диалог смены пароля, общий замок вкладок для запросов, меняющих refresh-cookie | в коде, проверено в браузере |
 
 API: PR A1–A3, состав и статус — в `gravis-api/docs/asvs-auth.md`.
 
 - **Выкатка одна**, после всех PR: портал и API меняют контракт одновременно, все пользователи один раз входят заново. Поэтому ветка портала «старый API без `verificationToken`» в P2 удалена: `emailVerified` как отдельного факта нет, шаг details открывает наличие токена.
-- **Состояние флоу** (`services/auth-flow.ts`, `AuthFlowService`): раздельно для регистрации и сброса — адрес, токен, метка конца кулдауна и «черновик» поля email; общий для кодов запрос `sendCode`/`verifyCode` с `flow`. Тексты ошибок по `code` — `services/auth-errors.ts`, правила форм и проверка длины пароля — `services/auth-forms.ts`, кнопка показа пароля — `components/password-toggle/` (диалог P3 берёт их же).
+- **Состояние флоу** (`services/auth-flow.ts`, `AuthFlowService`): раздельно для регистрации и сброса — адрес, токен, метка конца кулдауна и «черновик» поля email; общий для кодов запрос `sendCode`/`verifyCode` с `flow`. Тексты ошибок по `code` — `services/auth-errors.ts`, правила форм и проверка длины пароля — `services/auth-forms.ts`, кнопка показа пароля — `components/password-toggle/`; диалог смены пароля берёт их же.
+- **Замок вкладок** (`services/auth-lock.ts`): запрос с меткой `UNDER_AUTH_LOCK` оборачивает `authLockInterceptor`. Он стоит после `authInterceptor` (`services/auth-interceptors.ts`), поэтому держит замок только на время самого запроса; при обратном порядке `401` привёл бы к взаимной блокировке с `/refresh`.
 - **Сообщение об истёкшей сессии** показывает страница логина: interceptor лишь поднимает флаг `AuthService.sessionExpired` (его грузит initial-чанк, а snackbar — ленивый). Флаг ставится только при `401` от `/refresh`; таймаут, сетевой сбой и старт приложения без cookie его не ставят.
 - Что спека оставила открытым и как решено в P2: во время повторной отправки кода «Next» и «Back» тоже `aria-disabled`; «Sending…» на кнопке «Resend code» — `aria-hidden` с тем же `sr-only` именем «Resend code»; пустой `Retry-After` в тексте ошибки превращается в «Try again later», а не «in NaN min»; email на «Create account» с логина не переносится (спека описывает только «Forgot password?»).
 - **Периодического refresh нет**: `/refresh` вызывается при старте и после `401`.
@@ -362,5 +366,5 @@ API: PR A1–A3, состав и статус — в `gravis-api/docs/asvs-auth.
 - **Сознательно нет** MFA, списка активных сессий, смены email и удаления аккаунта. Минимум пароля 8, а не 15 по NIST. Обоснования — `gravis-api/docs/asvs-auth.md`, «Отступления».
 
 ## Связанные файлы
-Портал: `src/app/services/{auth.ts,auth-flow.ts,auth-errors.ts,auth-forms.ts,countdown.ts,auth.guards.ts,auth.interceptor.ts}`, `app.config.ts` (`provideAppInitializer`), `app.routes.ts`, `components/{auth-layout,header,password-toggle}/`, `pages/auth/{login,auth-email,auth-verify,register-details,reset-password}/`; план: `components/change-password-dialog/`.
-API: `src/routes/auth.routes.ts`, `controllers/auth.controller.ts`, `services/auth.service.ts`, `services/email/*`, `middleware/{validate,auth,rate-limit,error-handler}.ts`, `models/{user,verification-code,refresh-token}.model.ts`, `config/env.ts`.
+Портал: `src/app/services/{auth.ts,auth-flow.ts,auth-errors.ts,auth-forms.ts,countdown.ts,auth.guards.ts,auth.interceptor.ts,auth-lock.ts,auth-interceptors.ts}`, `app.config.ts` (`provideAppInitializer`), `app.routes.ts`, `components/{auth-layout,main-layout,header,password-toggle,change-password-dialog}/`, `pages/auth/{login,auth-email,auth-verify,register-details,reset-password}/`.
+API: `src/routes/{auth,account}.routes.ts`, `controllers/{auth,account}.controller.ts`, `services/{auth.service,session,password,password-policy,password-change,login-attempts,verification-codes}.ts`, `services/email/*`, `middleware/{validate,auth,origin,rate-limit,error-handler}.ts`, `models/{user,session,refresh-token,verification-code}.model.ts`, `config/env.ts`.
