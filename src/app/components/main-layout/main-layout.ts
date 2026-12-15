@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { MatDialog } from '@angular/material/dialog';
 import { RouterOutlet } from '@angular/router';
 import { Header } from '../header/header';
 import { Sidebar } from '../sidebar/sidebar';
@@ -35,6 +36,13 @@ export class MainLayout {
   private readonly injector = inject(Injector);
 
   constructor() {
+    // closeOnNavigation у Material слушает только popstate, а router.navigate (уход на
+    // /auth/login при истёкшей сессии) его не вызывает. К тому же MatDialog из
+    // DIALOG_PROVIDERS кладёт открытые диалоги в список корневого MatDialog (skipSelf),
+    // и собственный ngOnDestroy закрывает пустой список. Поэтому закрываем явно.
+    const dialog = inject(MatDialog);
+    inject(DestroyRef).onDestroy(() => dialog.closeAll());
+
     // Если drawer открыт и окно расширили до md+, сбрасываем состояние: иначе на
     // десктопе останется ловушка фокуса у статичного сайдбара.
     inject(BreakpointObserver)

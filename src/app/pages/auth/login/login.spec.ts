@@ -2,7 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../../services/auth';
+import { AuthFlowService } from '../../../services/auth-flow';
+import { typeInto, visibleText } from '../../../testing/dom';
 import { stubWebStorage } from '../../../testing/memory-storage';
 import { Login } from './login';
 
@@ -15,6 +18,8 @@ describe('Login', () => {
   let auth: AuthService;
   let httpMock: HttpTestingController;
   let navigate: ReturnType<typeof vi.fn>;
+  let navigateByUrl: ReturnType<typeof vi.fn>;
+  let snackOpen: ReturnType<typeof vi.fn>;
 
   const button = () =>
     fixture.nativeElement.querySelector('button[mat-flat-button]') as HTMLButtonElement;
@@ -31,10 +36,18 @@ describe('Login', () => {
 
   beforeEach(() => {
     stubWebStorage();
+    snackOpen = vi.fn();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(withXhr()), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+        { provide: MatSnackBar, useValue: { open: snackOpen } },
+      ],
     });
-    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true) as never;
+    const router = TestBed.inject(Router);
+    navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true) as never;
+    navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true) as never;
     auth = TestBed.inject(AuthService);
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -107,6 +120,13 @@ describe('Login', () => {
     httpMock.expectOne(LOGIN).flush({ token: 't', user: USER });
   });
 
+  it('email на логине: autocomplete=username для менеджера паролей', () => {
+    create('', '');
+    expect(
+      fixture.nativeElement.querySelector('input[name="email"]').getAttribute('autocomplete'),
+    ).toBe('username');
+  });
+
   it('у страницы есть h1 и поля с name', () => {
     create('', '');
     expect(fixture.nativeElement.querySelector('mat-card-title h1').textContent).toContain(
@@ -160,5 +180,187 @@ describe('Login', () => {
     component.onLogin();
     expect(component.formError()).toBe('');
     httpMock.expectOne(LOGIN).flush({ token: 't', user: USER });
+  });
+
+  describe('сообщения о блокировке и лимитах', () => {
+    function failWith(status: number, body: object, headers: Record<string, string> = {}): void {
+      create('a@b.co', 'pw');
+      button().click();
+      httpMock.expectOne(LOGIN).flush(body, { status, statusText: 'x', headers });
+      fixture.detectChanges();
+    }
+
+    it('LOGIN_LOCKED: минуты вверх из Retry-After, кнопка Log in не блокируется', () => {
+      failWith(429, { error: 'x', code: 'LOGIN_LOCKED' }, { 'Retry-After': '61' });
+      expect(alertText()).toBe(
+        'Too many failed attempts. Try again in 2 min or reset your password.',
+      );
+      expect(button().getAttribute('aria-disabled')).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('LOGIN_LOCKED с Retry-After 5 с -> 1 мин (минимум)', () => {
+      failWith(429, { error: 'x', code: 'LOGIN_LOCKED' }, { 'Retry-After': '5' });
+      expect(alertText()).toContain('Try again in 1 min');
+    });
+
+    it('LOGIN_LOCKED без Retry-After: «later», без NaN', () => {
+      failWith(429, { error: 'x', code: 'LOGIN_LOCKED' });
+      expect(alertText()).toBe('Too many failed attempts. Try again later or reset your password.');
+    });
+
+    it('PASSWORD_DISABLED: текст про сброс пароля; ссылка «Forgot password?» остаётся', () => {
+      failWith(403, { error: 'x', code: 'PASSWORD_DISABLED' });
+      expect(alertText()).toBe(
+        'Sign-in is disabled after too many failed attempts. Reset your password to continue.',
+      );
+      expect(fixture.nativeElement.querySelector('a[href="/auth/reset/email"]')).toBeTruthy();
+    });
+
+    it('RATE_LIMITED', () => {
+      failWith(429, { error: 'x', code: 'RATE_LIMITED' }, { 'Retry-After': '900' });
+      expect(alertText()).toBe('Too many requests. Try again in 15 min.');
+    });
+
+    it('сообщение сбрасывается правкой поля', () => {
+      failWith(429, { error: 'x', code: 'LOGIN_LOCKED' }, { 'Retry-After': '60' });
+      typeInto(fixture.nativeElement.querySelector('input[name="password"]'), 'other');
+      fixture.detectChanges();
+      expect(alertText()).toBe('');
+    });
+  });
+
+  describe('показ пароля', () => {
+    const pw = () =>
+      fixture.nativeElement.querySelector('input[name="password"]') as HTMLInputElement;
+    const toggle = () =>
+      fixture.nativeElement.querySelector('app-password-toggle button') as HTMLButtonElement;
+
+    it('кнопка «Show password»: постоянное имя, aria-pressed, type=button; поле скрыто', () => {
+      create('', '');
+      expect(toggle().getAttribute('aria-label')).toBe('Show password');
+      expect(toggle().getAttribute('aria-pressed')).toBe('false');
+      expect(toggle().getAttribute('type')).toBe('button');
+      expect(pw().type).toBe('password');
+      expect(pw().getAttribute('autocomplete')).toBe('current-password');
+    });
+
+    it('клик переключает type, имя не меняется, фокус остаётся на кнопке, форма не отправляется', () => {
+      create('a@b.co', 'pw');
+      toggle().focus();
+      toggle().click();
+      fixture.detectChanges();
+
+      expect(pw().type).toBe('text');
+      expect(toggle().getAttribute('aria-pressed')).toBe('true');
+      expect(toggle().getAttribute('aria-label')).toBe('Show password');
+      expect(document.activeElement).toBe(toggle());
+      httpMock.expectNone(LOGIN);
+
+      toggle().click();
+      fixture.detectChanges();
+      expect(pw().type).toBe('password');
+    });
+
+    it('вставка в поле пароля не блокируется', () => {
+      create('', '');
+      const paste = new Event('paste', { bubbles: true, cancelable: true });
+      pw().dispatchEvent(paste);
+      expect(paste.defaultPrevented).toBe(false);
+    });
+
+    it('после ошибки входа состояние показа сохраняется', () => {
+      create('a@b.co', 'pw');
+      toggle().click();
+      button().click();
+      httpMock
+        .expectOne(LOGIN)
+        .flush({ error: 'Invalid credentials' }, { status: 401, statusText: 'x' });
+      fixture.detectChanges();
+      expect(pw().type).toBe('text');
+    });
+  });
+
+  describe('«Forgot password?»', () => {
+    const link = () =>
+      fixture.nativeElement.querySelector('a[href="/auth/reset/email"]') as HTMLAnchorElement;
+
+    it('ссылка на /auth/reset/email под полем пароля, справа; email в URL нет', () => {
+      create('a@b.co', 'pw');
+      expect(visibleText(link())).toBe('Forgot password?');
+      expect(link().getAttribute('href')).toBe('/auth/reset/email');
+      expect(link().parentElement?.className).toContain('justify-end');
+    });
+
+    it('клик передаёт введённый email шагу сброса через сервис, не через URL', () => {
+      create('typed@b.co', '');
+      link().click();
+      expect(TestBed.inject(AuthFlowService).reset.draft()).toBe('typed@b.co');
+      expect(link().getAttribute('href')).not.toContain('typed');
+      expect(navigateByUrl.mock.calls.map((c) => String(c[0]))).not.toContainEqual(
+        expect.stringContaining('typed'),
+      );
+    });
+
+    it('порядок в DOM и Tab: Email, Password, Show password, Forgot password?, Create account, Log in', () => {
+      create('', '');
+      const focusable = [
+        ...fixture.nativeElement.querySelectorAll('input, button, a[href]'),
+      ] as HTMLElement[];
+      const labels = focusable.map(
+        (el) => el.getAttribute('name') ?? el.getAttribute('aria-label') ?? visibleText(el),
+      );
+      expect(labels).toEqual([
+        'email',
+        'password',
+        'Show password',
+        'Forgot password?',
+        'Create account',
+        'Log in',
+      ]);
+    });
+
+    it('«Back» на логине нет; Log in справа (ms-auto), Create account слева', () => {
+      create('', '');
+      expect(visibleText(fixture.nativeElement)).not.toContain('Back');
+      expect(button().classList.contains('ms-auto')).toBe(true);
+      expect(
+        fixture.nativeElement.querySelector('mat-card-actions').firstElementChild.textContent,
+      ).toContain('Create account');
+    });
+  });
+
+  describe('подстановка email', () => {
+    it('адрес, возвращённый «Back» или сбросом пароля, подставлен в поле и забран один раз', () => {
+      TestBed.inject(AuthFlowService).setLoginEmail('back@b.co');
+      fixture = TestBed.createComponent(Login);
+      fixture.detectChanges();
+
+      const email = fixture.nativeElement.querySelector('input[name="email"]') as HTMLInputElement;
+      expect(email.value).toBe('back@b.co');
+      expect(TestBed.inject(AuthFlowService).takeLoginEmail()).toBe('');
+    });
+  });
+
+  describe('сообщение об истёкшей сессии', () => {
+    it('флаг от interceptor: snackbar-ошибка один раз, флаг снят', () => {
+      auth.sessionExpired.set(true);
+      create('', '');
+      expect(snackOpen).toHaveBeenCalledWith(
+        'Your session has expired. Please sign in again.',
+        'Close',
+        { politeness: 'assertive' },
+      );
+      expect(auth.sessionExpired()).toBe(false);
+
+      fixture.destroy();
+      create('', '');
+      expect(snackOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it('без флага (обычный заход, старт без cookie) сообщения нет', () => {
+      create('', '');
+      expect(snackOpen).not.toHaveBeenCalled();
+    });
   });
 });

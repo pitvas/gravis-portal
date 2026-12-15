@@ -200,6 +200,68 @@ describe('authInterceptor', () => {
     });
   });
 
+  describe('сообщение «сессия истекла»', () => {
+    it('refresh вернул 401: поднят флаг для страницы логина', async () => {
+      auth.setAccessToken('old', USER);
+      call(`${BASE}/api/cards/1`);
+      httpMock.expectOne(`${BASE}/api/cards/1`).flush(null, UNAUTH);
+      httpMock.expectOne(REFRESH).flush(null, UNAUTH);
+      await tick();
+
+      expect(auth.sessionExpired()).toBe(true);
+      expect(navigate).toHaveBeenCalledWith(['/auth/login']);
+    });
+
+    it('3 параллельных 401: один переход и флаг поднят', async () => {
+      auth.token.set('old');
+      ['a', 'b', 'c'].forEach((u) => call(`${BASE}/api/${u}`));
+      for (const u of ['a', 'b', 'c'])
+        expectWithToken(`${BASE}/api/${u}`, 'old').flush(null, UNAUTH);
+      httpMock.expectOne(REFRESH).flush(null, UNAUTH);
+      await tick();
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(auth.sessionExpired()).toBe(true);
+    });
+
+    it.each([
+      ['сетевая ошибка', () => httpMock.expectOne(REFRESH).error(new ProgressEvent('error'))],
+      [
+        '500',
+        () => httpMock.expectOne(REFRESH).flush(null, { status: 500, statusText: 'Server Error' }),
+      ],
+    ])('refresh: %s — выход на логин без сообщения', async (_name, fail) => {
+      auth.token.set('old');
+      call(`${BASE}/api/a`);
+      httpMock.expectOne(`${BASE}/api/a`).flush(null, UNAUTH);
+      fail();
+      await tick();
+
+      expect(auth.sessionExpired()).toBe(false);
+      expect(navigate).toHaveBeenCalledWith(['/auth/login']);
+    });
+
+    it('старт приложения без cookie (init, 401): сообщения нет', async () => {
+      const done = auth.init();
+      httpMock.expectOne(REFRESH).flush(null, UNAUTH);
+      await done;
+
+      expect(auth.sessionExpired()).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('успешный refresh флаг не трогает', async () => {
+      auth.token.set('old');
+      call(`${BASE}/api/a`);
+      httpMock.expectOne(`${BASE}/api/a`).flush(null, UNAUTH);
+      httpMock.expectOne(REFRESH).flush({ token: 'new', user: USER });
+      await tick();
+      expectWithToken(`${BASE}/api/a`, 'new').flush({});
+
+      expect(auth.sessionExpired()).toBe(false);
+    });
+  });
+
   describe('ошибки, которые не трогаем', () => {
     it('401 на самом /api/auth/* пробрасывается без refresh', async () => {
       auth.token.set('tok');

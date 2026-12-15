@@ -1,10 +1,5 @@
 import { Routes } from '@angular/router';
-import {
-  authGuard,
-  pendingEmailGuard,
-  publicGuard,
-  emailVerifiedGuard,
-} from './services/auth.guards';
+import { authGuard, pendingEmailGuard, publicGuard, verifiedGuard } from './services/auth.guards';
 
 // Страницы и layout-ы грузятся лениво (loadComponent): при eager-импортах весь
 // Material (dialog, menu, snackbar, card) попадает в initial-чанк, и сборка
@@ -22,25 +17,52 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/auth/login/login').then((m) => m.Login),
       },
       { path: 'register', redirectTo: 'register/email', pathMatch: 'full' },
+      // Шаги email и verify общие для регистрации и сброса: data.flow выбирает тексты,
+      // запросы и следующий маршрут. Состояние флоу раздельное (AuthFlowService).
       {
         path: 'register/email',
         title: 'Create account – Gravis',
-        loadComponent: () =>
-          import('./pages/auth/register-email/register-email').then((m) => m.RegisterEmail),
+        data: { flow: 'register' },
+        loadComponent: () => import('./pages/auth/auth-email/auth-email').then((m) => m.AuthEmail),
       },
       {
         path: 'register/verify',
         title: 'Verify your email – Gravis',
+        data: { flow: 'register' },
         canActivate: [pendingEmailGuard],
         loadComponent: () =>
-          import('./pages/auth/register-verify/register-verify').then((m) => m.RegisterVerify),
+          import('./pages/auth/auth-verify/auth-verify').then((m) => m.AuthVerify),
       },
       {
         path: 'register/details',
         title: 'Your details – Gravis',
-        canActivate: [emailVerifiedGuard],
+        data: { flow: 'register' },
+        canActivate: [verifiedGuard],
         loadComponent: () =>
           import('./pages/auth/register-details/register-details').then((m) => m.RegisterDetails),
+      },
+      { path: 'reset', redirectTo: 'reset/email', pathMatch: 'full' },
+      {
+        path: 'reset/email',
+        title: 'Reset password – Gravis',
+        data: { flow: 'reset' },
+        loadComponent: () => import('./pages/auth/auth-email/auth-email').then((m) => m.AuthEmail),
+      },
+      {
+        path: 'reset/verify',
+        title: 'Check your email – Gravis',
+        data: { flow: 'reset' },
+        canActivate: [pendingEmailGuard],
+        loadComponent: () =>
+          import('./pages/auth/auth-verify/auth-verify').then((m) => m.AuthVerify),
+      },
+      {
+        path: 'reset/password',
+        title: 'New password – Gravis',
+        data: { flow: 'reset' },
+        canActivate: [verifiedGuard],
+        loadComponent: () =>
+          import('./pages/auth/reset-password/reset-password').then((m) => m.ResetPassword),
       },
     ],
   },
