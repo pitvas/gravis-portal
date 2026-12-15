@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -13,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, Subject, filter, map, switchMap, timer } from 'rxjs';
+import { Subject, debounceTime, filter } from 'rxjs';
 import { SearchService } from '../../services/search';
 
 // Пауза после последней буквы, мс (спека search.md).
@@ -31,7 +30,6 @@ const DEBOUNCE_MS = 300;
 })
 export class SearchField {
   private readonly search = inject(SearchService);
-  private readonly destroyRef = inject(DestroyRef);
 
   readonly variant = input<'header' | 'drawer'>('header');
   // Открыт ли drawer. Закрытие сбрасывает неотправленный текст к применённому запросу.
@@ -46,28 +44,26 @@ export class SearchField {
   // Черновик: что в поле. Применённый запрос — в SearchService.
   readonly draft = signal('');
 
-  // Идёт композиция: submit формы в это время ничего не применяет.
+  // Идёт композиция: submit формы и пауза ввода в это время ничего не применяют.
   private composing = false;
 
-  // Ожидающая пауза: значение — ждать DEBOUNCE_MS и применить; null — отменить ожидание.
-  // Новое значение заменяет прежнее (switchMap), а уход компонента гасит поток целиком.
-  private readonly pause$ = new Subject<{ value: string; epoch: number } | null>();
+  // Каждый ввод кладёт сюда epoch страницы на момент ввода. Паузу ничто не отменяет: по её
+  // концу применяется ТЕКУЩИЙ черновик. После Esc, «Clear» или стирания текста он пуст или
+  // уже равен запросу, а запись равного значения в signal ничего не меняет.
+  // distinctUntilChanged сюда не добавлять: он сравнивает с прошлым значением потока, а не с
+  // применённым запросом, и повторный ввод того же слова после Esc перестал бы искать.
+  private readonly typed$ = new Subject<number>();
 
   constructor() {
-    this.pause$
+    this.typed$
       .pipe(
-        switchMap((pause) =>
-          pause === null
-            ? EMPTY
-            : timer(DEBOUNCE_MS).pipe(
-                // Вход на страницу мог произойти раньше, чем отработал effect ниже.
-                filter(() => pause.epoch === this.search.epoch()),
-                map(() => pause.value),
-              ),
-        ),
-        takeUntilDestroyed(this.destroyRef),
+        debounceTime(DEBOUNCE_MS),
+        // Черновик не покрывает два случая: страницу уже сменили, но effect ниже ещё не
+        // отработал (epoch устарел), и незаконченную IME-композицию.
+        filter((epoch) => epoch === this.search.epoch() && !this.composing),
+        takeUntilDestroyed(),
       )
-      .subscribe((value) => this.search.apply(value));
+      .subscribe(() => this.search.apply(this.draft()));
 
     // Запрос поменяли снаружи («Clear» в строке, сброс при переходе): тянем черновик за
     // ним. Не трогаем, если он и так равен запросу после trim: иначе набираемый пробел
@@ -79,14 +75,11 @@ export class SearchField {
       });
     });
 
-    // Вход на страницу: отложенный debounce отменяется, черновик = запрос. Введённое на
-    // /category не должно применяться на /category/:id/cards.
+    // Вход на страницу: черновик = запрос, так что отложенная пауза применит то же самое.
+    // Введённое на /category не должно применяться на /category/:id/cards.
     effect(() => {
       this.search.epoch();
-      untracked(() => {
-        this.cancelPause();
-        this.draft.set(this.search.query());
-      });
+      untracked(() => this.draft.set(this.search.query()));
     });
 
     // Закрытие drawer сбрасывает неотправленный текст.
@@ -100,12 +93,11 @@ export class SearchField {
     const value = (event.target as HTMLInputElement).value;
     this.draft.set(value);
     // Во время IME-композиции (китайский, японский, корейский) в поле промежуточный текст:
-    // обновляем только черновик, а запрос запускает compositionend.
-    if ((event as InputEvent).isComposing) {
-      this.cancelPause();
-      return;
-    }
-    this.schedule(value);
+    // обновляем только черновик, а запрос запускает compositionend. У обычного Event
+    // поля isComposing нет.
+    this.composing = (event as InputEvent).isComposing ?? false;
+    if (this.composing) return;
+    this.schedule();
   }
 
   onCompositionStart(): void {
@@ -116,20 +108,19 @@ export class SearchField {
     this.composing = false;
     const value = (event.target as HTMLInputElement).value;
     this.draft.set(value);
-    this.schedule(value);
+    this.schedule();
   }
 
-  private schedule(value: string): void {
+  private schedule(): void {
     if (this.isDrawer()) return;
-    this.cancelPause();
-    const trimmed = value.trim();
+    const trimmed = this.draft().trim();
     if (!trimmed) {
       // Пустое поле — очистка без паузы.
       this.search.clear();
       return;
     }
     if (trimmed === this.search.query()) return;
-    this.pause$.next({ value, epoch: this.search.epoch() });
+    this.typed$.next(this.search.epoch());
   }
 
   // Enter, которым выбирают вариант IME, запрос не применяет (в Safari keydown после
@@ -170,17 +161,11 @@ export class SearchField {
   }
 
   private apply(): void {
-    this.cancelPause();
     this.search.apply(this.draft());
   }
 
   private clear(): void {
-    this.cancelPause();
     this.draft.set('');
     this.search.clear();
-  }
-
-  private cancelPause(): void {
-    this.pause$.next(null);
   }
 }

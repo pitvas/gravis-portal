@@ -16,7 +16,7 @@ while this project has one way to load data, `HttpClient` + operators + `LoadSta
 | Layer | Job |
 |---|---|
 | Service (`src/app/services/`) | Returns a cold `Observable`. Writes its own signals inside the pipe (`tap`, `catchError`). Leaves subscribing to the caller. |
-| Component | Owns the triggers (a `Subject` is only ever a trigger: `retryList$`, `submit$`), builds the pipeline, subscribes once, ends it with `takeUntilDestroyed`. |
+| Component | Owns the triggers (a `Subject` is only ever a trigger: `retryList$`, `submit$`, `typed$`), builds the pipeline, subscribes once, ends it with `takeUntilDestroyed`. |
 | `subscribe` callback | A **synchronous sink**: set a signal, show a snackbar, close a dialog, move focus. `router.navigate()` is fine as the last statement, when nothing waits for it. |
 
 Anything else that takes time (another request, a method returning an Observable, a dialog result, a
@@ -31,8 +31,8 @@ timer, a Promise) belongs upstream, as the inner Observable of a flattening oper
 | Write the user can fire twice: form submit, button | `exhaustMap` |
 | Several triggers for one write: autosave and a Save button | `merge(auto$, manual$)` into one `concatMap`, so the latest value arrives last |
 | Independent requests in parallel | `mergeMap`; `forkJoin` when all results are needed together |
-| Pause after typing | `debounceTime` |
-| Pause that something can cancel | `switchMap(() => timer(ms).pipe(takeUntil(cancel$)))` |
+| Pause after typing | `debounceTime`, then read the current value from its signal instead of cancelling the pause |
+| Skip a repeated value | a `signal` does it already; `distinctUntilChanged` only when every change goes through that stream, resets included |
 | Delay, or a spinner that appears late | `timer` + `takeUntil` |
 
 `switchMap` aborts the previous XHR. For a read that is the point: it replaces request counters and
@@ -136,8 +136,8 @@ closed. If a task seems to need a new exception, keep to the rules and describe 
 ## Specs
 
 Vitest fake timers for time, `HttpTestingController` for requests. RxJS `timer` and `debounceTime` run on
-`setInterval`, so a `toFake` list must include `setInterval` / `clearInterval`. Cover what the operators
-promise:
+`setInterval` and `Date`, so a `toFake` list must include `setInterval`, `clearInterval` and `Date`. Cover
+what the operators promise:
 
 - read: a newer trigger cancels the older request (`req.cancelled` is `true`), and so does `fixture.destroy()`;
 - write: after `fixture.destroy()` `req.cancelled` is `false`, and flushing it still updates the store;
