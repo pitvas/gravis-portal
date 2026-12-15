@@ -25,7 +25,7 @@ describe('CategoryService', () => {
       expect(service.isLoading()).toBe(false);
       expect(service.hasError()).toBe(false);
 
-      service.loadCategories();
+      service.loadCategories().subscribe();
       expect(service.isLoading()).toBe(true);
 
       const req = httpMock.expectOne(API);
@@ -38,7 +38,7 @@ describe('CategoryService', () => {
     });
 
     it('пустой ответ — loaded с пустым списком (честное empty-состояние)', () => {
-      service.loadCategories();
+      service.loadCategories().subscribe();
       httpMock.expectOne(API).flush({ categories: {} });
       expect(service.categories()).toEqual({});
       expect(service.isLoading()).toBe(false);
@@ -46,10 +46,10 @@ describe('CategoryService', () => {
     });
 
     it('ошибка: loading -> error, список очищается (не остаётся прошлый)', () => {
-      service.loadCategories();
+      service.loadCategories().subscribe();
       httpMock.expectOne(API).flush({ categories: { c1: { name: 'Food' } } });
 
-      service.loadCategories();
+      service.loadCategories().subscribe();
       httpMock.expectOne(API).flush(null, FAIL);
 
       expect(service.hasError()).toBe(true);
@@ -58,40 +58,22 @@ describe('CategoryService', () => {
     });
 
     it('Retry: повторный вызов после ошибки снова делает GET и снимает error', () => {
-      service.loadCategories();
+      service.loadCategories().subscribe();
       httpMock.expectOne(API).flush(null, FAIL);
       expect(service.hasError()).toBe(true);
 
-      service.loadCategories();
+      service.loadCategories().subscribe();
       expect(service.hasError()).toBe(false);
       expect(service.isLoading()).toBe(true);
       httpMock.expectOne(API).flush({ categories: { c1: { name: 'A' } } });
       expect(service.categories()).toEqual({ c1: { name: 'A' } });
     });
 
-    it('устаревший ответ (latestRequestId): поздно упавший старый запрос не затирает свежий список', () => {
-      service.loadCategories();
-      const [stale] = httpMock.match(API);
-      service.loadCategories();
-      const fresh = httpMock.expectOne(API);
-
-      fresh.flush({ categories: { c1: { name: 'New' } } });
-      stale.flush(null, FAIL);
-
-      expect(service.hasError()).toBe(false);
-      expect(service.categories()).toEqual({ c1: { name: 'New' } });
-    });
-
-    it('устаревший УСПЕШНЫЙ ответ тоже игнорируется', () => {
-      service.loadCategories();
-      const [stale] = httpMock.match(API);
-      service.loadCategories();
-      const fresh = httpMock.expectOne(API);
-
-      fresh.flush({ categories: { c1: { name: 'New' } } });
-      stale.flush({ categories: { old: { name: 'Old' } } });
-
-      expect(service.categories()).toEqual({ c1: { name: 'New' } });
+    it('отписка отменяет запрос (switchMap страницы опирается на это)', () => {
+      const sub = service.loadCategories().subscribe();
+      const req = httpMock.expectOne(API);
+      sub.unsubscribe();
+      expect(req.cancelled).toBe(true);
     });
   });
 
@@ -187,13 +169,13 @@ describe('CategoryService: поиск (GET /api/categories?q=)', () => {
     httpMock.expectOne((r) => r.url === API && r.params.get('q') === q);
 
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     TestBed.configureTestingModule({
       providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     service = TestBed.inject(CategoryService);
     httpMock = TestBed.inject(HttpTestingController);
-    service.loadCategories();
+    service.loadCategories().subscribe();
     httpMock
       .expectOne(API)
       .flush({ categories: { c1: { name: 'Passport' }, c2: { name: 'Food' } } });
@@ -205,7 +187,7 @@ describe('CategoryService: поиск (GET /api/categories?q=)', () => {
   });
 
   it('шлёт один GET с q; найденное лежит отдельно, полный список не тронут', () => {
-    service.search('pass');
+    service.search('pass').subscribe();
     // До 200 мс экран прежний (запрос не зафиксирован), но «в пути» известно сразу.
     expect(service.searchPending()).toBe(true);
     expect(service.isSearching()).toBe(false);
@@ -224,7 +206,7 @@ describe('CategoryService: поиск (GET /api/categories?q=)', () => {
   });
 
   it('спецсимволы &, + и # доходят до API без искажений', () => {
-    service.search('c++ & a#b');
+    service.search('c++ & a#b').subscribe();
     const req = searchReq('c++ & a#b');
     // Сервер читает адрес как есть: + обязан быть %2B, иначе станет пробелом.
     expect(req.request.urlWithParams).toBe(`${API}?q=c%2B%2B%20%26%20a%23b`);
@@ -232,7 +214,7 @@ describe('CategoryService: поиск (GET /api/categories?q=)', () => {
   });
 
   it('пустой ответ — loaded с пустым найденным', () => {
-    service.search('zzz');
+    service.search('zzz').subscribe();
     searchReq('zzz').flush({ categories: {} });
     expect(service.found()).toEqual({});
     expect(service.shownLoading()).toBe(false);
@@ -240,49 +222,59 @@ describe('CategoryService: поиск (GET /api/categories?q=)', () => {
     expect(service.shown()).toEqual({});
   });
 
-  it('ответ старого запроса после нового не меняет список', () => {
-    service.search('a');
-    const first = httpMock.expectOne((r) => r.params.get('q') === 'a');
-    service.search('ab');
-    const second = searchReq('ab');
-    second.flush({ categories: { c2: { name: 'Abc' } } });
-    // Прежний запрос отменён отпиской, но даже «прилетевший» ответ игнорируется.
-    expect(first.cancelled).toBe(true);
-    expect(service.found()).toEqual({ c2: { name: 'Abc' } });
+  it('отписка отменяет запрос и не оставляет pending и спиннера', () => {
+    const sub = service.search('pass').subscribe();
+    const req = searchReq('pass');
+    expect(service.searchPending()).toBe(true);
+    sub.unsubscribe();
+    vi.advanceTimersByTime(500);
+
+    expect(req.cancelled).toBe(true);
+    expect(service.searchPending()).toBe(false);
+    expect(service.isSearching()).toBe(false);
+    expect(service.shownLoading()).toBe(false);
   });
 
-  it('очистка возвращает полный список без запроса к API и игнорирует поздний ответ', () => {
-    service.search('pass');
-    const req = searchReq('pass');
-    service.search('');
+  it('пустой запрос — очистка: полный список без запроса к API', () => {
+    service.search('pass').subscribe();
+    searchReq('pass').flush({ categories: FOUND });
+    service.search('').subscribe();
 
     expect(service.isSearching()).toBe(false);
     expect(service.shown()).toBe(service.categories());
-    expect(req.cancelled).toBe(true);
     httpMock.expectNone((r) => r.params.has('q'));
   });
 
+  it('resetSearch сбрасывает найденное и запрос', () => {
+    service.search('pass').subscribe();
+    searchReq('pass').flush({ categories: FOUND });
+    service.resetSearch();
+    expect(service.isSearching()).toBe(false);
+    expect(service.found()).toEqual({});
+  });
+
   it('ошибка поиска: shownError, найденное пусто; полный список цел', () => {
-    service.search('pass');
+    service.search('pass').subscribe();
     searchReq('pass').flush(null, FAIL);
     expect(service.shownError()).toBe(true);
     expect(service.hasError()).toBe(false);
     expect(Object.keys(service.categories())).toHaveLength(2);
   });
 
-  it('Retry повторяет тот же запрос', () => {
-    service.search('pass');
+  it('после ошибки новый запрос уходит и отвечает как обычно', () => {
+    service.search('pass').subscribe();
     searchReq('pass').flush(null, FAIL);
-    service.retrySearch();
+    service.search('pass').subscribe();
     expect(service.searchPending()).toBe(true);
     searchReq('pass').flush({ categories: FOUND });
     expect(service.found()).toEqual(FOUND);
+    expect(service.shownError()).toBe(false);
   });
 
   it('поиск, начатый до загрузки полного списка, не мешает ему и наоборот', () => {
-    service.loadCategories();
+    service.loadCategories().subscribe();
     const full = httpMock.expectOne(API);
-    service.search('pass');
+    service.search('pass').subscribe();
     searchReq('pass').flush({ categories: FOUND });
     expect(service.shownLoading()).toBe(false);
 
@@ -292,7 +284,7 @@ describe('CategoryService: поиск (GET /api/categories?q=)', () => {
   });
 
   it('добавление пишет только в полный список', () => {
-    service.search('pass');
+    service.search('pass').subscribe();
     searchReq('pass').flush({ categories: FOUND });
     service.addCategoryToState('c9', 'Passenger');
     expect(service.categories()['c9']).toEqual({ name: 'Passenger' });
@@ -300,7 +292,7 @@ describe('CategoryService: поиск (GET /api/categories?q=)', () => {
   });
 
   it('правка обновляет оба списка и не добавляет запись в найденное', () => {
-    service.search('pass');
+    service.search('pass').subscribe();
     searchReq('pass').flush({ categories: FOUND });
     service.updateCategoryInState('c1', 'Visa');
     service.updateCategoryInState('c2', 'Drinks');
@@ -310,7 +302,7 @@ describe('CategoryService: поиск (GET /api/categories?q=)', () => {
   });
 
   it('удаление убирает запись из обоих списков', () => {
-    service.search('pass');
+    service.search('pass').subscribe();
     searchReq('pass').flush({ categories: FOUND });
     service.removeCategoryFromState('c1');
     expect(service.found()).toEqual({});

@@ -3,7 +3,6 @@ import {
   Component,
   DestroyRef,
   computed,
-  effect,
   ElementRef,
   Injector,
   afterNextRender,
@@ -14,7 +13,7 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { KeyValuePipe } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
@@ -23,7 +22,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { filter, tap } from 'rxjs';
+import { EMPTY, Subject, catchError, concatMap, filter, map, merge, switchMap, tap } from 'rxjs';
 import { CardsService, Card } from '../../services/cards';
 import { AddCardDialog, AddCardDialogData } from '../../components/add-card-dialog/add-card-dialog';
 import { ConfirmDialog, confirmDialogConfig } from '../../components/confirm-dialog/confirm-dialog';
@@ -67,12 +66,22 @@ export class Cards implements OnInit {
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
   private readonly editButtons = viewChildren('editButton', { read: ElementRef<HTMLElement> });
 
+  // Retry — отдельные триггеры: toObservable(signal) молчит, если значение не изменилось.
+  private readonly retryList$ = new Subject<void>();
+  private readonly retrySearch$ = new Subject<void>();
+
   readonly playHintDelay = PLAY_HINT_DELAY_MS;
 
   readonly categoryId = signal('');
   readonly expandedCards = signal<ReadonlySet<string>>(new Set());
   // Пустота — того списка, что на экране; Play и Add считаются по полному (`cards`).
   readonly isEmpty = computed(() => Object.keys(this.cardsService.shown()).length === 0);
+  // Запрос и категория меняются вместе (переход в другую категорию сбрасывает запрос):
+  // одним computed, чтобы в поиск не ушла пара «новая категория + прежний запрос».
+  private readonly searchTarget = computed(() => ({
+    id: this.categoryId(),
+    query: this.search.query(),
+  }));
   readonly canPlay = computed(
     () => Object.keys(this.cardsService.cards()).length >= MIN_CARDS_TO_PLAY,
   );
@@ -110,37 +119,56 @@ export class Cards implements OnInit {
   }
 
   constructor() {
-    // Применённый запрос уходит в сервис вместе с категорией. Первый прогон (запрос пуст)
-    // заодно сбрасывает поиск, оставшийся от прошлого захода.
-    effect(() => {
-      const query = this.search.query();
-      const id = this.categoryId();
-      untracked(() => this.cardsService.search(id, query));
-    });
+    // Применённый запрос уходит в сервис вместе с категорией; первый прогон (запрос пуст)
+    // заодно сбрасывает поиск, оставшийся от прошлого захода. Retry поиска молчит, пока в пути
+    // новый запрос: иначе в поле остался бы один запрос, а в списке другой. switchMap отменяет
+    // прежний запрос поиска и не трогает загрузку списка (у неё свой конвейер).
+    merge(
+      toObservable(this.searchTarget),
+      this.retrySearch$.pipe(
+        filter(() => !this.cardsService.searchPending()),
+        map(() => ({ id: this.categoryId(), query: this.cardsService.searchQuery() })),
+      ),
+    )
+      .pipe(
+        switchMap(({ id, query }) => this.cardsService.search(id, query)),
+        takeUntilDestroyed(),
+      )
+      .subscribe();
   }
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
-      // Ответ поиска после ухода со страницы не нужен: отменяем запрос.
-      this.cardsService.search(this.categoryId(), '');
+      // Запрос поиска отменит takeUntilDestroyed; здесь только сбрасываем найденное.
+      this.cardsService.resetSearch(this.categoryId());
     });
-    // Подписка, а не route.snapshot: при переходе между категориями роутер
+    // Подписка на paramMap, а не route.snapshot: при переходе между категориями роутер
     // переиспользует этот же экземпляр компонента, ngOnInit больше не вызовется,
-    // и снимок параметров остался бы от прошлой категории.
-    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
-      const id = params.get('id') ?? '';
-      this.categoryId.set(id);
-      this.expandedCards.set(new Set());
-      // Смена :id сбрасывает запрос (область та же, поэтому Header сам этого не увидит).
-      this.search.enter('cards');
-      this.cardsService.loadCards(id);
-    });
+    // и снимок параметров остался бы от прошлой категории. Загрузка — вход, смена :id и Retry;
+    // switchMap отменяет запрос прежней категории, а ответы не в том порядке не страшны.
+    merge(
+      this.route.paramMap.pipe(
+        map((params) => params.get('id') ?? ''),
+        tap((id) => {
+          this.categoryId.set(id);
+          this.expandedCards.set(new Set());
+          // Смена :id сбрасывает запрос (область та же, поэтому Header сам этого не увидит).
+          this.search.enter('cards');
+        }),
+      ),
+      this.retryList$.pipe(map(() => this.categoryId())),
+    )
+      .pipe(
+        switchMap((id) => this.cardsService.loadCards(id)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
   }
 
   onRetry(): void {
-    if (this.cardsService.isSearching()) this.cardsService.retrySearch(this.categoryId());
-    else this.cardsService.loadCards(this.categoryId());
+    if (this.cardsService.isSearching()) this.retrySearch$.next();
+    else this.retryList$.next();
     // Кнопка Retry исчезает при переходе в loading, и фокус ушёл бы в body.
     // Контейнер результата живёт всегда — переносим фокус на него после рендера.
     afterNextRender(() => this.results()?.nativeElement.focus({ preventScroll: true }), {
@@ -160,8 +188,8 @@ export class Cards implements OnInit {
     // Запись выполняет сам диалог (save) — см. onAddCategory. Категорию фиксируем на
     // момент отправки: пока запрос летит, пользователь может уйти в другую, и ответ
     // не должен дописать карточку в чужой список (за стор отвечает ownsStore()).
-    // Подписка в диалоге без takeUntilDestroyed: отписка от HttpClient обрывает
-    // запрос (xhr.abort), а запись должна доехать.
+    // Конвейер в диалоге отписывается от триггера до отправки, но не от запроса:
+    // отписка от HttpClient обрывает его (xhr.abort), а запись должна доехать.
     this.openCardDialog({
       save: (card) => {
         const categoryId = this.categoryId();
@@ -206,23 +234,27 @@ export class Cards implements OnInit {
       .afterClosed()
       .pipe(
         filter((confirmed: boolean) => confirmed),
+        // ДО concatMap: см. Category.onDeleteCategory — отправленный DELETE уход со страницы
+        // не отменяет, а tap внутреннего запроса обновит стор.
         takeUntilDestroyed(this.destroyRef),
+        concatMap(() => {
+          // Категорию фиксируем на момент подтверждения: ответ может прийти уже на другой странице.
+          const categoryId = this.categoryId();
+          return this.cardsService.deleteCard(categoryId, cardId).pipe(
+            tap(() => {
+              const next = neighborId(this.cardIds(), cardId);
+              this.cardsService.removeCardFromState(categoryId, cardId);
+              this.focusAfterDelete(next);
+              this.notify.success('Card deleted successfully');
+            }),
+            catchError(() => {
+              this.notify.error('Failed to delete card');
+              return EMPTY;
+            }),
+          );
+        }),
       )
-      .subscribe(() => {
-        const categoryId = this.categoryId();
-        // Запись не привязываем к времени жизни вида — см. onAddCard.
-        this.cardsService.deleteCard(categoryId, cardId).subscribe({
-          next: () => {
-            const next = neighborId(this.cardIds(), cardId);
-            this.cardsService.removeCardFromState(categoryId, cardId);
-            this.focusAfterDelete(next);
-            this.notify.success('Card deleted successfully');
-          },
-          error: () => {
-            this.notify.error('Failed to delete card');
-          },
-        });
-      });
+      .subscribe();
   }
 
   // Три режима игры отличаются только флагами reversed/quiz.
