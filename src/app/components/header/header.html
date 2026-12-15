@@ -109,6 +109,7 @@
 
     @if (showUserMenu()) {
       <button
+        #avatarButton
         type="button"
         [matMenuTriggerFor]="userMenu"
         class="w-9 h-9 rounded-full bg-primary-500 flex items-center justify-center text-white text-sm font-semibold cursor-pointer border-0"
@@ -116,15 +117,20 @@
       >
         {{ initial() }}
       </button>
-      <mat-menu #userMenu="matMenu">
+      <mat-menu #userMenu="matMenu" (closed)="onMenuClosed()">
         @if (user(); as u) {
           <!-- Внутри role="menu" допустимы только пункты меню: блок остаётся видимым,
                но скрыт от AT; имя и email скринридер получает из aria-label аватара. -->
           <div aria-hidden="true" class="px-4 py-2 border-b border-gray-200">
             <div class="text-sm font-semibold text-text-primary">{{ fullName() }}</div>
-            <div class="text-xs text-text-muted">{{ u.email }}</div>
+            <!-- text-muted на фоне панели меню даёт 4.15:1, нужно не меньше 4.5:1 -->
+            <div class="text-xs text-[var(--mat-sys-on-surface-variant)]">{{ u.email }}</div>
           </div>
         }
+        <button mat-menu-item (click)="onChangePassword()">
+          <mat-icon>lock</mat-icon>
+          <span>Change password</span>
+        </button>
         <button mat-menu-item (click)="onLogout()" [disabled]="isLoggingOut()">
           <mat-icon>logout</mat-icon>
           <span>Sign out</span>

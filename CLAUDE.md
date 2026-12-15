@@ -31,16 +31,27 @@ SPA для изучения слов карточками: категории �
     `data: { flow: 'register' | 'reset' }` маршрута; guard-ы читают тот же `data.flow`.
   - `/` (`MainLayout`, `authGuard`): `category`, `category/:id/cards`.
 - `src/app/pages/` — страницы; `src/app/components/` — layout-ы, диалоги
-  (add-card, add-category, confirm, play) и `password-toggle` (кнопка показа пароля для `mat-form-field`).
+  (add-card, add-category, confirm, play, change-password) и `password-toggle` (кнопка показа пароля
+  для `mat-form-field`). Диалог смены пароля открывает `MainLayout` по событию пункта «Change password»
+  из `Header` (тот общий с `AuthLayout`, импортировать диалог в него нельзя: код попал бы на страницы
+  входа); `restoreFocus` — кнопка-аватар, которую Header отдаёт в событии.
 - `src/app/services/` — HTTP и состояние на signals:
   - `auth.ts` — access-токен только в памяти (signal), профиль в localStorage лишь как
     кэш UI; при старте `init()` восстанавливает сессию через `/api/auth/refresh` (httpOnly-cookie);
     `refresh()` — единственный вызов `/refresh` (init и interceptor): один общий запрос на вкладку
     (параллельные вызовы его делят, отписка подписчика его не отменяет), под замком вкладок
     `navigator.locks`, таймаут 10 с;
+  - `auth.ts` также `changePassword()` (`POST /api/account/password`, вне `/api/auth/`, чтобы
+    interceptor ставил Bearer): успех кладёт токен и профиль, ответ не теряется при отписке;
   - `auth.interceptor.ts` — Bearer-заголовок; на 401 вызывает `auth.refresh()` и повторяет свой запрос
     (если токен уже обновился — сразу повтор), при неудаче refresh — один раз logout и редирект на `/auth/login` (при `401` ставит `AuthService.sessionExpired`,
     сообщение показывает страница логина: snackbar не должен попадать в initial-чанк);
+  - `auth-lock.ts` — общий замок вкладок (`AUTH_LOCK_NAME`, `runUnderAuthLock`) и `authLockInterceptor`:
+    запрос с меткой `UNDER_AUTH_LOCK` в `HttpContext` (сейчас смена пароля) выполняется под тем же
+    замком, что и `/refresh`, с потолком 20 с; отписка подписчика запрос не отменяет. Список
+    interceptor-ов — `auth-interceptors.ts` (`AUTH_INTERCEPTORS`, его же берёт `app.config.ts`): lock-interceptor
+    стоит ПОСЛЕ `authInterceptor`, иначе на 401 `refresh()` ждёт замок, который держит сам запрос, и оба
+    виснут;
   - `auth-flow.ts` — состояние флоу регистрации и сброса (email, токен, метка конца кулдауна
     «Resend code», черновик поля email; только в памяти) и запросы кодов; `auth-errors.ts` — тексты
     ошибок по `code` API (одна таблица, N минут из `Retry-After`); `auth-forms.ts` — email-паттерн,

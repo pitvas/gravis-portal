@@ -15,7 +15,7 @@
   кодируется. Раздел UI в спеке фичи ссылается на паттерны отсюда, а не переписывает их.
 - UI-правила, уже записанные в спеках (`docs/specs/app-shell.md`, `docs/specs/auth.md`),
   здесь обобщены в паттерны и не дублируются; при расхождении источник правды — спека.
-- Пометка «(план)» — паттерн описан по спеке, ещё не свёрстан (сейчас: диалог смены пароля — план в 10.6, 10.9 и «Change» в разделе 11, этап P3); источник — указанная спека.
+- Пометка «(план)» — паттерн описан по спеке, ещё не свёрстан (сейчас таких нет); источник — указанная спека.
 - Референс `gravis.png` дал только палитру, сетку layout и стиль карточек
   (`docs/specs/app-shell.md:19`). Это дашборд «All In One»; страниц портала в нём нет.
 
@@ -322,7 +322,7 @@ Enter, заголовка и ошибок — `auth.md:21-25`.
 match». Длина — 8–128 code points после NFC, как в API (`passwordLengthValidator`: `'👍'.length`
 равно 2, а символ один). Счётчика у паролей нет.
 
-Кнопка показа — компонент `app-password-toggle` (`components/password-toggle/`, его же возьмёт
+Кнопка показа — компонент `app-password-toggle` (`components/password-toggle/`, его же берёт
 диалог смены пароля): `<input matInput [type]="pw.type()">` + `<app-password-toggle matSuffix
 #pw="appPasswordToggle" label="Show password">`. Внутри `<button mat-icon-button type="button">`
 с **постоянным** именем из `label` и `aria-pressed` (не меняем имя вместе с `aria-pressed`: «Hide
@@ -351,16 +351,22 @@ max 400/500 px (раздел 6). Заголовок и подпись кнопк
 - Оверлей «идёт сохранение» `.dialog-saving-overlay`: `position:absolute; inset:0`,
   фон `surface` 70 %, скругление как у диалога, по центру `mat-progress-spinner` 40 px
   `aria-hidden`; видим через 200 мс (fade 150 мс); клики перехватывает сразу
-  (`styles.scss:41-66`, `add-category-dialog.html:50-56`). Хост диалога — `position: relative`
-  (`add-category-dialog.scss:2-5`).
+  (`styles.scss:41-66`, `add-category-dialog.html:50-56`). Хост диалога — `position: relative`.
+- Низкий экран (640×360, телефон в альбомной ориентации): хост — flex-колонка с
+  `max-height: 100dvh`, поэтому сжимается и прокручивается только content, а заголовок, область
+  ошибки и кнопки всегда на экране. Одного `65vh` у content (Material) мало: с ошибкой кнопки
+  уходили за край.
 - Во время сохранения: поля `readonly` (не `disabled`), `disableClose = true`, Cancel disabled,
   primary `aria-disabled`; после ошибки — снова доступно, текст в области ошибки
   (`add-category-dialog.ts:97-115`).
 - Ограничения: имя ≤ 100, title ≤ 100, definition ≤ 500, notes ≤ 500, notes — «(optional)» в
   label (`add-category-dialog.ts:23`, `add-card-dialog.ts:23`, `add-card-dialog.html:58`).
-- **План:** диалог смены пароля (`docs/specs/auth.md`, «Смена пароля: меню и диалог») строится
-  по этому паттерну: три поля пароля (п. 10.5), «Cancel» + «Change», `restoreFocus` на кнопку
-  аватара (диалог открывается из пункта меню, а он к закрытию уничтожен).
+- Диалог смены пароля (`change-password-dialog/`; `docs/specs/auth.md`, «Смена пароля: меню и
+  диалог») — тот же паттерн: три поля пароля (п. 10.5), «Cancel» + «Change». У поля нового пароля
+  `subscriptSizing="dynamic"` и `mb-2`: вместе с `gap-2` формы те же 16 px, что на auth-карточке.
+- Диалог из пункта меню открываем после закрытия меню (событие `closed`) и с явным `restoreFocus`:
+  `mat-menu` сам возвращает фокус на кнопку и перебил бы автофокус диалога, а пункт меню к закрытию
+  диалога уже уничтожен.
 - Ошибки в диалоге показываются сразу (без `touched`): `@if hasError`
   (`add-category-dialog.html:8-16`), в отличие от auth.
 
@@ -391,10 +397,10 @@ Material (своих стилей нет, успех и ошибка визуа�
 Аватар: `<button>` 36×36 `rounded-full bg-primary-500`, белая первая буква `firstName`
 (`text-sm font-semibold`), `matMenuTriggerFor`, `aria-label` с именем и email
 (`header.html:111-118`). `mat-menu`: визуальный блок «Имя / email» (`aria-hidden`,
-`px-4 py-2 border-b border-gray-200`, `text-sm font-semibold` / `text-xs text-text-muted`) и
-пункт `mat-menu-item` с `mat-icon` + текст («logout» + «Sign out») (`header.html:119-132`).
-**План:** над «Sign out» добавляется пункт «Change password» (иконка `lock`, открывает диалог
-смены пароля; `docs/specs/auth.md`). Меню Play: три `mat-menu-item` «Mode First/Second/Third» (`cards.html:22-26`). Фокус-кольцо
+`px-4 py-2 border-b border-gray-200`, `text-sm font-semibold` / `text-xs`, цвет email
+`--mat-sys-on-surface-variant`: `text-muted` на фоне панели даёт 4.15:1) и
+пункты `mat-menu-item` с `mat-icon` + текст: «lock» + «Change password» (диалог смены пароля,
+п. 10.6) и «logout» + «Sign out» (`header.html`). Меню Play: три `mat-menu-item` «Mode First/Second/Third» (`cards.html:22-26`). Фокус-кольцо
 пунктов — `styles.scss:83-86`.
 
 ### 10.10 Список и сетка
@@ -525,8 +531,8 @@ disabled, остаётся в Tab-порядке и **не теряет фоку
 | Идёт сохранение | «Saving…» (только `sr-only`) | `add-category-dialog.html:25` |
 | Ограничения и блокировки | «Too many {requests / failed attempts / codes …}. Try again in {N} min.» — причина, затем что делать; без «please»; N — минуты вверх, минимум 1 | `auth.md`, «Тексты ошибок» |
 | Подсказка нового пароля | «At least 8 characters. A phrase of several words works well.» | `auth.md`, «Поле пароля» |
-| Snackbar после смены/сброса пароля (смена — план, P3) | «Password changed. Sign in with your new password» (сброс), «Password changed. Other devices were signed out» (смена): `Password changed` + что дальше; вместо «… successfully», когда у результата есть следствие | `auth.md`, «Snackbar» |
-| Кнопки навигации auth | «Back» (стрелка `arrow_back` + текст), «Resend code», «Forgot password?», «Change password» (шаг сброса; пункт меню и «Change» в диалоге — план, P3) | `auth.md` |
+| Snackbar после смены/сброса пароля | «Password changed. Sign in with your new password» (сброс), «Password changed. Other devices were signed out» (смена): `Password changed` + что дальше; вместо «… successfully», когда у результата есть следствие | `auth.md`, «Snackbar» |
+| Кнопки навигации auth | «Back» (стрелка `arrow_back` + текст), «Resend code», «Forgot password?», «Change password» (шаг сброса и пункт меню), «Change» (диалог) | `auth.md` |
 | Title страницы | «{Название} – Gravis» (en dash) | «Log in – Gravis» |
 
 Тон: нейтральный, без восклицаний и извинений, без «пожалуйста» (единственное «Please try

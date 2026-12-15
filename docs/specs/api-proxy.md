@@ -49,10 +49,10 @@
 - [ ] API в production: без секрета — `403`, `/health` — `200`; лимиты считаются по `X-Client-IP`.
 
 ## Статус и расхождения
-Не реализовано. План: портал — PR P1, API — A1. В прод уходят только вместе, порядок выкатки — `gravis-api/DEPLOY.md`.
+Реализовано: портал — PR P1, API — A1. В прод уходят только вместе, порядок выкатки — `gravis-api/DEPLOY.md`.
 - Секреты в Cloudflare и в `.env` сервера заводит человек.
 - PR #6 («Add Cloudflare Workers configuration», бот Cloudflare) переводит проект с Pages на Workers, где папка `functions/` не работает. Его нельзя вливать.
 
 ## Связанные файлы
-Портал (план): `functions/api/[[path]].ts`, `public/{_routes.json,_headers}`, `proxy.conf.json`, `angular.json`, `src/environments/*`.
-API (план): `src/app.ts`, `config/env.ts`, middleware проверки секрета, `middleware/rate-limit.ts`.
+Портал: `functions/api/[[path]].ts`, `public/{_routes.json,_headers}`, `proxy.conf.json`, `angular.json`, `src/environments/*`.
+API: `src/app.ts`, `config/env.ts`, `middleware/{proxy,rate-limit}.ts`.

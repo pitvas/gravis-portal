@@ -8,14 +8,14 @@ import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/ht
 import { provideRouter } from '@angular/router';
 
 import { routes } from './app.routes';
-import { authInterceptor } from './services/auth.interceptor';
+import { AUTH_INTERCEPTORS } from './services/auth-interceptors';
 import { AuthService } from './services/auth';
 import { provideRouteFocus } from './services/route-focus';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideHttpClient(withXhr(), withInterceptors([authInterceptor])),
+    provideHttpClient(withXhr(), withInterceptors(AUTH_INTERCEPTORS)),
     provideRouter(routes),
     provideRouteFocus(),
     // Тихий /refresh при старте: восстанавливает access-токен из httpOnly-cookie

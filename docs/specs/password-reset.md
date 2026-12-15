@@ -102,10 +102,10 @@ API:
 - [ ] Сбой провайдера: ответ `200`, одна повторная попытка, в логе нет кода и полного адреса.
 
 ## Статус и расхождения
-Портал: реализовано (P2) — маршруты `/auth/reset/{email,verify,password}`, общие с регистрацией шаги email и verify, отдельный шаг нового пароля; проверено в браузере. API: PR A3 (политика паролей и счётчик входов — A2), статус — `gravis-api/docs/asvs-auth.md`.
+Портал: реализовано (P2) — маршруты `/auth/reset/{email,verify,password}`, общие с регистрацией шаги email и verify, отдельный шаг нового пароля; проверено в браузере. API: реализовано (A3; политика паролей и счётчик входов — A2), матрица — `gravis-api/docs/asvs-auth.md`.
 Отступления от стандарта и остаточные риски — там же.
 
 ## Связанные файлы
 Портал: `src/app/app.routes.ts`, `services/{auth-flow.ts,auth.ts,auth.guards.ts,auth-errors.ts,auth-forms.ts}`, `pages/auth/{auth-email,auth-verify,reset-password,login}/`, `components/password-toggle/`.
-API (план): `src/routes/auth.routes.ts`, `controllers/auth.controller.ts`, `services/auth.service.ts`, `services/email/*`, `models/verification-code.model.ts`, `middleware/{validate,rate-limit}.ts`.
+API: `src/routes/password-reset.routes.ts`, `controllers/password-reset.controller.ts`, `services/{password-reset.service,verification-codes,code-send-limit,session}.ts`, `services/email/*`, `models/{verification-code,code-send-limit}.model.ts`, `middleware/{validate,rate-limit}.ts`.
 Соответствие стандарту: `gravis-api/docs/asvs-auth.md`.
