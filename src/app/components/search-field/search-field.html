@@ -1,4 +1,4 @@
-<form role="search" class="flex items-center gap-2" (submit)="onSubmit($event)">
+<form role="search" class="flex flex-wrap items-center gap-x-2" (submit)="onSubmit($event)">
   <div class="relative min-w-0" [class]="isDrawer() ? 'flex-1' : 'w-48 lg:w-64'">
     @if (!isDrawer()) {
       <svg
@@ -30,16 +30,19 @@
       [attr.aria-label]="label()"
       [placeholder]="label()"
       [value]="draft()"
+      [attr.aria-invalid]="hintText() ? 'true' : null"
+      [attr.aria-describedby]="hintText() ? hintId : null"
       (input)="onInput($event)"
       (compositionstart)="onCompositionStart()"
       (compositionend)="onCompositionEnd($event)"
       (keydown.enter)="onEnter($event)"
       (keydown.escape)="onEscape($event)"
-      class="block w-full rounded-lg bg-bg-main border border-text-muted text-base text-text-primary placeholder:text-text-muted focus:border-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700 [&::-webkit-search-cancel-button]:appearance-none"
+      class="block w-full rounded-lg bg-bg-main border text-base text-text-primary placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700 [&::-webkit-search-cancel-button]:appearance-none [&:-moz-ui-invalid]:shadow-none"
       [class]="
-        isDrawer()
+        (hintText() ? 'border-error-700 ' : 'border-text-muted focus:border-primary-700 ') +
+        (isDrawer()
           ? 'h-11 pl-3 ' + (draft() ? 'pr-11' : 'pr-3')
-          : 'h-10 pl-9 ' + (draft() ? 'pr-10' : 'pr-3')
+          : 'h-10 pl-9 ' + (draft() ? 'pr-10' : 'pr-3'))
       "
     />
     @if (draft()) {
@@ -82,5 +85,15 @@
         />
       </svg>
     </button>
+  }
+  @if (isDrawer()) {
+    <!-- Постоянный элемент: пустой высоты не занимает, текст объявляется при появлении. -->
+    <!-- [textContent], а не {{ }}: пробелы формата сломали бы :empty. -->
+    <p
+      role="alert"
+      [id]="hintId"
+      [textContent]="hintText()"
+      class="basis-full m-0 text-sm text-error-700 not-empty:mt-2"
+    ></p>
   }
 </form>

@@ -29,7 +29,7 @@
       }
     </mat-form-field>
 
-    <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+    <mat-form-field appearance="outline" class="w-full auth-zone-own" subscriptSizing="dynamic">
       <mat-label>Password</mat-label>
       <input
         matInput
@@ -43,7 +43,7 @@
         <mat-error>Password is required</mat-error>
       }
     </mat-form-field>
-    <div class="flex justify-end mt-3 mb-6">
+    <div class="flex justify-end mb-2">
       <a
         routerLink="/auth/reset/email"
         class="inline-block min-h-6 rounded-sm text-sm leading-6 font-medium text-primary-500 underline decoration-1 underline-offset-[3px] hover:text-primary-700 hover:decoration-2"
@@ -51,7 +51,7 @@
         >Forgot password?</a
       >
     </div>
-    <p role="alert" class="m-0 text-sm text-error-700 not-empty:mb-4">{{ formError() }}</p>
+    <p role="alert" class="auth-form-error text-error-700">{{ formError() }}</p>
 
     <button
       mat-flat-button

@@ -27,6 +27,51 @@
   --mat-button-outlined-outline-color: #d1d5db;
   --mat-button-outlined-disabled-label-text-color: var(--color-text-secondary, #6b7280);
   --mat-button-outlined-disabled-outline-color: #e5e7eb;
+
+  // Место между последним полем и кнопкой под ошибку поля или формы (они не видны вместе):
+  // ошибка не двигает карточку, а layout центрирует её по вертикали. Порог как у padding карточки.
+  --auth-zone: 32px;
+
+  @media (max-width: 639.98px) {
+    --auth-zone: 52px;
+  }
+}
+
+// Поле и <p> принадлежат шаблонам страниц, поэтому ng-deep; утилита Tailwind проиграла бы
+// безслойным правилам Material. Зазор 8px под текстом остаётся при любом числе строк.
+:host ::ng-deep {
+  // Последнее поле, зона общая с областью ошибки формы ниже (email, verify, подтверждение пароля).
+  .auth-zone-field .mat-mdc-form-field-error-wrapper {
+    min-height: var(--auth-zone);
+    padding-bottom: 8px;
+  }
+
+  // Последнее поле, зона только его (пароль на логине: ниже ссылка). 1 строка 20 + зазор 12.
+  .auth-zone-own .mat-mdc-form-field-subscript-wrapper {
+    min-height: 32px;
+  }
+
+  // Новый пароль над подтверждением: подсказка (1 строка на 1280, 2 на 320) или ошибка до 2 строк.
+  .auth-zone-hint .mat-mdc-form-field-subscript-wrapper {
+    min-height: 36px;
+  }
+
+  // Область ошибки формы: пустая занимает зону, с текстом растёт (без overflow и фикс. высоты).
+  .auth-form-error {
+    margin: 0;
+    min-height: var(--auth-zone);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .auth-form-error:not(:empty) {
+    padding: 4px 0 8px;
+  }
+
+  // Ошибка поля заняла зону: пустая область ошибки формы её не дублирует.
+  .auth-zone-field:has(.mat-mdc-form-field-error-wrapper) ~ .auth-form-error:empty {
+    min-height: 0;
+  }
 }
 
 // Колода: края лежат под карточкой (z-index < 0), поэтому изолируем контекст наложения.

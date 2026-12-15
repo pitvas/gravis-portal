@@ -253,6 +253,153 @@ describe('SearchField', () => {
     });
   });
 
+  describe('шапка: минимум два символа', () => {
+    const MSG = 'Enter at least 2 characters';
+
+    it('первый символ только набирается: запроса и подсказки нет, apply не вызывается', () => {
+      create();
+      const apply = vi.spyOn(search, 'apply');
+      type('f');
+      vi.advanceTimersByTime(1000);
+      expect(apply).not.toHaveBeenCalled();
+      expect(search.query()).toBe('');
+      expect(field().validationMessage).toBe('');
+    });
+
+    it('второй символ до конца паузы даёт один запрос с двумя символами', () => {
+      create();
+      type('f');
+      vi.advanceTimersByTime(200);
+      type('fo');
+      vi.advanceTimersByTime(299);
+      expect(search.query()).toBe('');
+      vi.advanceTimersByTime(1);
+      expect(search.query()).toBe('fo');
+    });
+
+    it('текст укоротили до одного символа: через 300 мс запрос сброшен, символ в поле остался', () => {
+      create();
+      type('fo');
+      key('Enter');
+      expect(search.query()).toBe('fo');
+      type('f');
+      vi.advanceTimersByTime(299);
+      expect(search.query()).toBe('fo');
+      vi.advanceTimersByTime(1);
+      expect(search.query()).toBe('');
+      fixture.detectChanges();
+      expect(field().value).toBe('f');
+    });
+
+    it('fo → f → fa за паузу: один запрос fa, без промежуточного полного списка', () => {
+      create();
+      type('fo');
+      key('Enter');
+      const history: string[] = [];
+      vi.spyOn(search, 'apply').mockImplementation((raw) => void history.push(raw));
+      type('f');
+      vi.advanceTimersByTime(200);
+      type('fa');
+      vi.advanceTimersByTime(300);
+      expect(history).toEqual(['fa']);
+    });
+
+    it('Enter при одном символе: запрос и список не меняются, пузырь через setCustomValidity + reportValidity, фокус в поле', () => {
+      create();
+      document.body.appendChild(el());
+      type('pass');
+      key('Enter');
+      const apply = vi.spyOn(search, 'apply');
+      const setValidity = vi.spyOn(field(), 'setCustomValidity');
+      const report = vi.spyOn(field(), 'reportValidity');
+      field().focus();
+      type('p');
+      const e = key('Enter');
+      expect(e.defaultPrevented).toBe(true);
+      expect(apply).not.toHaveBeenCalled();
+      expect(search.query()).toBe('pass');
+      expect(setValidity).toHaveBeenLastCalledWith(MSG);
+      expect(report).toHaveBeenCalledTimes(1);
+      expect(field().validationMessage).toBe(MSG);
+      expect(document.activeElement).toBe(field());
+      // повторный Enter при том же тексте снова показывает подсказку
+      key('Enter');
+      expect(report).toHaveBeenCalledTimes(2);
+      el().remove();
+    });
+
+    it('один символ с пробелами по краям и эмодзи — тоже один символ', () => {
+      create();
+      const apply = vi.spyOn(search, 'apply');
+      type('  f ');
+      key('Enter');
+      type('👍');
+      key('Enter');
+      expect(apply).not.toHaveBeenCalled();
+      expect(field().validationMessage).toBe(MSG);
+    });
+
+    it('два эмодзи — обычный запрос по Enter, подсказки нет', () => {
+      create();
+      type('👍👍');
+      key('Enter');
+      expect(search.query()).toBe('👍👍');
+      expect(field().validationMessage).toBe('');
+    });
+
+    it('подсказка снимается на следующем input, поле не блокирует Enter', () => {
+      create();
+      type('f');
+      key('Enter');
+      expect(field().validationMessage).toBe(MSG);
+      type('fo');
+      expect(field().validationMessage).toBe('');
+      key('Enter');
+      expect(search.query()).toBe('fo');
+    });
+
+    it('подсказка снимается по крестику и по Esc', () => {
+      create();
+      type('f');
+      key('Enter');
+      clearBtn()!.click();
+      fixture.detectChanges();
+      expect(field().validationMessage).toBe('');
+
+      type('f');
+      key('Enter');
+      expect(field().validationMessage).toBe(MSG);
+      key('Escape');
+      expect(field().validationMessage).toBe('');
+    });
+
+    it('подсказка снимается при программном сбросе черновика (переход на другую страницу)', () => {
+      create();
+      type('f');
+      key('Enter');
+      expect(field().validationMessage).toBe(MSG);
+      search.enter('cards');
+      fixture.detectChanges();
+      expect(field().value).toBe('');
+      expect(field().validationMessage).toBe('');
+    });
+
+    it('подсказка снимается по compositionend', () => {
+      create();
+      type('f');
+      key('Enter');
+      field().dispatchEvent(new Event('compositionend'));
+      expect(field().validationMessage).toBe('');
+    });
+
+    it('в шапке нет строки подсказки: id и aria-связок по-прежнему нет', () => {
+      create();
+      type('f');
+      key('Enter');
+      expect(el().querySelector('[role="alert"], [id], [aria-describedby]')).toBeNull();
+    });
+  });
+
   describe('IME-композиция', () => {
     const composeInput = (value: string) => {
       field().value = value;
@@ -387,6 +534,117 @@ describe('SearchField', () => {
       fixture.detectChanges();
       expect(field().value).toBe('pass');
       expect(search.query()).toBe('pass');
+    });
+  });
+
+  describe('drawer: минимум два символа', () => {
+    const MSG = 'Enter at least 2 characters';
+    const submit = () => {
+      el()
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { cancelable: true }));
+      fixture.detectChanges();
+    };
+    const hint = () => el().querySelector<HTMLElement>('p[role="alert"]')!;
+
+    it('постоянный <p role="alert"> есть и пуст, пока подсказки нет; поле без aria-invalid', () => {
+      create('drawer');
+      expect(hint().textContent).toBe('');
+      expect(hint().id).toBeTruthy();
+      expect(field().getAttribute('aria-invalid')).toBeNull();
+      expect(field().getAttribute('aria-describedby')).toBeNull();
+    });
+
+    it('Search при одном символе: запроса нет, меню не закрывается, текст под полем, aria-связки, фокус в поле', () => {
+      create('drawer');
+      document.body.appendChild(el());
+      search.apply('pass');
+      fixture.detectChanges();
+      const submitted = vi.fn();
+      fixture.componentInstance.submitted.subscribe(submitted);
+      const apply = vi.spyOn(search, 'apply');
+      type('f');
+      searchBtn()!.focus();
+      submit();
+      expect(apply).not.toHaveBeenCalled();
+      expect(search.query()).toBe('pass');
+      expect(submitted).not.toHaveBeenCalled();
+      expect(hint().textContent).toBe(MSG);
+      expect(field().getAttribute('aria-invalid')).toBe('true');
+      expect(field().getAttribute('aria-describedby')).toBe(hint().id);
+      expect(field().className).toContain('border-error-700');
+      expect(field().className).not.toContain('border-text-muted');
+      // Поле в фокусе: рамка фокуса перекрыла бы красную.
+      expect(field().className).not.toContain('focus:border-');
+      expect(field().value).toBe('f');
+      expect(document.activeElement).toBe(field());
+      el().remove();
+    });
+
+    it('подсказка и признаки исчезают при input', () => {
+      create('drawer');
+      type('f');
+      submit();
+      type('fo');
+      expect(hint().textContent).toBe('');
+      expect(field().getAttribute('aria-invalid')).toBeNull();
+      expect(field().getAttribute('aria-describedby')).toBeNull();
+      expect(field().className).toContain('border-text-muted');
+    });
+
+    it('подсказка исчезает по крестику, меню при этом не закрывается', () => {
+      create('drawer');
+      const submitted = vi.fn();
+      fixture.componentInstance.submitted.subscribe(submitted);
+      type('f');
+      submit();
+      clearBtn()!.click();
+      fixture.detectChanges();
+      expect(hint().textContent).toBe('');
+      expect(submitted).not.toHaveBeenCalled();
+    });
+
+    it('закрытие меню сбрасывает и текст подсказки', () => {
+      create('drawer');
+      type('f');
+      submit();
+      fixture.componentRef.setInput('open', false);
+      fixture.detectChanges();
+      expect(hint().textContent).toBe('');
+      expect(field().getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('пустое поле и одни пробелы по-прежнему «показать всё» и закрывают меню', () => {
+      create('drawer');
+      const submitted = vi.fn();
+      fixture.componentInstance.submitted.subscribe(submitted);
+      search.apply('pass');
+      fixture.detectChanges();
+      type('   ');
+      submit();
+      expect(search.query()).toBe('');
+      expect(submitted).toHaveBeenCalledTimes(1);
+      expect(hint().textContent).toBe('');
+    });
+
+    it('два символа применяются и закрывают меню', () => {
+      create('drawer');
+      const submitted = vi.fn();
+      fixture.componentInstance.submitted.subscribe(submitted);
+      type('fo');
+      submit();
+      expect(search.query()).toBe('fo');
+      expect(submitted).toHaveBeenCalledTimes(1);
+    });
+
+    it('id подсказки уникален у каждого экземпляра', () => {
+      create('drawer');
+      const first = hint().id;
+      const second = TestBed.createComponent(SearchField);
+      second.componentRef.setInput('variant', 'drawer');
+      second.detectChanges();
+      const other = (second.nativeElement as HTMLElement).querySelector('p[role="alert"]')!.id;
+      expect(other).not.toBe(first);
     });
   });
 });

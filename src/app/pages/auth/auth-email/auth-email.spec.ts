@@ -177,6 +177,20 @@ describe.each<Flow>(['register', 'reset'])('AuthEmail (flow: %s)', (flow) => {
       expect(next().getAttribute('aria-disabled')).toBeNull();
     });
 
+    it('область role=alert постоянно в DOM и пуста без ошибки, после сброса пуста снова', () => {
+      create();
+      // :empty — без пробелов вокруг {{ formError() }}; от этого зависит резерв места в вёрстке.
+      expect(root().querySelector('p[role="alert"]')!.matches(':empty')).toBe(true);
+      typeInto(input(), 'a@b.co');
+      submit();
+      httpMock.expectOne(c.send).flush(null, { status: 500, statusText: 'x' });
+      fixture.detectChanges();
+      expect(root().querySelector('p[role="alert"]')!.matches(':empty')).toBe(false);
+      typeInto(input(), 'a@b.com');
+      fixture.detectChanges();
+      expect(root().querySelector('p[role="alert"]')!.matches(':empty')).toBe(true);
+    });
+
     it('ошибка очищается правкой поля и новой отправкой', () => {
       create();
       typeInto(input(), 'a@b.co');
