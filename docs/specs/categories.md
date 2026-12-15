@@ -72,8 +72,8 @@
 - Delete-кнопка в исходной спеке «на каждой карточке категории» — реализовано строкой списка; edit стоит слева от delete, как требовалось.
 - Дубли имён не запрещены (нет unique-индекса).
 - Портал валидирует так же, как API: `required`, не только пробелы, максимум 100 (но имя уходит как введено, trim делает API).
-- Страницы, порядок и перезагрузка после операций — в работе ([lists.md](lists.md)).
+- Страницы, порядок и перезагрузка после операций — [lists.md](lists.md).
 
 ## Связанные файлы
-Портал: `src/app/pages/category/`, `components/add-category-dialog/`, `components/confirm-dialog/`, `services/category.ts`, `services/load-status.ts`.
+Портал: `src/app/pages/category/`, `components/add-category-dialog/`, `components/confirm-dialog/`, `services/category.ts`, `pages/list-page-controller.ts`, `services/list-state.ts`.
 API: `src/routes/categories.routes.ts`, `controllers/categories.controller.ts`, `services/categories.service.ts`, `models/category.model.ts`, `middleware/validate.ts` (`createCategoryValidator`, `updateCategorySchema`).

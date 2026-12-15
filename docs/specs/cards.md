@@ -66,9 +66,9 @@ PUT — полная замена: отсутствующее `notes` обнул
 - **«Show Notes» не всегда**: исходная спека — кнопка внизу каждой карточки; фактически только при непустых notes.
 - **Контракт портал/API**: `definition` в API обязательно (min 1; тип `CardInput.definition?` в сервисе — опциональный, но zod его требует); портал тоже требует. Ограничения длины (100/500/500) и «не только пробелы» портал проверяет в форме так же, как API.
 - `GET` на чужую/несуществующую категорию отдаёт `200 {}` (а не 404), поэтому страница `/category/<мусор>/cards` покажет пустое состояние; невалидный ObjectId -> 400 -> error-состояние.
-- Страницы, порядок и перезагрузка после операций — в работе ([lists.md](lists.md)).
+- Страницы, порядок и перезагрузка после операций — [lists.md](lists.md).
 - Подтверждение удаления и snackbar — как в исходных спеках; общий `ConfirmDialog` с кнопкой «Delete».
 
 ## Связанные файлы
-Портал: `src/app/pages/cards/`, `components/add-card-dialog/`, `components/confirm-dialog/`, `services/cards.ts`, `services/load-status.ts`.
+Портал: `src/app/pages/cards/`, `components/add-card-dialog/`, `components/confirm-dialog/`, `services/cards.ts`, `pages/list-page-controller.ts`, `services/list-state.ts`.
 API: `src/routes/cards.routes.ts`, `controllers/cards.controller.ts`, `services/cards.service.ts`, `models/card.model.ts`, `middleware/validate.ts` (`createCardSchema`, `updateCardSchema`).

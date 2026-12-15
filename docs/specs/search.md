@@ -110,7 +110,7 @@ Results for "pass"               [ Clear ]
 
 ### Live-регион
 
-Тот же постоянный `role="status"` страницы, текст меняется внутри; число читается через `untracked`, чтобы добавление и удаление не дублировали snackbar. Запрос в текст не входит (до 100 символов, пользователь его знает).
+Тот же постоянный `role="status"` страницы, текст меняется внутри; перезапрос после добавления, правки и удаления регион очищает, чтобы не дублировать snackbar. Запрос в текст не входит (до 100 символов, пользователь его знает).
 
 | Событие | Текст |
 |---|---|
@@ -181,16 +181,16 @@ Results for "pass"               [ Clear ]
 - [ ] Поле не `disabled` ни при загрузке, ни при поиске; видимый фокус; рамка и подсказка не светлее 3:1 и 4.5:1; шрифт поля 16 px.
 - [ ] Крестик виден только при непустом поле, родного крестика браузера нет; после крестика фокус в поле, после «Clear» и Retry — на `#results`, после Search в drawer — на гамбургере.
 - [ ] Строка `Results for "{query}"` на 320 px с запросом в 100 символов без пробелов не даёт горизонтального скролла.
-- [ ] Live-регион: «Searching …» → «N … found» / «No … found» / «Could not search …»; добавление и удаление его не меняют.
+- [ ] Live-регион: «Searching …» → «N … found» / «No … found» / «Could not search …»; перезапрос после добавления, правки и удаления его очищает.
 
 ## Статус и расхождения
-Реализовано. Проверено в Chromium с локальным API на 320, 768 и 1280 px. Страницы найденного, повторный запрос после операций и при очистке — в работе ([lists.md](lists.md)).
+Реализовано. Проверено в Chromium с локальным API на 320, 768 и 1280 px. Страницы найденного, повторный запрос после операций и при очистке — [lists.md](lists.md).
 
 - Поведение Esc у `type="search"` в Safari и Firefox вручную не проверялось.
 - Одна буква лигатуры не совпадает: `co` не находит `cœur`, а `coe` находит.
 - Повторный Enter с тем же запросом новый запрос не шлёт.
 
 ## Связанные файлы
-Портал: `src/app/services/search.ts`, `src/app/components/search-field/`, `src/app/services/category.ts`, `src/app/services/cards.ts`,
+Портал: `src/app/services/search.ts`, `src/app/components/search-field/`, `src/app/pages/list-page-controller.ts`, `src/app/services/list-state.ts`, `src/app/services/category.ts`, `src/app/services/cards.ts`,
 `src/app/components/header/`, `src/app/components/sidebar/`, `src/app/pages/category/`, `src/app/pages/cards/`
 API: `src/services/search.ts`, `src/middleware/validate.ts` (`searchQuerySchema`, `validateQuery`), `src/{routes,controllers,services}/` категорий и карточек
