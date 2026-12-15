@@ -21,8 +21,7 @@ data.
 | `subscribe` callback | A **synchronous sink**: set a signal, show a snackbar, close a dialog, move focus. `router.navigate()` is fine as the last statement, when nothing waits for it. |
 
 Anything else that takes time (another request, a method returning an Observable, a dialog result, a
-timer, a Promise) belongs upstream, in the pipe, behind a flattening operator. When a callback needs a
-second `subscribe`, turn that call into the inner Observable of `concatMap` / `switchMap`.
+timer, a Promise) belongs upstream, as the inner Observable of a flattening operator.
 
 Service state stays in `signal`s, so a `Subject` is only ever a trigger (`retry$`, `submit$`, `input$`).
 
@@ -33,13 +32,15 @@ Service state stays in `signal`s, so a `Subject` is only ever a trigger (`retry$
 | Read where only the latest answer matters: list, search, route param | `switchMap` |
 | Write (POST, PUT, DELETE) | `concatMap` |
 | Write the user can fire twice: form submit, button | `exhaustMap` |
+| Several triggers for one write: autosave and a Save button | `merge(auto$, manual$)` into one `concatMap`, so the latest value arrives last |
 | Independent requests in parallel | `mergeMap`; `forkJoin` when all results are needed together |
 | Pause after typing | `debounceTime` |
+| Pause that something can cancel | `switchMap(() => timer(ms).pipe(takeUntil(cancel$)))` |
 | Delay, or a spinner that appears late | `timer` + `takeUntil` |
 
 `switchMap` aborts the previous XHR. For a read that is the point: it replaces request counters and
-manual `unsubscribe`. A write may already be applied on the server when it is aborted, so writes use the
-other two.
+manual `unsubscribe`. A write may already be applied on the server when it is aborted, so the operator
+that wraps a write is one of the other two; upstream of the write `switchMap` is fine.
 
 ## Where `takeUntilDestroyed` goes
 
@@ -51,8 +52,12 @@ Every pipeline in a component has it. Its position decides what leaving the page
 
 Outside an injection context (`ngOnInit`, handlers) pass the ref: `takeUntilDestroyed(this.destroyRef)`.
 
-After a write outlives its component, the sink still runs: guard work that touches the view (`dialogRef`,
-focus, `afterNextRender`) with the component's `destroyed` flag.
+A write can outlive its component, so split its result: state that must be right either way (store,
+snackbar, last saved value) goes into the inner `tap` / `catchError`; the sink only touches the view and
+checks the component's `destroyed` flag first.
+
+Auth steps (`pages/auth/`) and logout keep `takeUntilDestroyed` last: their answer matters only while the
+page is open.
 
 ## Recipe: read
 
