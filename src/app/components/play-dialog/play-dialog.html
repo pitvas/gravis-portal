@@ -4,7 +4,31 @@
   <!-- Одна live-область на диалог, рендерится всегда: иначе первое изменение не объявится -->
   <p class="sr-only" role="status">{{ announcement() }}</p>
 
-  @if (quiz) {
+  @if (!playable()) {
+    <!-- tabindex="-1": после Retry фокус уходит сюда, а не в body -->
+    <div
+      #stateBody
+      tabindex="-1"
+      class="min-h-60 w-full flex flex-col items-center justify-center gap-3 text-center outline-none"
+    >
+      @switch (loadStatus()) {
+        @case ('loading') {
+          @if (showSpinner()) {
+            <mat-progress-spinner mode="indeterminate" [diameter]="40" aria-hidden="true" />
+            <span class="text-sm text-text-muted">Loading cards…</span>
+          }
+        }
+        @case ('error') {
+          <p class="text-sm text-text-secondary">
+            Couldn't load cards. Check your connection and try again.
+          </p>
+        }
+        @default {
+          <p class="text-sm text-text-secondary">{{ tooFewText() }}</p>
+        }
+      }
+    </div>
+  } @else if (quiz) {
     @if (showResults()) {
       <div class="w-full">
         <h3 #resultsTitle tabindex="-1" class="text-center text-lg font-semibold mb-3 outline-none">
@@ -135,6 +159,7 @@
     }
   } @else {
     <button
+      #flipCard
       type="button"
       class="card-container card-button"
       aria-describedby="flip-hint"
@@ -164,9 +189,13 @@
 
 <mat-dialog-actions>
   <div class="flex items-center justify-between w-full">
-    <button mat-button mat-dialog-close color="warn">Close</button>
+    <button #closeButton mat-button mat-dialog-close color="warn">Close</button>
     <div class="flex items-center gap-1">
-      @if (quiz) {
+      @if (loadStatus() === 'error') {
+        <button mat-flat-button color="primary" (click)="retryLoad()">Retry</button>
+      } @else if (!playable()) {
+        <!-- загрузка или «мало карточек»: кроме Close кнопок нет -->
+      } @else if (quiz) {
         @if (!showResults()) {
           @if (!checked()) {
             <button

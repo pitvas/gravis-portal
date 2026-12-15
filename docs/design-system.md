@@ -1,7 +1,7 @@
 # Дизайн-система gravis-portal
 
 Фиксирует **текущий** визуальный стиль портала по коду, а не желаемый. Ссылки вида
-`путь:строка` — на файлы репозитория (проверены по коду); «замер» — значение из браузера
+`путь:строка` — на файлы репозитория (проверены по коду), часто меняющиеся файлы указаны без строки; «замер» — значение из браузера
 (`/auth/login`, 1200 px и 320 px). Главный layout (header, sidebar, категории, карточки,
 диалоги) в браузере **не проверялся** (нужен залогиненный пользователь) — он описан по коду и
 референсу `docs/specs/assets/gravis.png`; такие места помечены «(код)».
@@ -16,7 +16,7 @@
   кодируется. Раздел UI в спеке фичи ссылается на паттерны отсюда, а не переписывает их.
 - UI-правила, уже записанные в спеках (`docs/specs/app-shell.md`, `docs/specs/auth.md`),
   здесь обобщены в паттерны и не дублируются; при расхождении источник правды — спека.
-- Пометка «(план)» — паттерн или значение описаны по спеке, ещё не свёрстаны (сейчас таких нет); источник — указанная спека.
+- Пометка «(план)» — паттерн или значение описаны по спеке, ещё не свёрстаны; источник — указанная спека. Пометку снимает координатор, когда код готов. Сейчас таких нет.
 - Референс `gravis.png` дал только палитру, сетку layout и стиль карточек
   (`docs/specs/app-shell.md:19`). Это дашборд «All In One»; страниц портала в нём нет.
 
@@ -47,23 +47,23 @@
 | `primary-50` | `#f5f3ff` | подложка обратной стороны флип-карточки | `play-dialog.scss:91` |
 | `primary-100` | `#ede9fe` | круг-заглушка колокольчика | `header.html:70` |
 | `primary-200` | `#ddd6fe` | рамка карточки Play | `play-dialog.scss:65` |
-| `primary-300` | `#c4b5fd` | hover-рамка строки категории | `category.html:89` |
+| `primary-300` | `#c4b5fd` | hover-рамка строки категории | `category.html` |
 | `primary-400`, `-800`, `-900` | `#a78bfa` `#4c1d95` `#3b0764` | в шкале, нигде не используются | — |
-| `primary-500` | `#7c3aed` | основной акцент: логотип-круг, аватар, кнопки Add, активный пункт sidebar, иконки папок, ссылки «Show Notes» | `header.html:36,93`, `category.html:10,97`, `sidebar.scss:2` |
-| `primary-600` | `#6d28d9` | hover primary-кнопок и активного пункта | `category.html:10`, `sidebar.scss:6` |
-| `primary-700` | `#5b21b6` | **фокус-кольцо** везде (8.98:1 на белом) | `styles.scss:74,84,100`, `category.html:95` |
-| `accent-500` | `#10b981` | фон кнопки Play (тёмный текст `text-primary`, 5.79:1) | `cards.html:12` |
-| `accent-400` | `#34d399` | hover Play (тёмный текст 7.64:1) | `cards.html:12`, `styles.scss:126` |
+| `primary-500` | `#7c3aed` | основной акцент: логотип-круг, аватар, кнопки Add, активный пункт sidebar, иконки папок, ссылки «Show Notes» | `header.html:36,93`, `category.html`, `sidebar.scss:2` |
+| `primary-600` | `#6d28d9` | hover primary-кнопок и активного пункта | `category.html`, `sidebar.scss:6` |
+| `primary-700` | `#5b21b6` | **фокус-кольцо** везде (8.98:1 на белом) | `styles.scss:74,84,100`, `category.html` |
+| `accent-500` | `#10b981` | фон кнопки Play (тёмный текст `text-primary`, 5.79:1) | `cards.html` |
+| `accent-400` | `#34d399` | hover Play (тёмный текст 7.64:1) | `cards.html`, `styles.scss:126` |
 | `accent-600` | `#059669` | не использовать с тёмным текстом (3.90:1, `app-shell.md:21`); нигде не используется | — |
-| `bg-main` | `#f8f8fb` | фон страницы и `main`, вложенные плашки (notes, поиск) | `main-layout.html:1`, `auth-layout.html:1`, `cards.html:158` |
-| `bg-card` | `#ffffff` | header, карточки списков, плашки ошибки/пусто | `header.html:2`, `category.html:55` |
+| `bg-main` | `#f8f8fb` | фон страницы и `main`, вложенные плашки (notes, поиск) | `main-layout.html:1`, `auth-layout.html:1`, `cards.html` |
+| `bg-card` | `#ffffff` | header, карточки списков, плашки ошибки/пусто | `header.html:2`, `category.html` |
 | `sidebar-bg` | `#ffffff` | фон sidebar | `sidebar.html:12` |
 | `sidebar-text` | `#6b7280` | неактивный пункт sidebar | `sidebar.html:75` |
 | `sidebar-active`, `sidebar-active-text` | `#7c3aed`, `#ffffff` | не используются: активный стиль задан в `sidebar.scss:1-8` (`primary-500`, `#ffffff`, `!important`) | — |
-| `text-primary` | `#1f2937` | заголовки, основной текст (14.68:1 на белом) | `category.html:2`, `header.html:54` |
-| `text-secondary` | `#6b7280` | вторичный текст (4.83:1 на белом, 4.56:1 на `bg-main`) | `cards.html:115` |
-| `text-muted` | `#6b7280` | подписи, подсказки, иконки действий (то же значение, что `text-secondary`) | `category.html:50,108` |
-| `danger-500` | `#ef4444` | hover иконки «Delete» (3.76:1 на белом — только иконка, ≥3:1) | `category.html:117`, `cards.html:134` |
+| `text-primary` | `#1f2937` | заголовки, основной текст (14.68:1 на белом) | `category.html`, `header.html:54` |
+| `text-secondary` | `#6b7280` | вторичный текст (4.83:1 на белом, 4.56:1 на `bg-main`) | `cards.html` |
+| `text-muted` | `#6b7280` | подписи, подсказки, иконки действий (то же значение, что `text-secondary`) | `category.html` |
+| `danger-500` | `#ef4444` | hover иконки «Delete» (3.76:1 на белом — только иконка, ≥3:1) | `category.html`, `cards.html` |
 | `error-500` | `#ef4444` | не используется (дублирует `danger-500`) | — |
 | `error-700` | `#b91c1c` | текст/иконки ошибок: `formError`, `saveError`, Delete, неверный ответ в Play; AA на белом (6.47) и на `bg-red-50` (5.91) | `login.html:53`, `confirm-dialog.scss:5`, `play-dialog.html:22` |
 | `success-500` | `#22c55e` | не используется | — |
@@ -115,14 +115,14 @@
 | Label/hint/`mat-error` | Material | 12/16 (замер error) | поля |
 | Текст кнопки Material | `label-large` | 500 14/20 (замер) | `mat-button`/`mat-flat-button` |
 | Заголовок диалога | `mat-dialog-title` | Material headline-small (24/32, по токену; в браузере не замерено) | `<h2 mat-dialog-title>` |
-| H1 страницы списка | Tailwind | `text-2xl font-semibold text-text-primary` | `category.html:2`, `cards.html:2` |
+| H1 страницы списка | Tailwind | `text-2xl font-semibold text-text-primary` | `category.html`, `cards.html` |
 | Бренд в header | Tailwind | `text-xl font-semibold` (замер 600 20/28) | `header.html:54` |
 | Бренд в sidebar | Tailwind | `text-lg font-bold` | `sidebar.html:34` |
-| Название карточки | Tailwind | `text-base font-bold`, `<h2>` | `cards.html:110` |
-| Название категории | Tailwind | `text-sm font-medium` | `category.html:98` |
-| Описание, пустое/ошибка | Tailwind | `text-sm text-text-secondary` | `cards.html:115`, `category.html:56` |
-| Подсказки/загрузка | Tailwind | `text-sm text-text-muted` | `category.html:50` |
-| Заметки, «Show Notes» | Tailwind | `text-xs` | `cards.html:146,158` |
+| Название карточки | Tailwind | `text-base font-bold`, `<h2>` | `cards.html` |
+| Название категории | Tailwind | `text-sm font-medium` | `category.html` |
+| Описание, пустое/ошибка | Tailwind | `text-sm text-text-secondary` | `cards.html`, `category.html` |
+| Подсказки/загрузка | Tailwind | `text-sm text-text-muted` | `category.html` |
+| Заметки, «Show Notes» | Tailwind | `text-xs` | `cards.html` |
 | Заголовок группы sidebar | Tailwind | `text-xs font-semibold uppercase tracking-wider text-text-muted` («Main») | `sidebar.html:68` |
 | Область ошибки формы | Tailwind | `m-0 text-sm text-error-700` | `login.html:53` |
 | Цифры результатов Play | Tailwind | `text-3xl font-bold` | `play-dialog.html:18` |
@@ -136,9 +136,9 @@ sentence case (раздел 11).
 | Элемент | Радиус | Тень/граница | Источник |
 |---|---|---|---|
 | Auth-карточка | 16 px | рамка 2 px `primary-200`, `0 4px 12px rgba(0,0,0,.08)` — как карточка Play; под ней края «колоды» (п. 10.1) | `auth-card.scss` |
-| Строка категории, карточка слова, плашки ошибки/пусто | `rounded-xl` (12 px) | `shadow-sm` + `border border-gray-200`; категория на hover `border-primary-300` | `category.html:55,89`, `cards.html:106` |
-| Блок заметок | `rounded-lg` (8 px) | фон `bg-bg-main`, без рамки | `cards.html:158` |
-| Кнопки Add Category/Card, Play | `rounded-lg` (8 px) | `shadow-sm` | `category.html:10`, `cards.html:12,34` |
+| Строка категории, карточка слова, плашки ошибки/пусто | `rounded-xl` (12 px) | `shadow-sm` + `border border-gray-200`; категория на hover `border-primary-300` | `category.html`, `cards.html` |
+| Блок заметок | `rounded-lg` (8 px) | фон `bg-bg-main`, без рамки | `cards.html` |
+| Кнопки Add Category/Card, Play | `rounded-lg` (8 px) | `shadow-sm` | `category.html`, `cards.html` |
 | Кнопки Material (flat/text) | pill, 9999 px (замер), высота 40 px | state layer, без тени | Material |
 | Кнопки действий auth (filled, outlined) | 8 px, высота 48 px | outlined — рамка 1 px | `auth-card.scss` |
 | Icon-кнопки header/sidebar | `rounded-lg` 36×36 (`w-9 h-9`) | — | `header.html:12`, `sidebar.html:40` |
@@ -164,12 +164,13 @@ sentence case (раздел 11).
 | Auth-контейнер | `flex h-dvh overflow-hidden`; `main` — `flex flex-1 min-h-0 items-center-safe justify-center overflow-y-auto`; карточка max 448 px | `auth-layout.html:1-6`, `auth-card.scss` |
 | Main-layout | `flex h-screen`: sidebar `w-60` (на `md+` статичный) + колонка `flex-1 overflow-hidden` (header + main) | `main-layout.html:1-5`, `sidebar.html:12` |
 | Header | `px-4 md:px-6 py-4`, `flex justify-between`; высота 65 px (десктоп) / 61 px (320 px, замер) | `header.html:2` |
-| Шапка страницы списка | `flex flex-wrap items-center justify-between gap-3 mb-6`: H1 слева, кнопки справа; кнопки в `flex flex-wrap gap-3` | `category.html:1`, `cards.html:1-3` |
-| Список категорий | `ul.grid gap-3`; строка `px-5 py-4`, `gap-3` | `category.html:82,89` |
-| Сетка карточек | `grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4`; карточка `p-5` | `cards.html:103,106` |
+| Шапка страницы списка | `flex flex-wrap items-center justify-between gap-3 mb-6`: H1 слева, кнопки справа; кнопки в `flex flex-wrap gap-3` | `category.html`, `cards.html` |
+| Порядок блоков страницы списка | шапка → `Results for "…"` (< 768 px, при запросе) → строка числа и порядка (п. 10.19, `mb-4`) → live-регион → `#results` → переключатель страниц (п. 10.20, `mt-6`); строка и переключатель вне `#results` | `category.html`, `cards.html` |
+| Список категорий | `ul.grid gap-3`; строка `px-5 py-4`, `gap-3` | `category.html` |
+| Сетка карточек | `grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4`; карточка `p-5` | `cards.html` |
 | Auth-карточка | padding 30 px (< 640 px — 22 px) + рамка 2 px; зазор между полями дают subscript-области (20 px); последнее поле перед кнопкой или ссылкой — `subscriptSizing="dynamic"` со своим отступом (до кнопки 20 px, до ссылки 12 px): при `fixed` текст ошибки упирается в соседний элемент; подзаголовок → форма 28 px | `auth-card.scss` |
-| Диалоги | ширина `90vw`, `maxWidth` 400 px (категория, confirm) / 500 px (карточка, Play) | `category.ts:140,155`, `confirm-dialog.ts:17-18`, `cards.ts:282,287-288` |
-| Брейкпоинты | Tailwind: `md` = 768 px (sidebar/drawer, `md:p-6`), `lg` = 1024 px (3 колонки, поиск `lg:w-64`); `DESKTOP_QUERY (min-width: 768px)` | `main-layout.ts:19`, `cards.html:103` |
+| Диалоги | ширина `90vw`, `maxWidth` 400 px (категория, confirm) / 500 px (карточка, Play) | `category.ts`, `confirm-dialog.ts:17-18`, `cards.ts` |
+| Брейкпоинты | Tailwind: `md` = 768 px (sidebar/drawer, `md:p-6`), `lg` = 1024 px (3 колонки, поиск `lg:w-64`); `DESKTOP_QUERY (min-width: 768px)` | `main-layout.ts:19`, `cards.html` |
 
 Поведение на 320 px (замер `/auth/login`): горизонтального скролла нет (`scrollWidth` = 320),
 карточка 288 px, `main` `p-4`, поля и основная кнопка 240 px; на verify «Resend in 0:42» и
@@ -180,17 +181,17 @@ sentence case (раздел 11).
 
 - **Material Icons** (шрифтовая лигатура, `<mat-icon>name</mat-icon>`): `folder_open`,
   `edit`, `delete_outline`, `logout`, `play_arrow`, `expand_more/less`, `check_circle`,
-  `cancel` (`category.html:97,110,119`, `cards.html:14,149`, `header.html:108`,
+  `cancel` (`category.html`, `cards.html`, `header.html:108`,
   `play-dialog.html:45`). Размер по умолчанию Material (24 px); в кнопке Play 18 px
-  (`cards.html:14`), в «Show Notes» `!text-base` (`cards.html:148`).
+  (`cards.html`), в «Show Notes» `!text-base` (`cards.html`).
 - **Inline SVG** (24×24 viewBox, `stroke="currentColor"`, `stroke-width="2"`, round caps,
   `aria-hidden="true"`): молния-логотип, гамбургер, закрыть, колокольчик, поиск, плюс, папка
-  sidebar (`header.html:15-28,38-51`, `sidebar.html:19-32,77-90`, `category.html:12`).
+  sidebar (`header.html:15-28,38-51`, `sidebar.html:19-32,77-90`, `category.html`).
   Размеры `w-4 h-4` (в круге/кнопке с текстом), `w-5 h-5` (самостоятельные).
 - Растровых картинок нет; `favicon.ico` в `public/`. Логотип = круг `primary-500` 32×32 с
   белой молнией + текст «Gravis».
 - Декоративная иконка — `aria-hidden="true"`; иконка-кнопка — `aria-label` на кнопке
-  (`category.html:106`, `header.html:13`).
+  (`category.html`, `header.html:13`).
 
 ## 8. Движение
 
@@ -203,11 +204,12 @@ sentence case (раздел 11).
 | Флип карточки Play | `transform 0.6s`, `rotateY(180deg)`, `perspective 1000px` | `transition: none` | `play-dialog.scss:41,48-50,142-144` |
 | «pop-in» результата квиза | 0.4 с `ease-out`, scale 0.5→1.15→1 | `animation: none` | `play-dialog.scss:94-110,146-148` |
 | Конфетти | 2 с `ease-out`, 8×8 px | `display: none` | `play-dialog.scss:112-139,150-152` |
-| `transition-colors` на hover (кнопки, строки, пункты) | Tailwind по умолчанию | не отключается | `category.html:10,89`, `sidebar.html:75` |
+| `transition-colors` на hover (кнопки, строки, пункты) | Tailwind по умолчанию | не отключается | `category.html`, `sidebar.html:75` |
 | Material (диалог, меню, snackbar, ripple, тултип) | встроенные | на стороне Material | — |
+| Прокрутка `main` к началу списка после клика по странице (п. 10.20) | мгновенная (`scrollTop = 0`, без `smooth`) | движения нет | `list-page-controller.ts` |
 
 Таймеры: snackbar успеха 5 с, ошибка — без автозакрытия (`notify.ts:4,14-21`); тултип Play —
-показ/скрытие с задержкой 1000 мс (`cards.ts:38`). Автоанимаций при загрузке страницы нет.
+показ/скрытие с задержкой 1000 мс (`cards.ts`). Автоанимаций при загрузке страницы нет.
 
 ## 9. Фокус и доступность
 
@@ -215,21 +217,21 @@ sentence case (раздел 11).
 |---|---|---|
 | Фокус-кольцо | `outline: 2px solid primary-700`, `outline-offset: 2px`; кнопки Material (`.mat-mdc-button-base:focus-visible`), остальные `a`/`button` — `:where(a, button):focus-visible` в `@layer base` (нулевая специфичность, перебивается компонентом/утилитой) | `styles.scss:73-76,98-103` |
 | Пункты `mat-menu` | то же, `offset: -2px` (панель режет overflow) | `styles.scss:83-86` |
-| Исключения | флип-карточка Play и прокручиваемый список ответов — `3px primary-500`, `offset -2/-3px` внутрь; строка категории — кольцо на `::after` по всей строке | `play-dialog.scss:27-35,83-87`, `category.html:95` |
+| Исключения | флип-карточка Play и прокручиваемый список ответов — `3px primary-500`, `offset -2/-3px` внутрь; строка категории — кольцо на `::after` по всей строке | `play-dialog.scss:27-35,83-87`, `category.html` |
 | Программный фокус | `main` и `main h1[tabindex=-1]` без outline | `styles.scss:107-110` |
 | Фокус после навигации | на `h1` в `main`, иначе на `main`; не при первой навигации и не при смене query/fragment | `route-focus.ts:17-24,40-50` |
 | Заголовок страницы | auth: `<h1 tabindex="-1">` в `app-auth-card`, описан номером шага (`aria-describedby`); списки: `<h1>` в шапке страницы; у каждого маршрута `title` «… – Gravis» | `login.html:4`, `app.routes.ts:21,27,33,40,55,60` |
 | Невалидная отправка | все поля touched, фокус на первое `input/select/textarea.ng-invalid` формы | `form-focus.ts:4-8` |
-| Фокус после удаления строки | на соседа (следующая, иначе предыдущая) | `list-focus.ts:4-8` |
-| Retry | фокус на контейнер результата `#results` (`tabindex="-1"`, `outline-none`) | `category.html:44-46` |
-| Диалоги | `aria-modal="true"` по умолчанию; confirm — `role="alertdialog"` + `ariaDescribedBy`; `disableClose` на время сохранения; Play возвращает фокус на кнопку Play (`restoreFocus`) | `dialog-providers.ts:7,14-17`, `confirm-dialog.ts:19-20`, `add-category-dialog.ts:100,112`, `cards.ts:251` |
+| Фокус после страницы и операции | после клика по странице — на `#results`, прокрутка `main` в начало; после удаления — на запись, занявшую место удалённой; спиннер не оставляет фокус в `body`; правила и условия «не красть фокус» — `lists.md`, «Фокус и прокрутка» | `list-page-controller.ts` |
+| Retry | фокус на контейнер результата `#results` (`tabindex="-1"`, `outline-none`) | `category.html` |
+| Диалоги | `aria-modal="true"` по умолчанию; confirm — `role="alertdialog"` + `ariaDescribedBy`; `disableClose` на время сохранения; Play возвращает фокус на кнопку Play (`restoreFocus`) | `dialog-providers.ts:7,14-17`, `confirm-dialog.ts:19-20`, `add-category-dialog.ts:100,112`, `cards.ts` |
 | Drawer | `cdkTrapFocus`, `inert` на фоне, `aria-expanded`/`aria-controls` у гамбургера, закрытый — `visibility: hidden` | `sidebar.html:11`, `main-layout.html:5`, `header.html:10-11` |
-| Live-регионы | постоянный пустой `role="status"`, текст меняется внутри: списки (`aria-live="polite"`, `statusMessage`), «Saving…» в диалогах, `announcement` в Play; `role="alert"` — только область ошибки формы/диалога | `category.html:42`, `add-category-dialog.html:25,30`, `play-dialog.html:5` |
-| Accessible names | иконка-кнопка — `aria-label` с объектом: «Edit category {name}», «Delete card {title}», «Toggle navigation menu», «Close menu»; аватар — «Account menu for {fullName} ({email})»; декор — `aria-hidden` | `category.html:106,115`, `cards.html:123,132`, `header.html:13`, `sidebar.html:41` |
+| Live-регионы | постоянный пустой `role="status"`, текст меняется внутри: списки (`aria-live="polite"`, `statusMessage`), «Saving…» в диалогах, `announcement` в Play; `role="alert"` — только область ошибки формы/диалога | `category.html`, `add-category-dialog.html:25,30`, `play-dialog.html:5` |
+| Accessible names | иконка-кнопка — `aria-label` с объектом: «Edit category {name}», «Delete card {title}», «Toggle navigation menu», «Close menu»; аватар — «Account menu for {fullName} ({email})»; декор — `aria-hidden` | `category.html`, `cards.html`, `header.html:13`, `sidebar.html:41` |
 | Счётчик символов | визуальное «6/100» `aria-hidden`, рядом `sr-only` «6 of 100 characters» | `add-category-dialog.html:18-21` |
 | Заглушки | колокольчик — `aria-hidden`, вне Tab | `header.html:67` |
-| Disabled | кнопки действия формы — `disabledInteractive`; Play-кнопка — `aria-disabled` + тултип; Add Category/Card — нативный `disabled` на время загрузки | `login.html:63-64`, `cards.html:8`, `category.html:8` |
-| Зоны нажатия | Material-кнопки 40 px; icon-кнопки header/sidebar 36×36 (`w-9 h-9`); строка категории — вся строка (stretched link) | `header.html:12`, `category.html:91-96` |
+| Disabled | кнопки действия формы — `disabledInteractive`; Play-кнопка — `aria-disabled` + тултип; стрелки переключателя на краю — `aria-disabled` (п. 10.20). Add Category/Card доступны всегда | `login.html:63-64`, `cards.html`, `pager.html` |
+| Зоны нажатия | Material-кнопки 40 px; icon-кнопки header/sidebar 36×36 (`w-9 h-9`); строка категории — вся строка (stretched link) | `header.html:12`, `category.html` |
 | Reduced motion | см. раздел 8 | — |
 
 ## 10. Паттерны компонентов
@@ -300,10 +302,10 @@ account yet? Create one»). У полей паролей — кнопка пок
 | Secondary | `mat-button` (текстовая) | `add-category-dialog.html:35` |
 | Ссылка в тексте (auth) | `<a routerLink>`: `primary-500`, 500, подчёркнута всегда | `login.html` |
 | Деструктивная | `mat-flat-button` + класс `.confirm-delete` (токены кнопки, `error-700`) | `confirm-dialog.html:11`, `.scss:4-9` |
-| Primary в шапке страницы | Tailwind: `px-4 py-2.5 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium shadow-sm` + иконка 16 px; `disabled:opacity-50 disabled:cursor-not-allowed` | `category.html:5-16` |
-| Accent в шапке страницы | то же на `bg-accent-500 text-text-primary`, hover `accent-400` | `cards.html:4-18` |
-| Icon-кнопка в строке | `mat-icon-button`, `!text-text-muted`, hover `!text-primary-500` (edit) / `!text-danger-500` (delete) | `category.html:103-120` |
-| Retry | `mat-flat-button color="primary"` | `category.html:64` |
+| Primary в шапке страницы | Tailwind: `px-4 py-2.5 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium shadow-sm` + иконка 16 px; доступна всегда, `disabled` нет | `category.html` |
+| Accent в шапке страницы | то же на `bg-accent-500 text-text-primary`, hover `accent-400` | `cards.html` |
+| Icon-кнопка в строке | `mat-icon-button`, `!text-text-muted`, hover `!text-primary-500` (edit) / `!text-danger-500` (delete) | `category.html` |
+| Retry | `mat-flat-button color="primary"` | `category.html` |
 
 - Порядок: вторичная слева, primary справа — в ряду действий auth (п. 10.16) и в
   `mat-dialog-actions align="end"` (Cancel/Close слева; `add-category-dialog.html:34-48`,
@@ -381,7 +383,7 @@ max 400/500 px (раздел 6). Заголовок и подпись кнопк
 max 400 px, `role="alertdialog"`, `ariaDescribedBy`) (`confirm-dialog.ts:14-22`).
 Заголовок «Delete {Category|Card}»; текст — `Are you sure you want to delete "{name}"?`
 (+ «All cards in this category will also be deleted.» для категории)
-(`category.ts:163-164`, `cards.ts:200-201`). После подтверждения — snackbar «… deleted
+(`category.ts`, `cards.ts`). После подтверждения — snackbar «… deleted
 successfully» или snackbar-ошибка «Failed to delete …». Длинные имена — `break-words
 [overflow-wrap:anywhere]` (`confirm-dialog.html:4`).
 
@@ -403,17 +405,18 @@ Material (своих стилей нет, успех и ошибка визуа�
 `px-4 py-2 border-b border-gray-200`, `text-sm font-semibold` / `text-xs`, цвет email
 `--mat-sys-on-surface-variant`: `text-muted` на фоне панели даёт 4.15:1) и
 пункты `mat-menu-item` с `mat-icon` + текст: «lock» + «Change password» (диалог смены пароля,
-п. 10.6) и «logout» + «Sign out» (`header.html`). Меню Play: три `mat-menu-item` «Mode First/Second/Third» (`cards.html:22-26`). Фокус-кольцо
+п. 10.6) и «logout» + «Sign out» (`header.html`). Меню Play: три `mat-menu-item` «Mode First/Second/Third» (`cards.html`). Фокус-кольцо
 пунктов — `styles.scss:83-86`.
 
 ### 10.10 Список и сетка
 
-- **Список категорий** (`category.html:82-123`): `<ul role="list" class="grid gap-3 list-none
+- На странице списка 12 записей (`limit` по умолчанию), под списком — переключатель (п. 10.20), над ним — строка числа и порядка (п. 10.19).
+- **Список категорий** (`category.html`): `<ul role="list" class="grid gap-3 list-none
   p-0 m-0">`; строка `li.relative.flex.items-center.gap-3 bg-bg-card rounded-xl shadow-sm
   border border-gray-200 px-5 py-4 hover:border-primary-300`: ссылка-«растянутая» (`::after`
   на всю строку, кольцо на ней) с иконкой `folder_open` (`text-primary-500`) и названием; рядом
   две `mat-icon-button` (edit/delete) с `relative z-10`. Кнопки — соседи ссылки, не потомки.
-- **Сетка карточек** (`cards.html:103-166`): `ul.grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3
+- **Сетка карточек** (`cards.html`): `ul.grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3
   gap-4`; `li.min-w-0 bg-bg-card rounded-xl shadow-sm border p-5 flex flex-col relative`:
   `<h2>` (с `pr-20` под кнопки), описание `flex-1`, кнопки edit/delete — `!absolute`
   `top-2 right-12/right-2` (в DOM после текста), необязательный блок заметок (`border-t
@@ -435,11 +438,17 @@ Material (своих стилей нет, успех и ошибка визуа�
 | empty | та же плашка, только текст с призывом к действию | `No categories yet. Click "Add Category" to create one.` |
 | loaded | список / сетка | — |
 
-Пока `loading` или `error`, кнопки Add блокируются (`[disabled]`); Play недоступна, пока
-карточек меньше 10 (`MIN_CARDS_TO_PLAY`), причина — в тултипе «Add at least 10 cards to play»
-(`cards.ts:36,39`, `cards.html:8-10`). Текст `statusMessage` для скринридера:
-«Loading cards», «Could not load cards», «No cards yet», «N cards loaded»
-(`cards.ts:92-108`). Страница с формой (auth) в этом паттерне не участвует.
+Add Category и Add Card доступны всегда, в том числе при `loading` и `error`. Play недоступна, пока
+карточек меньше 10 (`MIN_CARDS_TO_PLAY`; считается по `totalAll` ответа), причина — в тултипе
+«Add at least 10 cards to play» (`cards.ts`, `cards.html`). Текст `statusMessage` для скринридера:
+«Loading cards», «Could not load cards», «No cards yet», «N cards loaded» (`list-page-controller.ts`).
+
+**Страницы.** Строка числа и порядка и переключатель стоят вне `#results` и переживают
+состояния: `loading` с прежним списком до 200 мс, затем спиннер (как в поиске), строка и переключатель
+остаются на месте, `<select>` не блокируется. Первая загрузка — спиннер сразу, без строки и переключателя.
+В `statusMessage` число — общее `total`, при нескольких страницах `N cards loaded, page 3 of 9`; смена
+страницы и очистка поиска — «Loading cards», смена порядка — «Sorting cards»; перезапрос после
+добавления, правки и удаления очищает регион и ничего не объявляет, кроме ошибки. Таблица состояний — `lists.md`. Страница с формой (auth) в этом паттерне не участвует.
 
 ### 10.12 Header
 
@@ -467,7 +476,10 @@ drawer с затемнением (раздел 8-9), `md+` — статичны�
 Диалог `mat-dialog` с 3D-флип-карточкой (3:1, рамка 2 px `primary-200`), режимами флип/квиз,
 результатами со строками `bg-green-50`/`bg-red-50`, конфетти. Полная спека — `play-mode.md`;
 токены и анимации — разделы 3, 5, 8. Особенность: `mat-dialog-actions` с `justify-between` —
-«Close» слева, навигация справа (`play-dialog.html:165-194`).
+«Close» слева, навигация справа (`play-dialog.html:165-194`). (План) Окно открывается сразу после выбора
+режима и само грузит все карточки: тело — спиннер 40 px и `Loading cards…` (через 200 мс), текст ошибки
+с «Retry» справа в actions, сообщение «мало карточек»; тело `min-h-60`, окно не прыгает. `play-mode.md`,
+«Загрузка набора».
 
 ### 10.15 «Back» и номер шага
 
@@ -521,6 +533,32 @@ drawer (< 768 px, справа кнопка Search 44×44, иконка без �
 `Results for "{query}"` + `mat-button` «Clear»; результат без совпадений — плашка п. 10.11 с
 `No … match "{query}"`. Фокус и live-регион — в спеке поиска.
 
+### 10.19 Строка числа и порядка
+
+**Когда:** над списком с порядком и страницами (`/category`, `/category/:id/cards`; `lists.md`, раздел UI).
+**Состав:** `flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4 min-h-11 md:min-h-10`. Слева число
+(`text-sm text-text-secondary tabular-nums`: `57 cards`, `1 category`; при поиске `7 found`), справа
+`<label for>` «Sort by» (`text-sm text-text-secondary`) и нативный `<select>` «Newest first» / «A–Z» / «Z–A».
+Выбор — как поле поиска (п. 10.18): `h-11 md:h-10 rounded-lg bg-bg-main border border-text-muted text-base
+text-text-primary pl-3 pr-9 appearance-none`, шеврон-`svg` 16 px `text-text-muted` поверх, фокус — кольцо
+`primary-700` (п. 9). Строки нет, пока `total` не приходил или он 0; выбора нет при `total` < 2; `<select>`
+не блокируется и не удаляется во время загрузки — фокус на нём переживает смену порядка, высота строки
+постоянна. На 320 px строка с `1234 cards` и «Sort by» помещается (≈ 270 из 288 px), поэтому при поиске
+число короткое («N found»). При крупном шрифте блок «Sort by» переносится, `<select>` сжимается до ширины экрана. Нового цвета, радиуса и тени нет.
+
+### 10.20 Переключатель страниц
+
+**Когда:** под списком, если страниц больше одной. Не `MatPaginator`: свой компонент `Pager`. **Состав:**
+`<nav aria-label="Pagination">` и два ряда (CSS-переключение по `md`, 768 px). `md+`: `‹ номера ›` — `<button
+type="button">` `h-10 min-w-10 rounded-lg border`, номер «Page N», текущий — `aria-current="page"`,
+`bg-primary-500 text-white font-semibold` (5.70:1, как кнопки Add), остальные `bg-bg-card border-gray-200
+text-text-primary hover:bg-gray-100`. Номера — не более 7 слотов (`1 2 3 4 5 … 9`, `1 … 4 5 6 … 9`,
+`1 … 5 6 7 8 9`): ширина ряда не прыгает, многоточие (`aria-hidden`) скрывает минимум две страницы. Уже
+768 px: `‹ 3 of 9 ›`, стрелки 44×44. Стрелки на краю — `aria-disabled` (`opacity-50` на иконке, а не на
+кнопке: иначе бледнеет и кольцо фокуса; без hover), остаются в Tab. Кнопки, а не ссылки: при поиске страница в адрес не попадает. В `forced-colors` текущая страница —
+`Highlight`/`HighlightText` с `forced-color-adjust: none`: иначе браузер кладёт под цифру свою подложку, и
+она сливается с текстом. Правила номеров, состояния и фокус — `lists.md`.
+
 ## 11. Тексты интерфейса
 
 | Что | Факт | Примеры |
@@ -534,13 +572,14 @@ drawer (< 768 px, справа кнопка Search 44×44, иконка без �
 | Ошибка формы (запрос) | «Failed to {действие}» или `err.error.error` с сервера; для входа «Invalid email or password» | «Failed to send verification code», «Failed to create account» |
 | Ошибка диалога | «Failed to {add|update} {category|card}. Please try again.» | `add-category-dialog.ts:113-115` |
 | Snackbar успеха | «{Объект} {added|updated|deleted} successfully» | «Card added successfully», «Account created successfully» |
-| Snackbar ошибки | «Failed to delete {category|card}», «Verification expired, please confirm your email again» | `category.ts:182` |
+| Snackbar ошибки | «Failed to delete {category|card}», «Verification expired, please confirm your email again» | `category.ts` |
 | Загрузка | «Loading {что}…» (с многоточием-символом) | «Loading cards…» |
-| Пусто | «No {что} yet. Click "{кнопка}" to create one.» | `category.html:70` |
+| Пусто | «No {что} yet. Click "{кнопка}" to create one.» | `category.html` |
+| Порядок и страницы | «Sort by», «Newest first», «A–Z», «Z–A»; число `57 cards` / `1 category`, при поиске `7 found`; кнопки «Previous page», «Next page», «Page 3»; узкий ряд `3 of 9` | `lists.md` |
 | Поиск | «Searching {что}…», `No {что} match "{query}"`, «Couldn't search {что}. Check your connection and try again.», `Results for "{query}"` | `search.md` |
-| Ошибка загрузки | «Couldn't load {что}. Check your connection and try again.» | `category.html:57` |
-| Подтверждение удаления | `Are you sure you want to delete "{name}"?` | `cards.ts:201` |
-| Подсказка недоступности | «Add at least 10 cards to play» | `cards.ts:39` |
+| Ошибка загрузки | «Couldn't load {что}. Check your connection and try again.» | `category.html` |
+| Подтверждение удаления | `Are you sure you want to delete "{name}"?` | `cards.ts` |
+| Подсказка недоступности | «Add at least 10 cards to play» | `cards.ts` |
 | Идёт сохранение | «Saving…» (только `sr-only`) | `add-category-dialog.html:25` |
 | Ограничения и блокировки | «Too many {requests / failed attempts / codes …}. Try again in {N} min.» — причина, затем что делать; без «please»; N — минуты вверх, минимум 1 | `auth.md`, «Тексты ошибок» |
 | Подсказка нового пароля | «At least 8 characters. A phrase of several words works well.» | `auth.md`, «Поле пароля» |
@@ -587,7 +626,7 @@ again» — в ошибках диалогов). Обращение на «you/y
     (`app-shell.md`) про hex в шаблонах, эти утилиты под него не попадают.
 11. Два размера и вес бренда: header `text-xl font-semibold`, sidebar `text-lg font-bold`
     (`header.html:54`, `sidebar.html:34`).
-12. Решено: веса 600 и 700 используются (`header.html:54`, `cards.html:110`, `play-dialog.html:18`) и
+12. Решено: веса 600 и 700 используются (`header.html:54`, `cards.html`, `play-dialog.html:18`) и
     теперь подключены (`index.html`); раньше их рисовал синтетический жирный.
 13. H1: на auth 700 28/34 (`auth-card.scss`), на страницах списков `text-2xl font-semibold` (24 px).
 14. Title страницы vs h1: «Log in – Gravis» / «Log in to Gravis»; «Create account – Gravis» /
@@ -599,10 +638,9 @@ again» — в ошибках диалогов). Обращение на «you/y
     Title Case («Add Category», «Mode First»); заголовки auth, labels, snackbar и тексты
     состояний — sentence case. Один и тот же объект в цепочке: кнопка «Add Category» →
     snackbar «Category added successfully».
-16. Три способа disabled: `disabledInteractive` (кнопки форм, `login.html:63`), нативный
-    `disabled` (Add Category/Card на время загрузки, `category.html:8`), `aria-disabled` +
-    тултип (Play, `cards.html:8`); Check в Play — нативный `disabled`
-    (`play-dialog.html:176`), Back/Next — `disabledInteractive` (`:190-191`).
+16. Три способа disabled: `disabledInteractive` (кнопки форм, `login.html:63`), `aria-disabled`
+    (Play с тултипом, `cards.html`; стрелки переключателя, `pager.html`), нативный `disabled`
+    (Check в Play, `play-dialog.html`), Back/Next — `disabledInteractive` (`:190-191`).
 17. Ошибки валидации: на auth — только после `touched`; в диалогах — сразу
     (`login.html:22` vs `add-category-dialog.html:8`).
 18. Решено: `mat-card` на auth больше нет. Урок остаётся: Tailwind-утилита лежит в `@layer utilities`
@@ -611,7 +649,7 @@ again» — в ошибках диалогов). Обращение на «you/y
 19. `color="warn"` на кнопке Close в Play (`play-dialog.html:167`): в M3 игнорируется
     (`confirm-dialog.scss:1`), кнопка выглядит как обычный `mat-button`.
 20. Размеры зон нажатия: icon-кнопки header/sidebar 36×36 (`w-9 h-9`), Material-кнопки
-    40 px; кнопка Show Notes `min-h-6` (24 px) (`cards.html:146`).
+    40 px; кнопка Show Notes `min-h-6` (24 px) (`cards.html`).
 21. Фокус-кольцо: 2 px `primary-700` offset 2 везде, кроме флип-карточки и списка ответов
     Play (3 px `primary-500`, внутрь) и строки категории (на `::after`).
 22. Отправка формы на auth не показывает прогресс (только `aria-disabled`-вид кнопки), а

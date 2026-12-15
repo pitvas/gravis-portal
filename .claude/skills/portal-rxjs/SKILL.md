@@ -81,7 +81,9 @@ merge(categoryId$, this.retryList$.pipe(map(() => this.categoryId()))).pipe(
 ```
 
 - Retry needs its own `Subject`: `toObservable(signal)` stays silent when the value has not changed.
-- Independent reads (the list and its search) are separate pipelines, so one never cancels the other.
+- Reads that replace each other on screen (page, order, search of one list) are one pipeline: describe the
+  request as one `computed` with `equal`, so one action gives one GET (`pages/list-page-controller.ts`).
+  Reads that live side by side are separate pipelines, so one never cancels the other.
 - A guard such as "ignore Retry while a search is running" is a `filter` before `switchMap`; returning
   `EMPTY` from inside it would cancel the running request.
 - State that means "in flight" is cleared in `finalize`: an unsubscribed request never reaches `tap`.

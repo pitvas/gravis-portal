@@ -108,6 +108,9 @@ describe.each<Flow>(['register', 'reset'])('AuthVerify (flow: %s)', (flow) => {
   afterEach(() => {
     httpMock.verify();
     fixture?.destroy();
+    // До useRealTimers: шпион стоит на фейковом setTimeout, и снятый позже (Vitest делает это сам после
+    // файла) вернул бы фейк следующему файлу того же воркера.
+    vi.restoreAllMocks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });

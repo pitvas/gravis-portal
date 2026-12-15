@@ -1,13 +1,10 @@
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
   <h1 class="text-2xl font-semibold text-text-primary">{{ pageTitle }}</h1>
-  <!-- Пока список не загружен, добавлять нельзя: ответ загрузки перезапишет
-       стор и только что созданная категория пропала бы с экрана. -->
   <button
     #addButton
     type="button"
-    [disabled]="categoryService.isLoading() || categoryService.hasError()"
     (click)="onAddCategory()"
-    class="flex items-center gap-2 px-4 py-2.5 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors text-sm font-medium shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+    class="flex items-center gap-2 px-4 py-2.5 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors text-sm font-medium shadow-sm"
   >
     <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -30,45 +27,60 @@
       mat-button
       aria-label="Clear search"
       class="shrink-0"
-      (click)="onClearSearch()"
+      (click)="list.onClearSearch()"
     >
       Clear
     </button>
   </div>
 }
 
+<!-- Строка числа и порядка и переключатель стоят вне #results и переживают его состояния:
+     выбор порядка не пропадает и не теряет фокус при спиннере и ошибке. -->
+@if (list.showBar()) {
+  <app-sort-bar
+    unit="category"
+    [total]="state.total()"
+    [sortable]="list.sortable()"
+    [searching]="state.isSearching()"
+    [order]="sort.order()"
+    (orderChange)="list.onSort($event)"
+  />
+}
+
 <!-- Живёт вне @if-ветвей и потому не пересоздаётся вместе с сообщением —
      иначе смена состояния не была бы объявлена скринридером (WCAG 4.1.3). -->
-<div role="status" aria-live="polite" class="sr-only">{{ statusMessage() }}</div>
+<div role="status" aria-live="polite" class="sr-only">{{ list.statusMessage() }}</div>
 
 <!-- Контейнер результата переживает смены состояний: после Retry кнопка уничтожается,
      и фокус переносится сюда (см. onRetry), а не теряется в body. -->
 <div #results tabindex="-1" class="outline-none">
-  @if (categoryService.shownLoading()) {
+  @if (state.loading()) {
     <div class="flex flex-col items-center justify-center gap-3 py-16">
       <mat-spinner [diameter]="40" aria-hidden="true" />
       <p class="text-text-muted text-sm">
-        {{ categoryService.isSearching() ? 'Searching categories…' : 'Loading categories…' }}
+        {{ state.isSearching() ? 'Searching categories…' : 'Loading categories…' }}
       </p>
     </div>
-  } @else if (categoryService.shownError()) {
+  } @else if (state.failed()) {
     <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6 flex flex-col gap-3">
       <p class="text-text-secondary text-sm">
         {{
-          categoryService.isSearching()
+          state.isSearching()
             ? "Couldn't search categories. Check your connection and try again."
             : "Couldn't load categories. Check your connection and try again."
         }}
       </p>
       <div>
-        <button type="button" mat-flat-button color="primary" (click)="onRetry()">Retry</button>
+        <button type="button" mat-flat-button color="primary" (click)="list.onRetry()">
+          Retry
+        </button>
       </div>
     </div>
-  } @else if (isEmpty()) {
+  } @else if (state.status() === 'loaded' && state.items().length === 0) {
     <div class="bg-bg-card rounded-xl shadow-sm border border-gray-200 p-6">
-      @if (categoryService.isSearching()) {
+      @if (state.isSearching()) {
         <p class="text-text-secondary text-sm break-words [overflow-wrap:anywhere]">
-          No categories match "{{ categoryService.searchQuery() }}"
+          No categories match "{{ state.query() }}"
         </p>
       } @else {
         <p class="text-text-secondary text-sm">
@@ -76,11 +88,11 @@
         </p>
       }
     </div>
-  } @else {
+  } @else if (state.status() === 'loaded') {
     <!-- role="list": Safari/VoiceOver перестаёт считать список списком, если у него
          сброшен list-style (Tailwind preflight). -->
     <ul role="list" class="grid gap-3 list-none p-0 m-0">
-      @for (entry of categoryService.shown() | keyvalue; track entry.key) {
+      @for (item of state.items(); track item.id) {
         <!-- Кнопки — соседи ссылки, а не её потомки: интерактивный элемент внутри
              <a> невалиден по HTML. Зона нажатия — вся строка (stretched link: ::after
              ссылки растягивается на строку, и фокус-кольцо рисуется на нём же, чтобы
@@ -90,21 +102,23 @@
         >
           <a
             #rowLink
-            [attr.data-id]="entry.key"
-            [routerLink]="['/category', entry.key, 'cards']"
+            [attr.data-id]="item.id"
+            [routerLink]="['/category', item.id, 'cards']"
             class="flex items-center gap-3 flex-1 min-w-0 after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:outline-none focus-visible:after:outline-solid focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-primary-700"
           >
             <mat-icon class="shrink-0 text-primary-500" aria-hidden="true">folder_open</mat-icon>
             <span
               class="min-w-0 text-sm font-medium text-text-primary break-words [overflow-wrap:anywhere]"
-              >{{ entry.value.name }}</span
+              >{{ item.name }}</span
             >
           </a>
           <button
+            #editButton
             mat-icon-button
             type="button"
-            [attr.aria-label]="'Edit category ' + entry.value.name"
-            (click)="onEditCategory(entry.key, entry.value.name)"
+            [attr.data-id]="item.id"
+            [attr.aria-label]="'Edit category ' + item.name"
+            (click)="onEditCategory(item.id, item.name)"
             class="relative z-10 shrink-0 !text-text-muted hover:!text-primary-500"
           >
             <mat-icon>edit</mat-icon>
@@ -112,8 +126,8 @@
           <button
             mat-icon-button
             type="button"
-            [attr.aria-label]="'Delete category ' + entry.value.name"
-            (click)="onDeleteCategory(entry.key, entry.value.name)"
+            [attr.aria-label]="'Delete category ' + item.name"
+            (click)="onDeleteCategory(item.id, item.name)"
             class="relative z-10 shrink-0 !text-text-muted hover:!text-danger-500"
           >
             <mat-icon>delete_outline</mat-icon>
@@ -123,3 +137,5 @@
     </ul>
   }
 </div>
+
+<app-pager [page]="list.page()" [pages]="list.pages()" (pageChange)="list.onPage($event)" />
