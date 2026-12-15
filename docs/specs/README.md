@@ -20,6 +20,7 @@
 | Категории | [categories.md](categories.md) | реализовано |
 | Карточки | [cards.md](cards.md) | реализовано (отличия от исходной спеки — в файле) |
 | Поиск | [search.md](search.md) | реализовано |
+| Сортировка и страницы списков | [lists.md](lists.md) | реализовано |
 | Режим игры | [play-mode.md](play-mode.md) | реализовано, шире исходной спеки (3 режима) |
 
 Дизайн-референс: [assets/gravis.png](assets/gravis.png). Дизайн-система (токены, паттерны компонентов): [../design-system.md](../design-system.md); раздел UI новой спеки проектирует `ui-designer` в её рамках.
@@ -57,4 +58,4 @@
 - Базовый URL: `environment.apiBaseUrl` (dev: `http://localhost:3000`), пути начинаются с `/api`. С PR P1 — относительный `/api`, см. [api-proxy.md](api-proxy.md).
 - `/api/categories/*` и `/api/cards/*` требуют `Authorization: Bearer <access JWT>`; иначе `401 { "error": "Unauthorized" }`.
 - Формат ошибок: `{ "error": string, "code"?: string }`; `code` — машинное поле, появляется с PR A1–A3 там, где портал выбирает по нему поведение. Ошибка валидации zod: `400 { "error": "Validation failed", "details": ZodIssue[] }`. Невалидный ObjectId в пути (Mongoose CastError): `400 { "error": "Invalid id" }`. Непредвиденное: `500 { "error": "Internal server error" }`.
-- Чужие и несуществующие ресурсы неразличимы (изоляция по `userId`): изменение и удаление отдают `404`. Исключение — `GET /api/cards/:categoryId`: для чужой или несуществующей категории он отдаёт `200 {}` (см. [cards.md](cards.md)).
+- Чужие и несуществующие ресурсы неразличимы (изоляция по `userId`): изменение и удаление отдают `404`. Исключение — `GET /api/cards/:categoryId`: для чужой или несуществующей категории он отдаёт `200` с пустым списком (см. [cards.md](cards.md)).

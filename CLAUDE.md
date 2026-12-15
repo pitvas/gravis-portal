@@ -30,8 +30,13 @@ SPA для изучения слов карточками: категории �
     Шаги email и verify — общие компоненты (`pages/auth/auth-email`, `auth-verify`), вариант задаёт
     `data: { flow: 'register' | 'reset' }` маршрута; guard-ы читают тот же `data.flow`.
   - `/` (`MainLayout`, `authGuard`): `category`, `category/:id/cards`.
-- `src/app/pages/` — страницы; `src/app/components/` — layout-ы, диалоги
-  (add-card, add-category, confirm, play, change-password), `search-field` (поле поиска: `header` —
+- `src/app/pages/` — страницы. Общая логика `category` и `cards` — `list-page-controller.ts`
+  (`ListPageController`): цель запроса одним `computed` (одно действие — один GET), страница в адресе
+  (`?page=`), перезапрос после каждой записи, фокус, прокрутка и live-регион; на страницах — только
+  разметка и диалоги. Тесты обеих — общий набор `src/app/testing/list-page-suite.ts`;
+- `src/app/components/` — layout-ы, диалоги
+  (add-card, add-category, confirm, play, change-password; play сам загружает все карточки категории),
+  `pager` (переключатель страниц) и `sort-bar` (число записей и выбор порядка), `search-field` (поле поиска: `header` —
   live, debounce 300 мс; `drawer` — по Search/Enter; без Material, Header общий с AuthLayout), `auth-card` (карточка шага `/auth/*`:
   «Back», номер шага, заголовок, вид кнопок) и `password-toggle` (кнопка показа пароля для
   `mat-form-field`). Диалог смены пароля открывает `MainLayout` по событию пункта «Change password»
@@ -59,13 +64,16 @@ SPA для изучения слов карточками: категории �
     ошибок по `code` API (одна таблица, N минут из `Retry-After`); `auth-forms.ts` — email-паттерн,
     длина пароля в code points после NFC, матчер подтверждения; `countdown.ts` — отсчёт до метки
     времени;
-  - `category.ts`, `cards.ts` — CRUD + состояние списков; `load-status.ts` — `LoadStatus`. Поиск
-    (`?q=`) хранится отдельно от полного списка (`search-state.ts`: `found`, свой статус, спиннер через 200 мс): Play,
-    `canPlay` и Add считаются по полному списку; `shown*` — то, что на экране. Методы загрузки и поиска
-    возвращают холодный Observable: подписывается страница, прежний GET отменяет её `switchMap`;
+  - `category.ts`, `cards.ts` — запросы списка и записи. Порядок, поиск и страницы считает API
+    (`?page&limit&sort&q`, 12 записей, `list-page.ts`), портал ничего не сортирует и не правит локально:
+    успешная запись шлёт `changed$`, страница запрашивает список заново. `list-state.ts` (`ListState`) —
+    то, что на экране (полный список или найденное), спиннер через 200 мс; `list-sort.ts` (`ListSort`) —
+    порядок в localStorage, отдельно для категорий и карточек; `load-status.ts` — `LoadStatus`. Play
+    считается по `totalAll` (все карточки категории, без учёта поиска). `loadPage` возвращает холодный
+    Observable: подписывается страница, прежний GET отменяет её `switchMap`;
   - `search.ts` — `SearchService`: применённый запрос (в памяти, после trim), область
     (`categories | cards`, от неё подпись поля) и `epoch` (вход на страницу сбрасывает запрос и
-    отменяет debounce поля); страницы передают запрос сервисам через `toObservable`;
+    отменяет debounce поля);
 - `src/environments/` — `apiBaseUrl` пустой: запросы относительные (`/api/...`), без CORS и `withCredentials`;
   prod-версия подменяется через `fileReplacements`.
 - `functions/api/[[path]].ts` — Cloudflare Pages Function, same-origin прокси `/api/*` в API
