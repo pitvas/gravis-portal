@@ -7,7 +7,7 @@ import { AuthService } from '../../../services/auth';
 import { stubWebStorage } from '../../../testing/memory-storage';
 import { RegisterDetails } from './register-details';
 
-const REGISTER = 'http://localhost:3000/api/auth/register';
+const REGISTER = '/api/auth/register';
 const USER = { id: 'u1', email: 'x@y.co', firstName: 'Ann', lastName: 'Lee' };
 const VALID = {
   firstName: 'Ann',

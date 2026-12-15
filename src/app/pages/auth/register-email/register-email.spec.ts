@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { stubWebStorage } from '../../../testing/memory-storage';
 import { RegisterEmail } from './register-email';
 
-const SEND = 'http://localhost:3000/api/auth/send-code';
+const SEND = '/api/auth/send-code';
 
 describe('RegisterEmail', () => {
   let fixture: ComponentFixture<RegisterEmail>;

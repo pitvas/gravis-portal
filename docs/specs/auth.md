@@ -107,13 +107,14 @@
 | email: ошибка отправки | Failed to send verification code | Failed to send reset code |
 | verify: `<title>` | Verify your email – Gravis | Check your email – Gravis |
 | verify: h1 | Verify your email | Check your email |
-| verify: подзаголовок | Enter the 6-digit code from the email we sent to {email} | If an account exists for {email}, we sent a 6-digit code to that address |
+| verify: подзаголовок | Enter the 6-digit code from the email we sent to {email} | If an account exists for {email}, we sent an 8-digit code to that address |
+| verify: длина кода | 6 цифр, placeholder `123456` | 8 цифр, placeholder `12345678` |
 | verify: ошибка сети | Failed to verify code | Failed to verify code |
 | Back с email | на `/auth/login` | на `/auth/login` |
 | Back с verify | на `/auth/register/email` | на `/auth/reset/email` |
 
 - Подзаголовок verify верен в обоих случаях: регистрация на занятый email — тоже «письмо отправлено», только без кода; сброс не утверждает, что аккаунт есть. Отдельной подсказки «кода нет в письме» на экране нет: причину объясняет само письмо. Адрес в подзаголовке — `[overflow-wrap:anywhere]` (длинный email не распирает карточку на 320 px).
-- Подписи: поле email — «Email», placeholder `you@example.com`; поле кода — «Verification code», placeholder `123456`; основная кнопка обоих шагов — «Next» (одно действие — одно название; на verify нет второго глагола вроде «Verify»).
+- Подписи: поле email — «Email», placeholder `you@example.com`; поле кода — «Verification code», placeholder по длине кода; основная кнопка обоих шагов — «Next» (одно действие — одно название; на verify нет второго глагола вроде «Verify»).
 - Фокус при открытии шага — на h1 (route-focus). Поле email при подстановке из логина/«Back» уже заполнено, фокус в него не переносится.
 
 **Email**
@@ -131,7 +132,7 @@
 
 | Состояние | Что видно / доступно |
 |---|---|
-| default | поле кода, под ним «Resend in m:ss» (кулдаун идёт) или «Resend code»; «Back»; «Next» `aria-disabled`, пока код не из 6 цифр |
+| default | поле кода, под ним «Resend in m:ss» (кулдаун идёт) или «Resend code»; «Back»; «Next» `aria-disabled`, пока код неполный (6 цифр в регистрации, 8 в сбросе) |
 | отправка | «Next», «Back» и «Resend code» `aria-disabled` |
 | `invalid` | `mat-error` «Code is incorrect or expired», `aria-invalid`, фокус в поле, поле не очищается |
 | `attempts_exceeded` | `mat-error` «Too many attempts — request a new code», фокус в поле; «Resend code» доступна, когда закончится кулдаун; код вводить дальше бессмысленно, но Next не блокируется — ответ будет тем же |
@@ -290,7 +291,7 @@ Reflow: при 320 px и зуме 200 % горизонтального скро�
 ## Критерии приёмки
 - [ ] `/auth/register/verify` без введённого email (после перезагрузки страницы `pendingEmail` пуст) редиректит на `/auth/register/email` (`pendingEmailGuard`).
 - [ ] На шаге email кнопка Next disabled при пустом/невалидном email; при валидном вызывает `POST /send-code` с `{ email }` и ведёт на `/auth/register/verify`.
-- [ ] На шаге verify код не из 6 цифр блокирует Next; `{ verified: false }` оставляет на шаге, ставит ошибку на поле кода и фокус в него (без `role="alert"`): «Code is incorrect or expired» для `invalid`, «Too many attempts — request a new code» для `attempts_exceeded`; `{ verified: true, verificationToken }` сохраняет токен в памяти и ведёт на `/auth/register/details`.
+- [ ] На шаге verify неполный код или не цифры (6 цифр в регистрации, 8 в сбросе) блокируют Next; `{ verified: false }` оставляет на шаге, ставит ошибку на поле кода и фокус в него (без `role="alert"`): «Code is incorrect or expired» для `invalid`, «Too many attempts — request a new code» для `attempts_exceeded`; `{ verified: true, verificationToken }` сохраняет токен в памяти и ведёт на `/auth/register/details`.
 - [ ] `/auth/register/details` без `emailVerified` (в т.ч. после перезагрузки) редиректит на `/auth/register/verify`, если есть `pendingEmail`, иначе на `/auth/register/email` (`emailVerifiedGuard`). Шаг verify требует только `pendingEmail`.
 - [ ] `verificationToken` хранится только в памяти (не в `localStorage`/`sessionStorage`), уходит в теле `register`, очищается после успешной регистрации, в `clearSession()`, при новом `send-code` и при Back с details.
 - [ ] `register` с `400 EMAIL_NOT_VERIFIED`: snackbar «Verification expired, please confirm your email again» (без автозакрытия), токен сброшен, переход на `/auth/register/email`.

@@ -6,14 +6,16 @@ SPA для изучения слов карточками: категории �
 
 ## Команды
 
-- `npm start` — dev-сервер на http://localhost:4200; API ожидается на http://localhost:3000
-  (`src/environments/environment.ts`), поднимается из `../gravis-api` через `npm run dev`.
+- `npm start` — dev-сервер на http://localhost:4200; запросы `/api/*` он проксирует на
+  http://localhost:3000 (`proxy.conf.json`), API поднимается из `../gravis-api` через `npm run dev`.
 - `npm run build` — prod-сборка в `dist/gravis-portal/browser`. Бюджет initial-чанка:
   warning 500 kB, error 1 MB.
-- `npm test` — разовый прогон Vitest (`@angular/build:unit-test`, jsdom); `npm run test:watch` — watch.
-  Спеки — `*.spec.ts` рядом с кодом.
-- `npm run lint` — angular-eslint (flat config `eslint.config.js`, без type-aware правил).
-- `npm run check` — lint + тесты + сборка; `npm run format` — prettier по `src/`.
+- `npm test` — разовый прогон Vitest: портал (`@angular/build:unit-test`, jsdom) и затем Function
+  (`npm run test:functions`, `vitest.functions.config.mts`, node, тесты в `tests/functions/`);
+  `npm run test:watch` — watch портала. Спеки портала — `*.spec.ts` рядом с кодом.
+- `npm run lint` — angular-eslint (flat config `eslint.config.js`, без type-aware правил) по `src/`,
+  `functions/`, `tests/`; `npm run typecheck:functions` — `tsc --noEmit` по `tsconfig.functions.json`.
+- `npm run check` — lint + typecheck:functions + тесты + сборка; `npm run format` — prettier по `src/`, `functions/`, `tests/`.
 - Husky-хуки: pre-commit = lint-staged (eslint --fix + prettier), pre-push = тесты + `npm run build`.
 - Форматирование — prettier (`.prettierrc`).
 - Node: `.node-version` (24.22.1) и `engines` в package.json — Angular 22 требует Node `^22.22.3 || ^24.15.0 || >=26`; Cloudflare Pages берёт версию из `.node-version`.
@@ -30,11 +32,20 @@ SPA для изучения слов карточками: категории �
 - `src/app/services/` — HTTP и состояние на signals:
   - `auth.ts` — access-токен только в памяти (signal), профиль в localStorage лишь как
     кэш UI; при старте `init()` восстанавливает сессию через `/api/auth/refresh` (httpOnly-cookie);
-  - `auth.interceptor.ts` — Bearer-заголовок; на 401 один общий refresh для всех
-    параллельных запросов, при неудаче — logout и редирект на `/auth/login`;
+    `refresh()` — единственный вызов `/refresh` (init и interceptor): один общий запрос на вкладку
+    (параллельные вызовы его делят, отписка подписчика его не отменяет), под замком вкладок
+    `navigator.locks`, таймаут 10 с;
+  - `auth.interceptor.ts` — Bearer-заголовок; на 401 вызывает `auth.refresh()` и повторяет свой запрос
+    (если токен уже обновился — сразу повтор), при неудаче refresh — один раз logout и редирект на `/auth/login`;
   - `category.ts`, `cards.ts` — CRUD + состояние списков; `load-status.ts` — `LoadStatus`.
-- `src/environments/` — `apiBaseUrl`; prod-версия подменяется через `fileReplacements`.
-- `public/_redirects` — SPA-фолбэк для Cloudflare Pages.
+- `src/environments/` — `apiBaseUrl` пустой: запросы относительные (`/api/...`), без CORS и `withCredentials`;
+  prod-версия подменяется через `fileReplacements`.
+- `functions/api/[[path]].ts` — Cloudflare Pages Function, same-origin прокси `/api/*` в API
+  (env `API_ORIGIN`, `PROXY_SECRET`; спека `docs/specs/api-proxy.md`). Тесты и конфиги в `functions/` не
+  класть: Cloudflare делает маршрут из любого `.ts` там.
+- `public/_redirects` — SPA-фолбэк для Cloudflare Pages; `public/_routes.json` — Function только для `/api/*`;
+  `public/_headers` — CSP и прочие заголовки безопасности (поэтому в `angular.json` `inlineCritical: false`:
+  встроенные скрипты `script-src 'self'` блокирует).
 
 ## Соглашения
 

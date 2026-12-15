@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { AuthService, AuthResponse, AuthUser } from './auth';
+import { AuthService, AuthResponse, AuthUser, REFRESH_TIMEOUT_MS } from './auth';
 import { MemoryStorage, stubWebStorage } from '../testing/memory-storage';
 
-const API = 'http://localhost:3000/api/auth';
+const API = '/api/auth';
 const USER: AuthUser = { id: 'u1', email: 'a@b.co', firstName: 'Ann', lastName: 'Lee' };
 const SESSION: AuthResponse = { token: 'access-1', user: USER };
 
@@ -41,7 +41,7 @@ describe('AuthService', () => {
       const req = httpMock.expectOne(`${API}/send-code`);
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual({ email: 'x@y.co' });
-      expect(req.request.withCredentials).toBe(true);
+      expect(req.request.withCredentials).toBe(false);
       req.flush({ success: true });
     });
   });
@@ -54,7 +54,7 @@ describe('AuthService', () => {
       auth.verifyCode('123456').subscribe();
       const req = httpMock.expectOne(`${API}/verify-code`);
       expect(req.request.body).toEqual({ email: 'x@y.co', code: '123456' });
-      expect(req.request.withCredentials).toBe(true);
+      expect(req.request.withCredentials).toBe(false);
       req.flush({ verified: true, verificationToken: 'vt' });
 
       expect(auth.emailVerified()).toBe(true);
@@ -96,7 +96,7 @@ describe('AuthService', () => {
       auth.register(details).subscribe();
       const req = httpMock.expectOne(`${API}/register`);
       expect(req.request.body).toEqual({ email: 'x@y.co', ...details, verificationToken: 'vt' });
-      expect(req.request.withCredentials).toBe(true);
+      expect(req.request.withCredentials).toBe(false);
       req.flush(SESSION);
     });
 
@@ -155,7 +155,7 @@ describe('AuthService', () => {
       auth.login('a@b.co', 'pw').subscribe();
       const req = httpMock.expectOne(`${API}/login`);
       expect(req.request.body).toEqual({ email: 'a@b.co', password: 'pw' });
-      expect(req.request.withCredentials).toBe(true);
+      expect(req.request.withCredentials).toBe(false);
       req.flush(SESSION);
 
       expect(auth.token()).toBe('access-1');
@@ -190,7 +190,7 @@ describe('AuthService', () => {
       auth.logout().subscribe();
       const req = httpMock.expectOne(`${API}/logout`);
       expect(req.request.method).toBe('POST');
-      expect(req.request.withCredentials).toBe(true);
+      expect(req.request.withCredentials).toBe(false);
       req.flush({ success: true });
 
       expect(auth.token()).toBeNull();
@@ -249,7 +249,7 @@ describe('AuthService', () => {
 
       const req = httpMock.expectOne(`${API}/refresh`);
       expect(req.request.method).toBe('POST');
-      expect(req.request.withCredentials).toBe(true);
+      expect(req.request.withCredentials).toBe(false);
       req.flush(SESSION);
       await done;
 
@@ -302,6 +302,194 @@ describe('AuthService', () => {
       httpMock.expectOne(`${API}/refresh`).error(new ProgressEvent('error'));
       await expect(done).resolves.toBeUndefined();
       expect(auth.token()).toBeNull();
+    });
+  });
+
+  describe('refresh под замком вкладок (Web Locks)', () => {
+    const REFRESH = `${API}/refresh`;
+    const UNAUTH = { status: 401, statusText: 'Unauthorized' };
+
+    // Минимальная модель navigator.locks: эксклюзивный замок, очередь, AbortSignal.
+    function fakeLocks() {
+      let tail: Promise<unknown> = Promise.resolve();
+      let held = false;
+      const names: string[] = [];
+      const request = vi.fn((name: string, cb: () => Promise<unknown>) => {
+        names.push(name);
+        return new Promise((resolve, reject) => {
+          tail = tail.then(async () => {
+            held = true;
+            try {
+              resolve(await cb());
+            } catch (e) {
+              reject(e);
+            } finally {
+              held = false;
+            }
+          });
+        });
+      });
+      return { request, names, isHeld: () => held };
+    }
+
+    const nextRefresh = () => vi.waitFor(() => httpMock.expectOne(REFRESH));
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+
+    it('refresh идёт внутри navigator.locks.request, запрос стартует только под замком', async () => {
+      const locks = fakeLocks();
+      vi.stubGlobal('navigator', { locks });
+      const auth = setup();
+
+      auth.refresh().subscribe();
+      const req = await nextRefresh();
+
+      expect(locks.names).toEqual(['gravis.auth.refresh']);
+      expect(locks.isHeld()).toBe(true);
+      req.flush(SESSION);
+      await tick();
+
+      expect(auth.token()).toBe('access-1');
+      expect(auth.currentUser()).toEqual(USER);
+      expect(locks.isHeld()).toBe(false);
+    });
+
+    it('init() тоже идёт через замок', async () => {
+      const locks = fakeLocks();
+      vi.stubGlobal('navigator', { locks });
+      const auth = setup();
+
+      const done = auth.init();
+      (await nextRefresh()).flush(SESSION);
+      await done;
+
+      expect(locks.request).toHaveBeenCalledTimes(1);
+      expect(auth.token()).toBe('access-1');
+    });
+
+    it('без navigator.locks запрос уходит сразу и без замка', () => {
+      vi.stubGlobal('navigator', {});
+      const auth = setup();
+
+      auth.refresh().subscribe();
+      httpMock.expectOne(REFRESH).flush(SESSION);
+
+      expect(auth.token()).toBe('access-1');
+    });
+
+    it('ошибка запроса освобождает замок: следующий refresh выполняется', async () => {
+      const locks = fakeLocks();
+      vi.stubGlobal('navigator', { locks });
+      const auth = setup();
+      let failed = false;
+
+      auth.refresh().subscribe({ error: () => (failed = true) });
+      (await nextRefresh()).flush(null, UNAUTH);
+      await tick();
+      expect(failed).toBe(true);
+      expect(locks.isHeld()).toBe(false);
+
+      auth.refresh().subscribe();
+      (await nextRefresh()).flush(SESSION);
+      expect(auth.token()).toBe('access-1');
+    });
+
+    it('два одновременных вызова в одной вкладке делят один запрос', async () => {
+      vi.stubGlobal('navigator', { locks: fakeLocks() });
+      const auth = setup();
+      const tokens: string[] = [];
+
+      auth.refresh().subscribe((r) => tokens.push(r.token));
+      auth.refresh().subscribe((r) => tokens.push(r.token));
+
+      (await nextRefresh()).flush(SESSION);
+      await tick();
+
+      expect(httpMock.match(REFRESH)).toHaveLength(0);
+      expect(tokens).toEqual(['access-1', 'access-1']);
+    });
+
+    it('после завершения следующий вызов шлёт новый запрос', async () => {
+      vi.stubGlobal('navigator', { locks: fakeLocks() });
+      const auth = setup();
+
+      auth.refresh().subscribe();
+      (await nextRefresh()).flush(SESSION);
+      await tick();
+      auth.refresh().subscribe();
+      (await nextRefresh()).flush({ token: 'access-2', user: USER });
+      await tick();
+
+      expect(auth.token()).toBe('access-2');
+    });
+
+    it('замок занят другой вкладкой: запрос уходит только после её освобождения', async () => {
+      const locks = fakeLocks();
+      vi.stubGlobal('navigator', { locks });
+      const auth = setup();
+      let freeOtherTab!: () => void;
+      void locks.request('gravis.auth.refresh', () => new Promise<void>((r) => (freeOtherTab = r)));
+      await tick();
+
+      auth.refresh().subscribe();
+      await tick();
+      expect(httpMock.match(REFRESH)).toHaveLength(0);
+
+      freeOtherTab();
+      (await nextRefresh()).flush(SESSION);
+      expect(auth.token()).toBe('access-1');
+    });
+
+    it('зависший запрос по таймауту отменяется и отпускает замок', async () => {
+      vi.useFakeTimers();
+      try {
+        const locks = fakeLocks();
+        vi.stubGlobal('navigator', { locks });
+        const auth = setup();
+        let error: { name?: string } | undefined;
+
+        auth.refresh().subscribe({ error: (e) => (error = e) });
+        await vi.advanceTimersByTimeAsync(0);
+        const req = httpMock.expectOne(REFRESH);
+
+        await vi.advanceTimersByTimeAsync(REFRESH_TIMEOUT_MS);
+
+        expect(error?.name).toBe('TimeoutError');
+        expect(req.cancelled).toBe(true);
+        expect(locks.isHeld()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('отписка подписчика не отменяет запрос: токен сохраняется, замок освобождается', async () => {
+      const locks = fakeLocks();
+      vi.stubGlobal('navigator', { locks });
+      const auth = setup();
+
+      const sub = auth.refresh().subscribe();
+      const req = await nextRefresh();
+      sub.unsubscribe();
+      await tick();
+      expect(req.cancelled).toBe(false);
+      expect(locks.isHeld()).toBe(true);
+
+      req.flush(SESSION);
+      await tick();
+
+      expect(auth.token()).toBe('access-1');
+      expect(locks.isHeld()).toBe(false);
+    });
+
+    it('без замка отписка тоже не отменяет запрос', () => {
+      vi.stubGlobal('navigator', {});
+      const auth = setup();
+
+      auth.refresh().subscribe().unsubscribe();
+      const req = httpMock.expectOne(REFRESH);
+      expect(req.cancelled).toBe(false);
+      req.flush(SESSION);
+
+      expect(auth.token()).toBe('access-1');
     });
   });
 

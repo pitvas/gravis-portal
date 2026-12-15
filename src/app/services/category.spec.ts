@@ -3,7 +3,7 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { CategoryService } from './category';
 
-const API = 'http://localhost:3000/api/categories';
+const API = '/api/categories';
 const FAIL = { status: 500, statusText: 'Server Error' };
 
 describe('CategoryService', () => {
