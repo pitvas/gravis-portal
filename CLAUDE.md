@@ -68,10 +68,13 @@ SPA для изучения слов карточками: категории �
 4. PR `dev` → `main` → merge. `main` — продовая ветка.
 
 Напрямую в `dev` и `main` не пушить никогда; в `main` попадает только `dev`.
-Branch protection на GitHub недоступна (приватный репозиторий на free-плане), поэтому
-правила страхует хук `.claude/hooks/guard-bash.sh`: блокирует push в `dev`/`main`,
-force-push, PR и merge в `main` не из `dev`, `reset --hard`, `clean -f`, `branch -D`
-и чтение `.env`.
+Репозиторий **публичный** (портфолио), `../gravis-api` — приватный. Незакрытые уязвимости,
+остаточные риски и внутренние слабости API описываем только там (`docs/security-review.md`,
+`docs/asvs-auth.md`), а не в спеках, коммитах и PR портала.
+
+Branch protection на GitHub не настроена, поэтому правила страхует хук
+`.claude/hooks/guard-bash.sh`: блокирует push в `dev`/`main`, force-push, PR и merge
+в `main` не из `dev`, `reset --hard`, `clean -f`, `branch -D` и чтение `.env`.
 
 ## Агенты и скиллы
 
