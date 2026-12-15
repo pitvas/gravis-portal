@@ -23,7 +23,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { filter, tap } from 'rxjs';
+import { EMPTY, catchError, concatMap, filter, tap } from 'rxjs';
 import { CardsService, Card } from '../../services/cards';
 import { AddCardDialog, AddCardDialogData } from '../../components/add-card-dialog/add-card-dialog';
 import { ConfirmDialog, confirmDialogConfig } from '../../components/confirm-dialog/confirm-dialog';
@@ -160,8 +160,8 @@ export class Cards implements OnInit {
     // Запись выполняет сам диалог (save) — см. onAddCategory. Категорию фиксируем на
     // момент отправки: пока запрос летит, пользователь может уйти в другую, и ответ
     // не должен дописать карточку в чужой список (за стор отвечает ownsStore()).
-    // Подписка в диалоге без takeUntilDestroyed: отписка от HttpClient обрывает
-    // запрос (xhr.abort), а запись должна доехать.
+    // Конвейер в диалоге отписывается от триггера до отправки, но не от запроса:
+    // отписка от HttpClient обрывает его (xhr.abort), а запись должна доехать.
     this.openCardDialog({
       save: (card) => {
         const categoryId = this.categoryId();
@@ -206,23 +206,27 @@ export class Cards implements OnInit {
       .afterClosed()
       .pipe(
         filter((confirmed: boolean) => confirmed),
+        // ДО concatMap: см. Category.onDeleteCategory — отправленный DELETE уход со страницы
+        // не отменяет, а tap внутреннего запроса обновит стор.
         takeUntilDestroyed(this.destroyRef),
+        concatMap(() => {
+          // Категорию фиксируем на момент подтверждения: ответ может прийти уже на другой странице.
+          const categoryId = this.categoryId();
+          return this.cardsService.deleteCard(categoryId, cardId).pipe(
+            tap(() => {
+              const next = neighborId(this.cardIds(), cardId);
+              this.cardsService.removeCardFromState(categoryId, cardId);
+              this.focusAfterDelete(next);
+              this.notify.success('Card deleted successfully');
+            }),
+            catchError(() => {
+              this.notify.error('Failed to delete card');
+              return EMPTY;
+            }),
+          );
+        }),
       )
-      .subscribe(() => {
-        const categoryId = this.categoryId();
-        // Запись не привязываем к времени жизни вида — см. onAddCard.
-        this.cardsService.deleteCard(categoryId, cardId).subscribe({
-          next: () => {
-            const next = neighborId(this.cardIds(), cardId);
-            this.cardsService.removeCardFromState(categoryId, cardId);
-            this.focusAfterDelete(next);
-            this.notify.success('Card deleted successfully');
-          },
-          error: () => {
-            this.notify.error('Failed to delete card');
-          },
-        });
-      });
+      .subscribe();
   }
 
   // Три режима игры отличаются только флагами reversed/quiz.

@@ -7,7 +7,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { CardsService } from '../../services/cards';
 import { AddCardDialog, AddCardDialogData } from '../../components/add-card-dialog/add-card-dialog';
 import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
@@ -324,6 +324,35 @@ describe('Cards (страница, доступность)', () => {
     component.onDeleteCard('k0', 'title0');
     httpMock.expectOne(`${API}/k0`).flush({}, { status: 500, statusText: 'Server Error' });
     expect(error).toHaveBeenCalledWith('Failed to delete card');
+  });
+
+  it('DELETE не отменяется уходом со страницы: ответ после destroy убирает карточку и показывает успех', async () => {
+    await create();
+    component.onDeleteCard('k0', 'title0');
+    const req = httpMock.expectOne(`${API}/k0`);
+    fixture.destroy();
+    expect(req.cancelled).toBe(false);
+    req.flush({ success: true });
+    expect(Object.keys(TestBed.inject(CardsService).cards())).not.toContain('k0');
+    expect(success).toHaveBeenCalledWith('Card deleted successfully');
+  });
+
+  it('уход со страницы до подтверждения: DELETE не отправляется', async () => {
+    await create();
+    const closed = new Subject<boolean>();
+    open.mockReturnValue({ afterClosed: () => closed });
+    component.onDeleteCard('k0', 'title0');
+    fixture.destroy();
+    closed.next(true);
+    httpMock.expectNone(`${API}/k0`);
+  });
+
+  it('после ошибки DELETE следующее удаление отправляет новый запрос', async () => {
+    await create();
+    component.onDeleteCard('k0', 'title0');
+    httpMock.expectOne(`${API}/k0`).flush({}, { status: 500, statusText: 'Server Error' });
+    await deleteCard('k1');
+    expect(success).toHaveBeenCalledWith('Card deleted successfully');
   });
 
   it('иконка «плюс» в Add Card скрыта от скринридера', async () => {

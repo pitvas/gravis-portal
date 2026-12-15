@@ -20,7 +20,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { filter, tap } from 'rxjs';
+import { EMPTY, catchError, concatMap, filter, tap } from 'rxjs';
 import {
   AddCategoryDialog,
   AddCategoryDialogData,
@@ -127,9 +127,9 @@ export class Category implements OnInit {
     // Запись выполняет сам диалог (save): он закрывается только после успеха, а при
     // ошибке остаётся открытым с введённым именем и показывает inline-ошибку.
     // Стор и snackbar обновляем в tap — они отработают, даже если диалог успели
-    // закрыть до ответа (Back браузера, уход с MainLayout). Подписка живёт в диалоге без
-    // takeUntilDestroyed: отписка от HttpClient обрывает запрос (xhr.abort), а
-    // отменять можно чтение, но не запись.
+    // закрыть до ответа (Back браузера, уход с MainLayout). Конвейер в диалоге отписывается
+    // от триггера до отправки, но не от запроса: отписка от HttpClient обрывает его
+    // (xhr.abort), а отменять можно чтение, но не запись.
     const data: AddCategoryDialogData = {
       save: (name) =>
         this.categoryService.addCategory(name).pipe(
@@ -169,22 +169,26 @@ export class Category implements OnInit {
       .afterClosed()
       .pipe(
         filter((confirmed: boolean) => confirmed),
+        // ДО concatMap: уход со страницы гасит ожидание подтверждения, но уже отправленный
+        // DELETE доезжает (отписка обрывает xhr, а сервер мог его применить); стор и snackbar
+        // обновляет tap внутреннего запроса.
         takeUntilDestroyed(this.destroyRef),
+        concatMap(() =>
+          this.categoryService.deleteCategory(id).pipe(
+            tap(() => {
+              const next = neighborId(this.rowIds(), id);
+              this.categoryService.removeCategoryFromState(id);
+              this.focusAfterDelete(next);
+              this.notify.success('Category deleted successfully');
+            }),
+            catchError(() => {
+              this.notify.error('Failed to delete category');
+              return EMPTY;
+            }),
+          ),
+        ),
       )
-      .subscribe(() => {
-        // Запись не привязываем к времени жизни вида — см. onAddCategory.
-        this.categoryService.deleteCategory(id).subscribe({
-          next: () => {
-            const next = neighborId(this.rowIds(), id);
-            this.categoryService.removeCategoryFromState(id);
-            this.focusAfterDelete(next);
-            this.notify.success('Category deleted successfully');
-          },
-          error: () => {
-            this.notify.error('Failed to delete category');
-          },
-        });
-      });
+      .subscribe();
   }
 
   private rowIds(): string[] {

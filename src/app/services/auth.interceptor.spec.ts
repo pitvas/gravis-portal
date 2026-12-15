@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { lastValueFrom } from 'rxjs';
 import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -16,6 +17,10 @@ const USER: AuthUser = { id: 'u1', email: 'a@b.co', firstName: 'Ann', lastName: 
 // Результат общего refresh приходит через промис: даём микрозадачам отработать.
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 const UNAUTH = { status: 401, statusText: 'Unauthorized' };
+
+// init() возвращает холодный Observable: подписываемся сразу и ждём complete, как provideAppInitializer.
+const initDone = (auth: AuthService): Promise<void> =>
+  lastValueFrom(auth.init(), { defaultValue: undefined });
 
 describe('authInterceptor', () => {
   let http: HttpClient;
@@ -242,7 +247,7 @@ describe('authInterceptor', () => {
     });
 
     it('старт приложения без cookie (init, 401): сообщения нет', async () => {
-      const done = auth.init();
+      const done = initDone(auth);
       httpMock.expectOne(REFRESH).flush(null, UNAUTH);
       await done;
 

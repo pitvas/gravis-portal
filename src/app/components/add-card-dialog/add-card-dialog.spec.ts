@@ -213,6 +213,26 @@ describe('AddCardDialog', () => {
       expect(alert().textContent!.trim()).toBe('');
     });
 
+    it('после ошибки повторный submit шлёт новый запрос и закрывает диалог при успехе', () => {
+      create();
+      fill({ title: 'T', definition: 'D' });
+      submit();
+      request.error(new Error('500'));
+      request = new Subject<unknown>();
+      submit();
+      expect(save).toHaveBeenCalledTimes(2);
+      request.next({});
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it('запись не отменяется закрытием диалога: подписка на запрос жива после destroy', () => {
+      create();
+      fill({ title: 'T', definition: 'D' });
+      submit();
+      fixture.destroy();
+      expect(request.observed).toBe(true);
+    });
+
     it('ответ после уничтожения диалога не закрывает его повторно и не падает', () => {
       create();
       fill({ title: 'T', definition: 'D' });

@@ -4,6 +4,7 @@
 // отозванной. Файл без зависимостей от AuthService: его импортируют и сервис, и interceptor.
 
 import { HttpContextToken, HttpInterceptorFn } from '@angular/common/http';
+// eslint-disable-next-line no-restricted-syntax -- замок вкладок построен на Promise; отписка не должна обрывать запрос под замком
 import { defer, from, lastValueFrom, timeout } from 'rxjs';
 
 // Имя замка — одно на все места.

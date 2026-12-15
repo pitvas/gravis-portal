@@ -15,6 +15,7 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { EMPTY, Subject, catchError, exhaustMap } from 'rxjs';
 import { authErrorMessage, apiErrorCode, passwordPolicyMessage } from '../../services/auth-errors';
 import {
   confirmPasswordMatcher,
@@ -95,8 +96,33 @@ export class ChangePasswordDialog {
   // Ошибка запроса — inline (role=alert), а не snackbar: пользователь остаётся в форме.
   readonly formError = signal('');
 
+  // Триггер запроса: submit кладёт сюда пароли, дальше работает один конвейер из конструктора.
+  private readonly submit$ = new Subject<{ currentPassword: string; password: string }>();
+
   constructor() {
     this.destroyRef.onDestroy(() => (this.destroyed = true));
+    // takeUntilDestroyed стоит ДО exhaustMap: закрытый диалог больше не принимает новых
+    // отправок, но пароль уже ушёл на сервер, и ответ должен дойти (токен кладёт в память
+    // сам AuthService). Поэтому sink ниже показывает snackbar и после закрытия диалога, а
+    // всё, что трогает вид (close, ошибки, фокус), — только пока диалог жив. exhaustMap гасит
+    // повторный submit, пока запрос летит; catchError на внутреннем запросе освобождает
+    // конвейер для повторной попытки.
+    this.submit$
+      .pipe(
+        takeUntilDestroyed(),
+        exhaustMap(({ currentPassword, password }) =>
+          this.auth.changePassword(currentPassword, password).pipe(
+            catchError((err) => {
+              this.onChangeFailed(err);
+              return EMPTY;
+            }),
+          ),
+        ),
+      )
+      .subscribe(() => {
+        this.notify.success(SUCCESS_MESSAGE);
+        if (!this.destroyed) this.dialogRef.close(true);
+      });
     // Устаревшая ошибка запроса не должна висеть после правки поля.
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.formError.set(''));
   }
@@ -114,20 +140,14 @@ export class ChangePasswordDialog {
     this.isSaving.set(true);
     // Esc и клик по фону не должны закрыть диалог, пока запрос летит.
     this.dialogRef.disableClose = true;
-    // Без takeUntilDestroyed: пароль уже уходит на сервер, и ответ должен дойти, даже если
-    // диалог успели закрыть (уход со страницы); токен кладёт в память сам AuthService.
-    this.auth.changePassword(currentPassword, password).subscribe({
-      next: () => {
-        this.notify.success(SUCCESS_MESSAGE);
-        if (!this.destroyed) this.dialogRef.close(true);
-      },
-      error: (err) => {
-        if (this.destroyed) return;
-        this.isSaving.set(false);
-        this.dialogRef.disableClose = false;
-        this.showError(err);
-      },
-    });
+    this.submit$.next({ currentPassword, password });
+  }
+
+  private onChangeFailed(err: unknown): void {
+    if (this.destroyed) return;
+    this.isSaving.set(false);
+    this.dialogRef.disableClose = false;
+    this.showError(err);
   }
 
   private showError(err: unknown): void {
