@@ -258,7 +258,9 @@ describe('Cards: поиск', () => {
     component.onPlayModeFirst();
     const [dialog, config] = open.mock.calls[0];
     expect(dialog).toBe(PlayDialog);
-    expect(Object.keys(config.data.cards)).toHaveLength(10);
+    let loaded: unknown[] = [];
+    config.data.load().subscribe((c: unknown[]) => (loaded = c));
+    expect(loaded).toHaveLength(10);
   });
 
   it('при 3 карточках Play недоступна и при найденных 3, и при пустой выдаче', async () => {

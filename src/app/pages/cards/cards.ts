@@ -22,17 +22,26 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { EMPTY, Subject, catchError, concatMap, filter, map, merge, switchMap, tap } from 'rxjs';
+import {
+  EMPTY,
+  Subject,
+  catchError,
+  concatMap,
+  filter,
+  map,
+  merge,
+  of,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { CardsService, Card } from '../../services/cards';
 import { AddCardDialog, AddCardDialogData } from '../../components/add-card-dialog/add-card-dialog';
 import { ConfirmDialog, confirmDialogConfig } from '../../components/confirm-dialog/confirm-dialog';
-import { PlayDialog } from '../../components/play-dialog/play-dialog';
+import { MIN_CARDS_TO_PLAY, PlayDialog } from '../../components/play-dialog/play-dialog';
 import { neighborId } from '../../services/list-focus';
 import { SearchService } from '../../services/search';
 import { NotifyService } from '../../services/notify';
 
-// Играть можно только когда набралось достаточно карточек.
-const MIN_CARDS_TO_PLAY = 10;
 // Задержка появления и скрытия тултипа на Play, мс.
 const PLAY_HINT_DELAY_MS = 1000;
 const PLAY_HINT_TEXT = `Add at least ${MIN_CARDS_TO_PLAY} cards to play`;
@@ -320,7 +329,7 @@ export class Cards implements OnInit {
     this.dialog.open(PlayDialog, {
       width: '90vw',
       maxWidth: '500px',
-      data: { cards: Object.values(this.cardsService.cards()), ...mode },
+      data: { load: () => of(Object.values(this.cardsService.cards())), ...mode },
       // Диалог открывается из mat-menu: «предыдущий активный» элемент (пункт меню)
       // уже уничтожен, поэтому возвращаем фокус на кнопку Play явно.
       restoreFocus: this.playButton()?.nativeElement ?? true,
