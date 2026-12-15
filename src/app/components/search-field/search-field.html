@@ -1,0 +1,86 @@
+<form role="search" class="flex items-center gap-2" (submit)="onSubmit($event)">
+  <div class="relative min-w-0" [class]="isDrawer() ? 'flex-1' : 'w-48 lg:w-64'">
+    @if (!isDrawer()) {
+      <svg
+        aria-hidden="true"
+        class="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+        />
+      </svg>
+    }
+    <!-- Имя поля = подсказка; aria-label приоритетнее placeholder. Родной крестик браузера
+         скрыт: у нас свой. -->
+    <input
+      #field
+      type="search"
+      name="q"
+      maxlength="100"
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      [attr.enterkeyhint]="isDrawer() ? 'search' : null"
+      [attr.aria-label]="label()"
+      [placeholder]="label()"
+      [value]="draft()"
+      (input)="onInput($event)"
+      (compositionstart)="onCompositionStart()"
+      (compositionend)="onCompositionEnd($event)"
+      (keydown.enter)="onEnter($event)"
+      (keydown.escape)="onEscape($event)"
+      class="block w-full rounded-lg bg-bg-main border border-text-muted text-base text-text-primary placeholder:text-text-muted focus:border-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700 [&::-webkit-search-cancel-button]:appearance-none"
+      [class]="
+        isDrawer()
+          ? 'h-11 pl-3 ' + (draft() ? 'pr-11' : 'pr-3')
+          : 'h-10 pl-9 ' + (draft() ? 'pr-10' : 'pr-3')
+      "
+    />
+    @if (draft()) {
+      <button
+        type="button"
+        aria-label="Clear search"
+        (click)="onClear()"
+        class="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-md border-0 bg-transparent text-text-muted hover:bg-gray-100 cursor-pointer"
+        [class]="isDrawer() ? 'w-9 h-9' : 'w-8 h-8'"
+      >
+        <svg
+          aria-hidden="true"
+          class="w-4 h-4"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M6 18L18 6M6 6l12 12"
+          />
+        </svg>
+      </button>
+    }
+  </div>
+  @if (isDrawer()) {
+    <button
+      type="submit"
+      aria-label="Search"
+      class="shrink-0 w-11 h-11 flex items-center justify-center rounded-lg border border-transparent bg-primary-500 text-white shadow-sm hover:bg-primary-600 transition-colors cursor-pointer"
+    >
+      <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+        />
+      </svg>
+    </button>
+  }
+</form>

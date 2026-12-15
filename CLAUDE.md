@@ -31,7 +31,8 @@ SPA для изучения слов карточками: категории �
     `data: { flow: 'register' | 'reset' }` маршрута; guard-ы читают тот же `data.flow`.
   - `/` (`MainLayout`, `authGuard`): `category`, `category/:id/cards`.
 - `src/app/pages/` — страницы; `src/app/components/` — layout-ы, диалоги
-  (add-card, add-category, confirm, play, change-password), `auth-card` (карточка шага `/auth/*`:
+  (add-card, add-category, confirm, play, change-password), `search-field` (поле поиска: `header` —
+  live, debounce 300 мс; `drawer` — по Search/Enter; без Material, Header общий с AuthLayout), `auth-card` (карточка шага `/auth/*`:
   «Back», номер шага, заголовок, вид кнопок) и `password-toggle` (кнопка показа пароля для
   `mat-form-field`). Диалог смены пароля открывает `MainLayout` по событию пункта «Change password»
   из `Header` (тот общий с `AuthLayout`, импортировать диалог в него нельзя: код попал бы на страницы
@@ -58,7 +59,12 @@ SPA для изучения слов карточками: категории �
     ошибок по `code` API (одна таблица, N минут из `Retry-After`); `auth-forms.ts` — email-паттерн,
     длина пароля в code points после NFC, матчер подтверждения; `countdown.ts` — отсчёт до метки
     времени;
-  - `category.ts`, `cards.ts` — CRUD + состояние списков; `load-status.ts` — `LoadStatus`.
+  - `category.ts`, `cards.ts` — CRUD + состояние списков; `load-status.ts` — `LoadStatus`. Поиск
+    (`?q=`) хранится отдельно от полного списка (`search-state.ts`: `found`, свой статус, отмена прежнего GET, спиннер через 200 мс): Play,
+    `canPlay` и Add считаются по полному списку; `shown*` — то, что на экране;
+  - `search.ts` — `SearchService`: применённый запрос (в памяти, после trim), область
+    (`categories | cards`, от неё подпись поля) и `epoch` (вход на страницу сбрасывает запрос и
+    отменяет debounce поля); страницы передают запрос сервисам через `effect`;
 - `src/environments/` — `apiBaseUrl` пустой: запросы относительные (`/api/...`), без CORS и `withCredentials`;
   prod-версия подменяется через `fileReplacements`.
 - `functions/api/[[path]].ts` — Cloudflare Pages Function, same-origin прокси `/api/*` в API

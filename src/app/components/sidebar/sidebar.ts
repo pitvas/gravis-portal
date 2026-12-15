@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { A11yModule } from '@angular/cdk/a11y';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { SearchField } from '../search-field/search-field';
 
 interface MenuItem {
   label: string;
@@ -23,7 +24,7 @@ const MENU_ITEMS: readonly MenuItem[] = [{ label: 'Category', route: '/category'
 
 @Component({
   selector: 'app-sidebar',
-  imports: [RouterLink, RouterLinkActive, A11yModule],
+  imports: [RouterLink, RouterLinkActive, A11yModule, SearchField],
   host: { '(document:keydown.escape)': 'onEscape()' },
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.scss',

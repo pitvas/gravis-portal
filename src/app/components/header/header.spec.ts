@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { AuthService } from '../../services/auth';
+import { SearchService } from '../../services/search';
 import { Header } from './header';
 
 const USER = { id: 'u1', email: 'ann@lee.co', firstName: 'Ann', lastName: 'Lee' };
@@ -22,12 +23,28 @@ describe('Header (доступность)', () => {
     document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
   });
 
-  it('поиск-заглушка: контейнер inert и aria-hidden (вне Tab и дерева доступности)', () => {
-    create(USER, { showSearch: true });
-    const input = el().querySelector('input')!;
-    const box = input.parentElement!;
-    expect(box.hasAttribute('inert')).toBe(true);
-    expect(box.getAttribute('aria-hidden')).toBe('true');
+  describe('поиск', () => {
+    it('поле рабочее: не inert и не aria-hidden, с именем по области страницы', () => {
+      create(USER, { showSearch: true });
+      TestBed.inject(SearchService).enter('cards');
+      fixture.detectChanges();
+      const input = el().querySelector('input')!;
+      expect(input.closest('[inert]')).toBeNull();
+      expect(input.closest('[aria-hidden="true"]')).toBeNull();
+      expect(input.getAttribute('aria-label')).toBe('Search cards');
+    });
+
+    it('поле только на md+ (hidden md:block), чтобы не дублировать drawer', () => {
+      create(USER, { showSearch: true });
+      const host = el().querySelector('app-search-field')!;
+      expect(host.classList).toContain('hidden');
+      expect(host.classList).toContain('md:block');
+    });
+
+    it('режим AuthLayout: поиска нет', () => {
+      create(null);
+      expect(el().querySelector('app-search-field')).toBeNull();
+    });
   });
 
   it('колокольчик: aria-hidden, без cursor-pointer', () => {

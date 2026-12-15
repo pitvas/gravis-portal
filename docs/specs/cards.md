@@ -31,7 +31,7 @@
 
 | Метод | Путь | Тело | Успех | Ошибки |
 |---|---|---|---|---|
-| GET | `/api/cards/:categoryId` | — | `200 { [cardId]: { title, definition, notes } }` (пусто: `{}`). Для несуществующей/чужой категории — тоже `200 {}` | `400 Invalid id`; `401` |
+| GET | `/api/cards/:categoryId` | — | `200 { [cardId]: { title, definition, notes } }` (пусто: `{}`). Для несуществующей/чужой категории — тоже `200 {}`. С `?q=` — только подходящие, см. [search.md](search.md) | `400 Invalid id` / validation (`q`); `401` |
 | POST | `/api/cards/:categoryId` | `{ title, definition, notes? }` | `201 { id, title, definition, notes }` | `404 { error: "Category not found" }` (нет категории или не принадлежит юзеру); `400` validation / `Invalid id`; `401` |
 | PUT | `/api/cards/:categoryId/:cardId` | `{ title, definition, notes? }` | `200 { id, title, definition, notes }` | `404 { error: "Card not found" }`; `400`; `401` |
 | DELETE | `/api/cards/:categoryId/:cardId` | — | `200 { success: true }` | `404 { error: "Card not found" }`; `400 Invalid id`; `401` |
