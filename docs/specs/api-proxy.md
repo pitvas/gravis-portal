@@ -4,7 +4,7 @@
 Портал и API доступны браузеру с одного origin: `/api/*` на домене портала проксируется в `gravis-api`. Refresh-cookie становится first-party, поэтому работает `SameSite=Lax`, а Safari не теряет сессию при перезагрузке. Заголовки безопасности портала уменьшают ущерб от возможной XSS: access-токен живёт в памяти страницы, и CSP — его главная защита.
 
 ## Пользовательский сценарий
-Для пользователя ничего не меняется, кроме одного: после перезагрузки в Safari/iOS он остаётся в аккаунте. Сейчас портал (`gravis-portal.pages.dev`) и API (`gravis-api.duckdns.org`) — разные сайты, и Safari блокирует cookie API как стороннюю.
+Для пользователя ничего не меняется, кроме одного: после перезагрузки в Safari/iOS он остаётся в аккаунте. До прокси портал (`gravis-portal.pages.dev`) и API (`gravis-api.duckdns.org`) были для браузера разными сайтами, и Safari блокировал cookie API как стороннюю.
 
 ## Устройство
 
@@ -49,9 +49,9 @@
 - [ ] API в production: без секрета — `403`, `/health` — `200`; лимиты считаются по `X-Client-IP`.
 
 ## Статус и расхождения
-Реализовано: портал — PR P1, API — A1. В прод уходят только вместе, порядок выкатки — `gravis-api/DEPLOY.md`.
+Реализовано: портал — PR P1, API — A1. В проде с 2026-12-15. Откатывать портал и API только вместе, порядок — `gravis-api/DEPLOY.md`.
 - Секреты в Cloudflare и в `.env` сервера заводит человек.
-- PR #6 («Add Cloudflare Workers configuration», бот Cloudflare) переводит проект с Pages на Workers, где папка `functions/` не работает. Его нельзя вливать.
+- PR #6 («Add Cloudflare Workers configuration», бот Cloudflare) переводит проект с Pages на Workers, где папка `functions/` не работает. Закрыт без слияния; такие PR не вливать.
 
 ## Связанные файлы
 Портал: `functions/api/[[path]].ts`, `public/{_routes.json,_headers}`, `proxy.conf.json`, `angular.json`, `src/environments/*`.
