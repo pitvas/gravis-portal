@@ -6,21 +6,31 @@ import {
   Injector,
   afterNextRender,
   computed,
-  effect,
   inject,
   OnInit,
   untracked,
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { KeyValuePipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { filter, tap } from 'rxjs';
+import {
+  EMPTY,
+  Subject,
+  catchError,
+  concatMap,
+  filter,
+  map,
+  merge,
+  startWith,
+  switchMap,
+  tap,
+} from 'rxjs';
 import {
   AddCategoryDialog,
   AddCategoryDialogData,
@@ -48,6 +58,10 @@ export class Category implements OnInit {
   private destroyed = false;
   readonly categoryService = inject(CategoryService);
   readonly search = inject(SearchService);
+
+  // Retry — отдельные триггеры: toObservable(signal) молчит, если значение не изменилось.
+  private readonly retryList$ = new Subject<void>();
+  private readonly retrySearch$ = new Subject<void>();
 
   private readonly rowLinks = viewChildren('rowLink', { read: ElementRef<HTMLElement> });
   private readonly addButton = viewChild<ElementRef<HTMLElement>>('addButton');
@@ -86,27 +100,44 @@ export class Category implements OnInit {
   }
 
   constructor() {
-    // Применённый запрос уходит в сервис. Первый прогон (запрос пуст) заодно сбрасывает
-    // поиск, оставшийся от прошлого захода на страницу.
-    effect(() => {
-      const query = this.search.query();
-      untracked(() => this.categoryService.search(query));
-    });
+    // Применённый запрос уходит в сервис; первый прогон (запрос пуст) заодно сбрасывает поиск,
+    // оставшийся от прошлого захода. Retry поиска молчит, пока в пути новый запрос: иначе в поле
+    // остался бы один запрос, а в списке другой. switchMap отменяет прежний запрос поиска и
+    // не трогает загрузку полного списка (у неё свой конвейер).
+    merge(
+      toObservable(this.search.query),
+      this.retrySearch$.pipe(
+        filter(() => !this.categoryService.searchPending()),
+        map(() => this.categoryService.searchQuery()),
+      ),
+    )
+      .pipe(
+        switchMap((query) => this.categoryService.search(query)),
+        takeUntilDestroyed(),
+      )
+      .subscribe();
   }
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
-      // Ответ поиска после ухода со страницы не нужен: отменяем запрос.
-      this.categoryService.search('');
+      // Запрос поиска отменит takeUntilDestroyed; здесь только сбрасываем найденное.
+      this.categoryService.resetSearch();
     });
     this.search.enter('categories');
-    this.categoryService.loadCategories();
+    // Загрузка списка: вход на страницу и Retry; новый запрос отменяет прежний.
+    this.retryList$
+      .pipe(
+        startWith(undefined),
+        switchMap(() => this.categoryService.loadCategories()),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
   }
 
   onRetry(): void {
-    if (this.categoryService.isSearching()) this.categoryService.retrySearch();
-    else this.categoryService.loadCategories();
+    if (this.categoryService.isSearching()) this.retrySearch$.next();
+    else this.retryList$.next();
     // Кнопка Retry исчезает при переходе в loading, и фокус ушёл бы в body.
     // Контейнер результата живёт всегда — переносим фокус на него после рендера.
     afterNextRender(() => this.results()?.nativeElement.focus({ preventScroll: true }), {
@@ -127,9 +158,9 @@ export class Category implements OnInit {
     // Запись выполняет сам диалог (save): он закрывается только после успеха, а при
     // ошибке остаётся открытым с введённым именем и показывает inline-ошибку.
     // Стор и snackbar обновляем в tap — они отработают, даже если диалог успели
-    // закрыть до ответа (Back браузера, уход с MainLayout). Подписка живёт в диалоге без
-    // takeUntilDestroyed: отписка от HttpClient обрывает запрос (xhr.abort), а
-    // отменять можно чтение, но не запись.
+    // закрыть до ответа (Back браузера, уход с MainLayout). Конвейер в диалоге отписывается
+    // от триггера до отправки, но не от запроса: отписка от HttpClient обрывает его
+    // (xhr.abort), а отменять можно чтение, но не запись.
     const data: AddCategoryDialogData = {
       save: (name) =>
         this.categoryService.addCategory(name).pipe(
@@ -169,22 +200,26 @@ export class Category implements OnInit {
       .afterClosed()
       .pipe(
         filter((confirmed: boolean) => confirmed),
+        // ДО concatMap: уход со страницы гасит ожидание подтверждения, но уже отправленный
+        // DELETE доезжает (отписка обрывает xhr, а сервер мог его применить); стор и snackbar
+        // обновляет tap внутреннего запроса.
         takeUntilDestroyed(this.destroyRef),
+        concatMap(() =>
+          this.categoryService.deleteCategory(id).pipe(
+            tap(() => {
+              const next = neighborId(this.rowIds(), id);
+              this.categoryService.removeCategoryFromState(id);
+              this.focusAfterDelete(next);
+              this.notify.success('Category deleted successfully');
+            }),
+            catchError(() => {
+              this.notify.error('Failed to delete category');
+              return EMPTY;
+            }),
+          ),
+        ),
       )
-      .subscribe(() => {
-        // Запись не привязываем к времени жизни вида — см. onAddCategory.
-        this.categoryService.deleteCategory(id).subscribe({
-          next: () => {
-            const next = neighborId(this.rowIds(), id);
-            this.categoryService.removeCategoryFromState(id);
-            this.focusAfterDelete(next);
-            this.notify.success('Category deleted successfully');
-          },
-          error: () => {
-            this.notify.error('Failed to delete category');
-          },
-        });
-      });
+      .subscribe();
   }
 
   private rowIds(): string[] {

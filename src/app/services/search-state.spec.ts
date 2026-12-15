@@ -12,8 +12,14 @@ describe('SearchState', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('первый поиск: до паузы запрос не зафиксирован (виден полный список), pending сразу', () => {
+  it('холодный: до подписки ничего не происходит', () => {
     state.run('a', () => src);
+    expect(state.pending()).toBe(false);
+    expect(src.observed).toBe(false);
+  });
+
+  it('первый поиск: до паузы запрос не зафиксирован (виден полный список), pending сразу', () => {
+    state.run('a', () => src).subscribe();
     expect(state.pending()).toBe(true);
     expect(state.isSearching()).toBe(false);
     vi.advanceTimersByTime(SEARCH_SPINNER_DELAY_MS - 1);
@@ -25,55 +31,66 @@ describe('SearchState', () => {
   });
 
   it('ответ раньше паузы фиксирует запрос и результат вместе, спиннера не было', () => {
-    state.run('a', () => src);
+    state.run('a', () => src).subscribe();
     src.next({ k: 'v' });
     expect(state.query()).toBe('a');
     expect(state.found()).toEqual({ k: 'v' });
     expect(state.loading()).toBe(false);
+    expect(state.pending()).toBe(false);
     vi.advanceTimersByTime(500);
     expect(state.loading()).toBe(false);
   });
 
   it('ошибка раньше паузы: failed с зафиксированным запросом; таймер снят', () => {
-    state.run('a', () => src);
+    state.run('a', () => src).subscribe();
     src.error(new Error('x'));
     expect(state.failed()).toBe(true);
     expect(state.query()).toBe('a');
+    expect(state.pending()).toBe(false);
     vi.advanceTimersByTime(500);
     expect(state.failed()).toBe(true);
   });
 
-  it('новый запрос в паузе: прежний результат и запрос остаются до ответа нового', () => {
-    state.run('a', () => src);
+  it('ответ после спиннера снимает его и заменяет результатом', () => {
+    state.run('a', () => src).subscribe();
+    vi.advanceTimersByTime(SEARCH_SPINNER_DELAY_MS);
     src.next({ k: 'v' });
-    const next = new Subject<Record<string, string>>();
-    state.run('b', () => next);
-    vi.advanceTimersByTime(100);
-    expect(state.query()).toBe('a');
-    expect(state.found()).toEqual({ k: 'v' });
-    next.next({});
-    expect(state.query()).toBe('b');
-  });
-
-  it('ответ старого запроса после нового игнорируется', () => {
-    const old = new Subject<Record<string, string>>();
-    state.run('a', () => old);
-    state.run('b', () => src);
-    old.next({ stale: '1' });
-    expect(state.found()).toEqual({});
-    src.next({ k: 'v' });
+    expect(state.loading()).toBe(false);
     expect(state.found()).toEqual({ k: 'v' });
   });
 
-  it('пустой запрос и reset снимают таймер и pending', () => {
-    state.run('a', () => src);
-    state.run('', () => src);
+  it('отписка: источник отписан, таймера и pending не осталось, запрос не зафиксирован', () => {
+    const sub = state.run('a', () => src).subscribe();
+    sub.unsubscribe();
+    expect(src.observed).toBe(false);
+    expect(state.pending()).toBe(false);
     vi.advanceTimersByTime(500);
     expect(state.isSearching()).toBe(false);
+    expect(state.loading()).toBe(false);
+  });
+
+  it('отписка после спиннера оставляет запрос зафиксированным до reset', () => {
+    const sub = state.run('a', () => src).subscribe();
+    vi.advanceTimersByTime(SEARCH_SPINNER_DELAY_MS);
+    sub.unsubscribe();
     expect(state.pending()).toBe(false);
-    state.run('a', () => src);
     state.reset();
-    vi.advanceTimersByTime(500);
+    expect(state.isSearching()).toBe(false);
+    expect(state.loading()).toBe(false);
+  });
+
+  it('пустой запрос — очистка без источника; reset сбрасывает всё', () => {
+    const source = vi.fn(() => src);
+    state.run('a', () => src).subscribe();
+    src.next({ k: 'v' });
+    state.run('', source).subscribe();
+    expect(source).not.toHaveBeenCalled();
+    expect(state.isSearching()).toBe(false);
+    expect(state.found()).toEqual({});
+    expect(state.pending()).toBe(false);
+
+    state.run('b', () => src).subscribe();
+    state.reset();
     expect(state.isSearching()).toBe(false);
   });
 });

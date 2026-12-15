@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, catchError, defer, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { LoadStatus } from './load-status';
 import { omit } from './record';
@@ -26,11 +26,6 @@ export class CardsService {
   readonly isLoading = computed(() => this.status() === 'loading');
   readonly hasError = computed(() => this.status() === 'error');
 
-  // Номер последнего запроса. При быстром переключении категорий ответы могут
-  // прийти не в том порядке, в каком ушли, — тогда ответ старой категории
-  // перезаписал бы уже показанные карточки новой. Применяем только последний.
-  private latestRequestId = 0;
-
   // Категория, которую сейчас представляет стор. Сервис — корневой синглтон,
   // и мутирующие запросы (POST/PUT/DELETE) переживают уход со страницы: без
   // этой отметки ответ по прошлой категории дописал бы карточку в текущую.
@@ -53,45 +48,47 @@ export class CardsService {
   );
 
   // Запрос к чужой категории (стор уже переехал на другую) игнорируем: иначе найденное
-  // попало бы не в тот список.
-  search(categoryId: string, query: string): void {
-    if (!this.ownsStore(categoryId)) return;
-    this.searchState.run(query, () =>
-      this.http.get<Record<string, Card>>(`${API_URL}/${categoryId}`, { params: { q: query } }),
-    );
+  // попало бы не в тот список. Холодный Observable: подписывается страница, прежний запрос
+  // отменяет её switchMap (для чужой категории он тоже отменяется: ответ ему уже не нужен).
+  search(categoryId: string, query: string): Observable<never> {
+    return defer(() => {
+      if (!this.ownsStore(categoryId)) return EMPTY;
+      return this.searchState.run(query, () =>
+        this.http.get<Record<string, Card>>(`${API_URL}/${categoryId}`, { params: { q: query } }),
+      );
+    });
   }
 
-  // Повторяет упавший запрос. Если новый уже в пути (плашка прежней ошибки держится до его
-  // ответа), повторять нечего: иначе в поле остался бы один запрос, а в списке — другой.
-  retrySearch(categoryId: string): void {
-    if (this.searchPending()) return;
-    this.search(categoryId, this.searchQuery());
+  // Синхронный сброс поиска при уходе со страницы (идущий запрос отменяет отписка страницы).
+  // Чужую категорию не трогаем: стор уже принадлежит другой странице.
+  resetSearch(categoryId: string): void {
+    if (this.ownsStore(categoryId)) this.searchState.reset();
   }
 
-  loadCards(categoryId: string): void {
-    const requestId = ++this.latestRequestId;
+  // defer: стор переезжает на новую категорию и статус «loading» ставится при подписке.
+  loadCards(categoryId: string): Observable<Record<string, Card>> {
+    return defer(() => {
+      this.status.set('loading');
+      // Отметку ставим сразу, а не по приходу ответа: с этого момента стор
+      // принадлежит новой категории, и всё «хвостатое» по старой уже невалидно.
+      // Повторная загрузка той же категории (Retry) идущий поиск не трогает.
+      if (categoryId !== this.storeCategoryId) this.searchState.reset();
+      this.storeCategoryId = categoryId;
+      // Карточки предыдущей категории убираем сразу: под спиннером им не место,
+      // а пустое состояние во время загрузки больше не показывается.
+      this.cards.set({});
 
-    this.status.set('loading');
-    // Отметку ставим сразу, а не по приходу ответа: с этого момента стор
-    // принадлежит новой категории, и всё «хвостатое» по старой уже невалидно.
-    // Повторный вызов для той же категории (Retry) идущий поиск не трогает.
-    if (categoryId !== this.storeCategoryId) this.searchState.reset();
-    this.storeCategoryId = categoryId;
-    // Карточки предыдущей категории убираем сразу: под спиннером им не место,
-    // а пустое состояние во время загрузки больше не показывается.
-    this.cards.set({});
-
-    this.http.get<Record<string, Card>>(`${API_URL}/${categoryId}`).subscribe({
-      next: (data) => {
-        if (requestId !== this.latestRequestId) return;
-        this.cards.set(data);
-        this.status.set('loaded');
-      },
-      error: () => {
-        if (requestId !== this.latestRequestId) return;
-        this.cards.set({});
-        this.status.set('error');
-      },
+      return this.http.get<Record<string, Card>>(`${API_URL}/${categoryId}`).pipe(
+        tap((data) => {
+          this.cards.set(data);
+          this.status.set('loaded');
+        }),
+        catchError(() => {
+          this.cards.set({});
+          this.status.set('error');
+          return EMPTY;
+        }),
+      );
     });
   }
 

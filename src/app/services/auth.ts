@@ -1,6 +1,19 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
-import { Observable, defer, finalize, firstValueFrom, from, tap, throwError, timeout } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  catchError,
+  defer,
+  finalize,
+  // eslint-disable-next-line no-restricted-syntax -- Web Locks требуют Promise; отписка не должна обрывать запрос, который ротирует cookie
+  firstValueFrom,
+  from,
+  map,
+  tap,
+  throwError,
+  timeout,
+} from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthFlowService } from './auth-flow';
 import { UNDER_AUTH_LOCK, runUnderAuthLock } from './auth-lock';
@@ -61,22 +74,24 @@ export class AuthService {
   isAuthenticated = computed(() => this.token() !== null);
 
   // Тихий refresh при старте — восстанавливает access-токен из httpOnly-cookie.
-  // Возвращает Promise, чтобы provideAppInitializer мог дождаться.
-  init(): Promise<void> {
-    // Токен не должен жить в localStorage; удаляем безусловно и независимо от
-    // результата refresh — ключ никем не читается, потерять нечего.
-    localStorage.removeItem(LEGACY_TOKEN_KEY);
-    return new Promise((resolve) => {
-      this.refresh().subscribe({
-        next: () => resolve(),
-        error: () => {
+  // Observable завершается при любом исходе (ошибка гасится): provideAppInitializer
+  // ждёт именно complete, а упавший инициализатор уронил бы запуск приложения.
+  // defer: ничего не происходит, пока на init() не подписались.
+  init(): Observable<void> {
+    return defer(() => {
+      // Токен не должен жить в localStorage; удаляем безусловно и независимо от
+      // результата refresh — ключ никем не читается, потерять нечего.
+      localStorage.removeItem(LEGACY_TOKEN_KEY);
+      return this.refresh().pipe(
+        map(() => undefined),
+        catchError(() => {
           // Нет валидной cookie — пользователь не авторизован, это нормально.
           this.token.set(null);
           this.currentUser.set(null);
           localStorage.removeItem(USER_KEY);
-          resolve();
-        },
-      });
+          return EMPTY;
+        }),
+      );
     });
   }
 

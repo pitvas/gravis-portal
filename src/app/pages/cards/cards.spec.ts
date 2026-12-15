@@ -7,7 +7,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { of } from 'rxjs';
+import { EMPTY, Subject, of } from 'rxjs';
 import { CardsService } from '../../services/cards';
 import { AddCardDialog, AddCardDialogData } from '../../components/add-card-dialog/add-card-dialog';
 import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
@@ -41,8 +41,9 @@ describe('Cards: открытие PlayDialog', () => {
             searchPending: signal(false),
             searchQuery: signal(''),
             found: signal({}),
-            loadCards: vi.fn(),
-            search: vi.fn(),
+            loadCards: vi.fn(() => EMPTY),
+            search: vi.fn(() => EMPTY),
+            resetSearch: vi.fn(),
           },
         },
       ],
@@ -326,6 +327,35 @@ describe('Cards (страница, доступность)', () => {
     expect(error).toHaveBeenCalledWith('Failed to delete card');
   });
 
+  it('DELETE не отменяется уходом со страницы: ответ после destroy убирает карточку и показывает успех', async () => {
+    await create();
+    component.onDeleteCard('k0', 'title0');
+    const req = httpMock.expectOne(`${API}/k0`);
+    fixture.destroy();
+    expect(req.cancelled).toBe(false);
+    req.flush({ success: true });
+    expect(Object.keys(TestBed.inject(CardsService).cards())).not.toContain('k0');
+    expect(success).toHaveBeenCalledWith('Card deleted successfully');
+  });
+
+  it('уход со страницы до подтверждения: DELETE не отправляется', async () => {
+    await create();
+    const closed = new Subject<boolean>();
+    open.mockReturnValue({ afterClosed: () => closed });
+    component.onDeleteCard('k0', 'title0');
+    fixture.destroy();
+    closed.next(true);
+    httpMock.expectNone(`${API}/k0`);
+  });
+
+  it('после ошибки DELETE следующее удаление отправляет новый запрос', async () => {
+    await create();
+    component.onDeleteCard('k0', 'title0');
+    httpMock.expectOne(`${API}/k0`).flush({}, { status: 500, statusText: 'Server Error' });
+    await deleteCard('k1');
+    expect(success).toHaveBeenCalledWith('Card deleted successfully');
+  });
+
   it('иконка «плюс» в Add Card скрыта от скринридера', async () => {
     await create();
     expect(addButton().querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
@@ -393,7 +423,7 @@ describe('Cards (страница, доступность)', () => {
       const req = httpMock.expectOne(API);
       // Пользователь ушёл в другую категорию, пока запрос летел.
       component.categoryId.set('c2');
-      TestBed.inject(CardsService).loadCards('c2');
+      TestBed.inject(CardsService).loadCards('c2').subscribe();
       httpMock.expectOne('/api/cards/c2').flush({});
       req.flush({ id: 'n1', ...newCard });
       expect(TestBed.inject(CardsService).cards()['n1']).toBeUndefined();

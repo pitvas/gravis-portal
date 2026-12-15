@@ -15,7 +15,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, Subject, catchError, exhaustMap, map } from 'rxjs';
 import { Card } from '../../services/cards';
 import { focusFirstInvalid } from '../../services/form-focus';
 
@@ -95,8 +95,32 @@ export class AddCardDialog {
   // на месте, а сообщение не пропадает по таймеру (WCAG 2.2.1, 3.3.1).
   readonly saveError = signal('');
 
+  // Триггер записи: submit кладёт сюда карточку, дальше работает один конвейер из конструктора.
+  private readonly submit$ = new Subject<Card>();
+
   constructor() {
     this.destroyRef.onDestroy(() => (this.destroyed = true));
+    // takeUntilDestroyed стоит ДО exhaustMap: закрытый диалог больше не принимает новых
+    // отправок, но уже отправленная запись доезжает (отписка внутреннего запроса обрывает
+    // xhr). Стор и snackbar обновляет сама функция save на странице, поэтому колбэк subscribe ниже
+    // обязан проверять destroyed. exhaustMap заодно гасит повторный submit, пока запрос летит;
+    // catchError на внутреннем запросе освобождает конвейер для повторной попытки.
+    this.submit$
+      .pipe(
+        takeUntilDestroyed(),
+        exhaustMap((card) =>
+          this.data.save(card).pipe(
+            map(() => card),
+            catchError(() => {
+              this.onSaveFailed();
+              return EMPTY;
+            }),
+          ),
+        ),
+      )
+      .subscribe((saved) => {
+        if (!this.destroyed) this.dialogRef.close(saved);
+      });
     // Устаревшая ошибка не должна висеть после правки поля.
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.saveError.set(''));
   }
@@ -115,22 +139,13 @@ export class AddCardDialog {
     this.isSaving.set(true);
     // Esc и клик по фону не должны закрыть диалог, пока запрос летит.
     this.dialogRef.disableClose = true;
-    // Без takeUntilDestroyed: отписка от HttpClient обрывает запрос (xhr.abort), а
-    // запись уже отправлена — она должна доехать, даже если диалог успели закрыть
-    // (Back браузера, уход с MainLayout). Стор и snackbar обновляет сама функция save на странице.
-    this.data.save(card).subscribe({
-      next: () => {
-        if (this.destroyed) return;
-        this.dialogRef.close(card);
-      },
-      error: () => {
-        if (this.destroyed) return;
-        this.isSaving.set(false);
-        this.dialogRef.disableClose = false;
-        this.saveError.set(
-          `Failed to ${this.isEditMode ? 'update' : 'add'} card. Please try again.`,
-        );
-      },
-    });
+    this.submit$.next(card);
+  }
+
+  private onSaveFailed(): void {
+    if (this.destroyed) return;
+    this.isSaving.set(false);
+    this.dialogRef.disableClose = false;
+    this.saveError.set(`Failed to ${this.isEditMode ? 'update' : 'add'} card. Please try again.`);
   }
 }

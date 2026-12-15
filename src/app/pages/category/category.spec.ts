@@ -3,7 +3,7 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import {
   AddCategoryDialog,
   AddCategoryDialogData,
@@ -183,6 +183,35 @@ describe('Category (страница)', () => {
     expect(config.ariaDescribedBy).toBe('confirm-dialog-message');
     expect(config.data.message).toContain('"Alpha"');
     await settle();
+    expect(success).toHaveBeenCalledWith('Category deleted successfully');
+  });
+
+  it('DELETE не отменяется уходом со страницы: ответ после destroy убирает категорию и показывает успех', async () => {
+    await create();
+    component.onDeleteCategory('a', 'Alpha');
+    const req = httpMock.expectOne(`${API}/a`);
+    fixture.destroy();
+    expect(req.cancelled).toBe(false);
+    req.flush({ success: true });
+    expect(Object.keys(TestBed.inject(CategoryService).categories())).not.toContain('a');
+    expect(success).toHaveBeenCalledWith('Category deleted successfully');
+  });
+
+  it('уход со страницы до подтверждения: DELETE не отправляется', async () => {
+    await create();
+    const closed = new Subject<boolean>();
+    open.mockReturnValue({ afterClosed: () => closed });
+    component.onDeleteCategory('a', 'Alpha');
+    fixture.destroy();
+    closed.next(true);
+    httpMock.expectNone(`${API}/a`);
+  });
+
+  it('после ошибки DELETE следующее удаление отправляет новый запрос', async () => {
+    await create();
+    component.onDeleteCategory('b', 'b');
+    httpMock.expectOne(`${API}/b`).flush({}, { status: 500, statusText: 'Server Error' });
+    await deleteCategory('a');
     expect(success).toHaveBeenCalledWith('Category deleted successfully');
   });
 

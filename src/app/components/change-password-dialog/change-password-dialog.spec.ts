@@ -242,6 +242,32 @@ describe('ChangePasswordDialog', () => {
       expect(changePassword).toHaveBeenCalledTimes(1);
     });
 
+    it('после ошибки повторный submit шлёт новый запрос и при успехе закрывает диалог', () => {
+      failWith(apiError(500));
+      request = new Subject<AuthResponse>();
+      submit();
+      expect(changePassword).toHaveBeenCalledTimes(2);
+      request.next({ token: 't', user: USER });
+      expect(close).toHaveBeenCalledWith(true);
+      expect(success).toHaveBeenCalledTimes(1);
+    });
+
+    it('запись не отменяется закрытием диалога: подписка на запрос жива после destroy', () => {
+      fill();
+      submit();
+      fixture.destroy();
+      expect(request.observed).toBe(true);
+    });
+
+    it('ошибка после уничтожения диалога: ни сообщений, ни падения', () => {
+      fill();
+      submit();
+      fixture.destroy();
+      request.error(apiError(500));
+      expect(success).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+    });
+
     it('Enter на невалидной форме: запроса нет', () => {
       fill(CURRENT, NEXT, 'mismatch');
       submit();

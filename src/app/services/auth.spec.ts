@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { lastValueFrom } from 'rxjs';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService, AuthResponse, AuthUser, REFRESH_TIMEOUT_MS } from './auth';
@@ -9,6 +10,10 @@ import { MemoryStorage, stubWebStorage } from '../testing/memory-storage';
 const API = '/api/auth';
 const USER: AuthUser = { id: 'u1', email: 'a@b.co', firstName: 'Ann', lastName: 'Lee' };
 const SESSION: AuthResponse = { token: 'access-1', user: USER };
+
+// init() возвращает холодный Observable: подписываемся сразу и ждём complete, как provideAppInitializer.
+const initDone = (auth: AuthService): Promise<void> =>
+  lastValueFrom(auth.init(), { defaultValue: undefined });
 
 describe('AuthService', () => {
   let httpMock: HttpTestingController;
@@ -193,9 +198,9 @@ describe('AuthService', () => {
   });
 
   describe('init (тихий refresh при старте)', () => {
-    it('200: восстанавливает токен и профиль, промис резолвится', async () => {
+    it('200: восстанавливает токен и профиль, init() завершается', async () => {
       const auth = setup();
-      const done = auth.init();
+      const done = initDone(auth);
 
       const req = httpMock.expectOne(`${API}/refresh`);
       expect(req.request.method).toBe('POST');
@@ -208,10 +213,10 @@ describe('AuthService', () => {
       expect(JSON.parse(localStorage.getItem('gravis.user')!)).toEqual(USER);
     });
 
-    it('401: промис всё равно резолвится, сессия очищена (в т.ч. кэш профиля)', async () => {
+    it('401: init() всё равно завершается, сессия очищена (в т.ч. кэш профиля)', async () => {
       localStorage.setItem('gravis.user', JSON.stringify(USER));
       const auth = setup();
-      const done = auth.init();
+      const done = initDone(auth);
 
       httpMock
         .expectOne(`${API}/refresh`)
@@ -226,7 +231,7 @@ describe('AuthService', () => {
     it('200: удаляет устаревший ключ gravis.token', async () => {
       localStorage.setItem('gravis.token', 'stale.jwt');
       const auth = setup();
-      const done = auth.init();
+      const done = initDone(auth);
       httpMock.expectOne(`${API}/refresh`).flush(SESSION);
       await done;
 
@@ -237,7 +242,7 @@ describe('AuthService', () => {
     it('401: удаляет устаревший ключ gravis.token', async () => {
       localStorage.setItem('gravis.token', 'stale.jwt');
       const auth = setup();
-      const done = auth.init();
+      const done = initDone(auth);
       httpMock
         .expectOne(`${API}/refresh`)
         .flush({ error: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
@@ -246,12 +251,46 @@ describe('AuthService', () => {
       expect(localStorage.getItem('gravis.token')).toBeNull();
     });
 
-    it('сетевая ошибка: промис резолвится', async () => {
+    it('сетевая ошибка: init() завершается', async () => {
       const auth = setup();
-      const done = auth.init();
+      const done = initDone(auth);
       httpMock.expectOne(`${API}/refresh`).error(new ProgressEvent('error'));
       await expect(done).resolves.toBeUndefined();
       expect(auth.token()).toBeNull();
+    });
+    it('Observable холодный: без подписки нет ни запроса, ни побочных эффектов', () => {
+      localStorage.setItem('gravis.token', 'stale.jwt');
+      const auth = setup();
+      auth.init();
+      httpMock.expectNone(`${API}/refresh`);
+      expect(localStorage.getItem('gravis.token')).toBe('stale.jwt');
+    });
+
+    it('200: complete после значения; 401 и сеть: complete без ошибки', async () => {
+      const auth = setup();
+      const events: string[] = [];
+      const run = () =>
+        auth.init().subscribe({
+          next: () => events.push('next'),
+          error: () => events.push('error'),
+          complete: () => events.push('complete'),
+        });
+
+      run();
+      httpMock.expectOne(`${API}/refresh`).flush(SESSION);
+      await vi.waitFor(() => expect(events).toEqual(['next', 'complete']));
+
+      events.length = 0;
+      run();
+      httpMock
+        .expectOne(`${API}/refresh`)
+        .flush({ error: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+      await vi.waitFor(() => expect(events).toEqual(['complete']));
+
+      events.length = 0;
+      run();
+      httpMock.expectOne(`${API}/refresh`).error(new ProgressEvent('error'));
+      await vi.waitFor(() => expect(events).toEqual(['complete']));
     });
   });
 
@@ -285,7 +324,7 @@ describe('AuthService', () => {
       vi.stubGlobal('navigator', { locks });
       const auth = setup();
 
-      const done = auth.init();
+      const done = initDone(auth);
       (await nextRefresh()).flush(SESSION);
       await done;
 

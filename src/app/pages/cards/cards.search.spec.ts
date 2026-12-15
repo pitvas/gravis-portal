@@ -94,7 +94,9 @@ describe('Cards: поиск', () => {
   });
 
   describe('медленный ответ (спиннер не раньше 200 мс)', () => {
-    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    beforeEach(() =>
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] }),
+    );
     afterEach(() => vi.useRealTimers());
 
     it('до 200 мс прежний вид, после — спиннер «Searching cards…»', async () => {
@@ -331,5 +333,114 @@ describe('Cards: поиск', () => {
     expect(document.activeElement).toBe(results());
     expect(titles()).toHaveLength(3);
     el().remove();
+  });
+
+  describe('конвейеры чтения', () => {
+    const FAIL = { status: 500, statusText: 'x' };
+
+    it('быстрое переключение категорий: запрос прежней отменён, ответ новой не перезаписывается', async () => {
+      await create(3, false);
+      const stale = httpMock.expectOne(`${API}/c1`);
+      params.next(convertToParamMap({ id: 'c2' }));
+      await settle();
+      const fresh = httpMock.expectOne(`${API}/c2`);
+      expect(stale.cancelled).toBe(true);
+
+      fresh.flush(all(2));
+      await settle();
+      expect(titles()).toEqual(['t0', 't1']);
+      expect(status()).toBe('2 cards loaded');
+    });
+
+    it('Retry, пока запрос списка идёт: прежний отменён, список от последнего ответа', async () => {
+      await create(3, false);
+      httpMock.expectOne(`${API}/c1`).flush(null, FAIL);
+      await settle();
+
+      component.onRetry();
+      const first = httpMock.expectOne(`${API}/c1`);
+      component.onRetry();
+      const second = httpMock.expectOne(`${API}/c1`);
+      expect(first.cancelled).toBe(true);
+
+      second.flush(all(2));
+      await settle();
+      expect(titles()).toHaveLength(2);
+    });
+
+    it('уход со страницы отменяет запрос списка, новый заход грузит заново', async () => {
+      await create(3, false);
+      const req = httpMock.expectOne(`${API}/c1`);
+      fixture.destroy();
+      expect(req.cancelled).toBe(true);
+
+      await create(2);
+      expect(titles()).toHaveLength(2);
+    });
+
+    it('после ошибки списка Retry шлёт новый запрос, и поиск потом работает', async () => {
+      await create(3, false);
+      httpMock.expectOne(`${API}/c1`).flush(null, FAIL);
+      await settle();
+      expect(status()).toBe('Could not load cards');
+
+      component.onRetry();
+      httpMock.expectOne(`${API}/c1`).flush(all(3));
+      await settle();
+      expect(titles()).toHaveLength(3);
+
+      await apply('t1');
+      searchReq('t1').flush({ k1: all(3)['k1'] });
+      await settle();
+      expect(titles()).toEqual(['t1']);
+    });
+
+    it('после ошибки поиска Retry шлёт новый запрос, и следующие запросы работают', async () => {
+      await create();
+      await apply('t1');
+      searchReq('t1').flush(null, FAIL);
+      await settle();
+
+      component.onRetry();
+      searchReq('t1').flush(null, FAIL);
+      await settle();
+      expect(status()).toBe('Could not search cards');
+
+      await apply('t2');
+      searchReq('t2').flush({ k2: all(3)['k2'] });
+      await settle();
+      expect(titles()).toEqual(['t2']);
+      expect(status()).toBe('1 card found');
+    });
+
+    it('Retry списка не отменяет идущий поиск', async () => {
+      await create(3, false);
+      httpMock.expectOne(`${API}/c1`).flush(null, FAIL);
+      await settle();
+      await apply('t1');
+      const searchRequest = searchReq('t1');
+
+      component.onRetry();
+      const list = httpMock.expectOne(`${API}/c1`);
+      expect(searchRequest.cancelled).toBe(false);
+
+      list.flush(all(3));
+      searchRequest.flush({ k1: all(3)['k1'] });
+      await settle();
+      expect(titles()).toEqual(['t1']);
+    });
+
+    it('новый запрос поиска не отменяет идущую загрузку списка', async () => {
+      await create(3, false);
+      const list = httpMock.expectOne(`${API}/c1`);
+      await apply('t1');
+      const searchRequest = searchReq('t1');
+      expect(list.cancelled).toBe(false);
+
+      list.flush(all(3));
+      searchRequest.flush({ k1: all(3)['k1'] });
+      await settle();
+      expect(titles()).toEqual(['t1']);
+    });
   });
 });

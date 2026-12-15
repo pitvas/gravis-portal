@@ -27,7 +27,7 @@ describe('CardsService', () => {
       expect(service.isLoading()).toBe(false);
       expect(service.hasError()).toBe(false);
 
-      service.loadCards('cat1');
+      service.loadCards('cat1').subscribe();
       expect(service.isLoading()).toBe(true);
 
       const req = httpMock.expectOne(`${API}/cat1`);
@@ -40,7 +40,7 @@ describe('CardsService', () => {
     });
 
     it('API-особенность: чужая/несуществующая категория -> 200 {} — loaded с пустым списком, не error', () => {
-      service.loadCards('ghost');
+      service.loadCards('ghost').subscribe();
       httpMock.expectOne(`${API}/ghost`).flush({});
       expect(service.cards()).toEqual({});
       expect(service.hasError()).toBe(false);
@@ -48,14 +48,14 @@ describe('CardsService', () => {
     });
 
     it('ошибка (400 Invalid id): error, стор пуст; Retry перезапрашивает и снимает error', () => {
-      service.loadCards('bad');
+      service.loadCards('bad').subscribe();
       httpMock
         .expectOne(`${API}/bad`)
         .flush({ error: 'Invalid id' }, { status: 400, statusText: 'Bad' });
       expect(service.hasError()).toBe(true);
       expect(service.cards()).toEqual({});
 
-      service.loadCards('bad');
+      service.loadCards('bad').subscribe();
       expect(service.hasError()).toBe(false);
       expect(service.isLoading()).toBe(true);
       httpMock.expectOne(`${API}/bad`).flush({ k1: A });
@@ -63,37 +63,20 @@ describe('CardsService', () => {
     });
 
     it('смена категории: карточки прежней очищаются сразу, до ответа', () => {
-      service.loadCards('cat1');
+      service.loadCards('cat1').subscribe();
       httpMock.expectOne(`${API}/cat1`).flush({ k1: A });
 
-      service.loadCards('cat2');
+      service.loadCards('cat2').subscribe();
       expect(service.cards()).toEqual({});
       expect(service.isLoading()).toBe(true);
       httpMock.expectOne(`${API}/cat2`).flush({ k2: B });
     });
 
-    it('поздний ответ старой категории игнорируется (latestRequestId)', () => {
-      service.loadCards('cat1');
-      const stale = httpMock.expectOne(`${API}/cat1`);
-      service.loadCards('cat2');
-      const fresh = httpMock.expectOne(`${API}/cat2`);
-
-      fresh.flush({ k2: B });
-      stale.flush({ k1: A });
-
-      expect(service.cards()).toEqual({ k2: B });
-    });
-
-    it('поздняя ОШИБКА старой категории не затирает свежий список и не включает error', () => {
-      service.loadCards('cat1');
-      const stale = httpMock.expectOne(`${API}/cat1`);
-      service.loadCards('cat2');
-      httpMock.expectOne(`${API}/cat2`).flush({ k2: B });
-
-      stale.flush(null, FAIL);
-
-      expect(service.hasError()).toBe(false);
-      expect(service.cards()).toEqual({ k2: B });
+    it('отписка отменяет запрос (switchMap страницы опирается на это)', () => {
+      const sub = service.loadCards('cat1').subscribe();
+      const req = httpMock.expectOne(`${API}/cat1`);
+      sub.unsubscribe();
+      expect(req.cancelled).toBe(true);
     });
   });
 
@@ -109,7 +92,7 @@ describe('CardsService', () => {
     });
 
     it('ошибка доходит до подписчика, стор не меняется', () => {
-      service.loadCards('cat1');
+      service.loadCards('cat1').subscribe();
       httpMock.expectOne(`${API}/cat1`).flush({ k1: A });
       let status = 0;
       service.addCard('cat1', B).subscribe({ error: (e) => (status = e.status) });
@@ -147,7 +130,7 @@ describe('CardsService', () => {
 
   describe('мутации стора и ownsStore', () => {
     beforeEach(() => {
-      service.loadCards('cat1');
+      service.loadCards('cat1').subscribe();
       httpMock.expectOne(`${API}/cat1`).flush({ k1: A });
     });
 
@@ -168,7 +151,7 @@ describe('CardsService', () => {
     });
 
     it('ответ мутации после ухода в другую категорию не меняет стор текущей (ownsStore)', () => {
-      service.loadCards('cat2');
+      service.loadCards('cat2').subscribe();
       httpMock.expectOne(`${API}/cat2`).flush({ x: B });
 
       service.addCardToState('cat1', 'k3', A);
@@ -179,7 +162,7 @@ describe('CardsService', () => {
     });
 
     it('ownsStore переключается сразу при loadCards, ещё до ответа', () => {
-      service.loadCards('cat2');
+      service.loadCards('cat2').subscribe();
       service.addCardToState('cat1', 'k3', A);
       expect(service.cards()).toEqual({});
       httpMock.expectOne(`${API}/cat2`).flush({});
@@ -197,13 +180,13 @@ describe('CardsService: поиск (GET /api/cards/:id?q=)', () => {
     httpMock.expectOne((r) => r.url === `${API}/${id}` && r.params.get('q') === q);
 
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     TestBed.configureTestingModule({
       providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     service = TestBed.inject(CardsService);
     httpMock = TestBed.inject(HttpTestingController);
-    service.loadCards('cat1');
+    service.loadCards('cat1').subscribe();
     httpMock.expectOne(`${API}/cat1`).flush({ k1: X, k2: Y });
   });
 
@@ -213,7 +196,7 @@ describe('CardsService: поиск (GET /api/cards/:id?q=)', () => {
   });
 
   it('шлёт GET с q для своей категории; полный список не тронут', () => {
-    service.search('cat1', 'pass');
+    service.search('cat1', 'pass').subscribe();
     expect(service.searchPending()).toBe(true);
     expect(service.shownLoading()).toBe(false);
     vi.advanceTimersByTime(200);
@@ -226,81 +209,84 @@ describe('CardsService: поиск (GET /api/cards/:id?q=)', () => {
   });
 
   it('спецсимволы &, + и # доходят до API без искажений', () => {
-    service.search('cat1', 'c++ & a#b');
+    service.search('cat1', 'c++ & a#b').subscribe();
     const req = searchReq('c++ & a#b');
     expect(req.request.urlWithParams).toBe(`${API}/cat1?q=c%2B%2B%20%26%20a%23b`);
     req.flush({});
   });
 
-  it('ответ старого запроса после нового не меняет список', () => {
-    service.search('cat1', 'a');
-    const first = httpMock.expectOne((r) => r.params.get('q') === 'a');
-    service.search('cat1', 'ab');
-    searchReq('ab').flush({ k2: Y });
-    expect(first.cancelled).toBe(true);
-    expect(service.found()).toEqual({ k2: Y });
+  it('отписка отменяет запрос и не оставляет pending и спиннера', () => {
+    const sub = service.search('cat1', 'pass').subscribe();
+    const req = searchReq('pass');
+    expect(service.searchPending()).toBe(true);
+    sub.unsubscribe();
+    vi.advanceTimersByTime(500);
+
+    expect(req.cancelled).toBe(true);
+    expect(service.searchPending()).toBe(false);
+    expect(service.isSearching()).toBe(false);
+    expect(service.shownLoading()).toBe(false);
   });
 
-  it('очистка возвращает полный список без запроса к API', () => {
-    service.search('cat1', 'pass');
-    const req = searchReq('pass');
-    service.search('cat1', '');
+  it('пустой запрос — очистка: полный список без запроса к API', () => {
+    service.search('cat1', 'pass').subscribe();
+    searchReq('pass').flush({ k1: X });
+    service.search('cat1', '').subscribe();
     expect(service.isSearching()).toBe(false);
     expect(service.shown()).toBe(service.cards());
-    expect(req.cancelled).toBe(true);
     httpMock.expectNone((r) => r.params.has('q'));
   });
 
-  it('смена категории сбрасывает поиск и отменяет его запрос', () => {
-    service.search('cat1', 'pass');
+  it('смена категории сбрасывает состояние поиска (запрос отменяет страница)', () => {
+    const sub = service.search('cat1', 'pass').subscribe();
     const req = searchReq('pass');
-    service.loadCards('cat2');
-    expect(req.cancelled).toBe(true);
+    service.loadCards('cat2').subscribe();
     expect(service.isSearching()).toBe(false);
+    // Запрос отменяет отписка страницы: сервис сам подписками не управляет.
+    sub.unsubscribe();
+    expect(req.cancelled).toBe(true);
     httpMock.expectOne(`${API}/cat2`).flush({});
   });
 
-  it('Retry полного списка той же категории не сбрасывает активный поиск', () => {
-    service.search('cat1', 'pass');
+  it('resetSearch сбрасывает найденное своей категории и не трогает чужую', () => {
+    service.search('cat1', 'pass').subscribe();
     searchReq('pass').flush({ k1: X });
-    service.loadCards('cat1');
+    service.resetSearch('other');
+    expect(service.found()).toEqual({ k1: X });
+    service.resetSearch('cat1');
+    expect(service.isSearching()).toBe(false);
+    expect(service.found()).toEqual({});
+  });
+
+  it('Retry полного списка той же категории не сбрасывает активный поиск', () => {
+    service.search('cat1', 'pass').subscribe();
+    searchReq('pass').flush({ k1: X });
+    service.loadCards('cat1').subscribe();
     expect(service.isSearching()).toBe(true);
     expect(service.found()).toEqual({ k1: X });
     httpMock.expectOne(`${API}/cat1`).flush({ k1: X, k2: Y });
   });
 
   it('поиск по чужой категории игнорируется (ownsStore)', () => {
-    service.search('other', 'pass');
+    service.search('other', 'pass').subscribe();
     expect(service.isSearching()).toBe(false);
     httpMock.expectNone((r) => r.params.has('q'));
   });
 
-  it('ошибка поиска и Retry того же запроса', () => {
-    service.search('cat1', 'pass');
+  it('после ошибки новый запрос уходит и отвечает как обычно', () => {
+    service.search('cat1', 'pass').subscribe();
     searchReq('pass').flush(null, FAIL);
     expect(service.shownError()).toBe(true);
     expect(service.hasError()).toBe(false);
-    service.retrySearch('cat1');
+    service.search('cat1', 'pass').subscribe();
     searchReq('pass').flush({ k1: X });
     expect(service.shown()).toEqual({ k1: X });
   });
 
-  it('Retry, пока в пути новый запрос, его не отменяет', () => {
-    service.search('cat1', 'pass');
-    searchReq('pass').flush(null, FAIL);
-    service.search('cat1', 'port');
-    const next = searchReq('port');
-    service.retrySearch('cat1');
-    expect(next.cancelled).toBe(false);
-    httpMock.expectNone((r) => r.params.get('q') === 'pass');
-    next.flush({ k1: X });
-    expect(service.shown()).toEqual({ k1: X });
-  });
-
   it('поиск, начатый до загрузки полного списка, не мешает ему', () => {
-    service.loadCards('cat2');
+    service.loadCards('cat2').subscribe();
     const full = httpMock.expectOne(`${API}/cat2`);
-    service.search('cat2', 'pass');
+    service.search('cat2', 'pass').subscribe();
     searchReq('pass', 'cat2').flush({ k1: X });
     full.flush({ k1: X, k3: Y });
     expect(service.found()).toEqual({ k1: X });
@@ -308,7 +294,7 @@ describe('CardsService: поиск (GET /api/cards/:id?q=)', () => {
   });
 
   it('добавление — только в полный список; правка — в оба; удаление — из обоих', () => {
-    service.search('cat1', 'pass');
+    service.search('cat1', 'pass').subscribe();
     searchReq('pass').flush({ k1: X });
 
     service.addCardToState('cat1', 'k9', Y);

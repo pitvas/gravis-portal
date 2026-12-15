@@ -219,6 +219,30 @@ describe('SearchField', () => {
       expect(search.query()).toBe('');
     });
 
+    it('то же слово после Esc снова ищется (без distinctUntilChanged)', () => {
+      create();
+      type('pass');
+      vi.advanceTimersByTime(300);
+      expect(search.query()).toBe('pass');
+      key('Escape');
+      type('pass');
+      vi.advanceTimersByTime(300);
+      expect(search.query()).toBe('pass');
+    });
+
+    it('вход на страницу до отработки effect: пауза запрос не применяет', () => {
+      // Фейковый setTimeout запустил бы планировщик Angular внутри advanceTimersByTime, и
+      // effect успел бы сбросить черновик раньше паузы. Подменяем только таймер и часы RxJS.
+      vi.useRealTimers();
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+      create();
+      type('pass');
+      vi.advanceTimersByTime(299);
+      search.enter('cards');
+      vi.advanceTimersByTime(1);
+      expect(search.query()).toBe('');
+    });
+
     it('внешний сброс запроса («Clear» в строке) очищает поле', () => {
       create();
       type('pass');

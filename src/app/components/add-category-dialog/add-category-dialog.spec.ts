@@ -199,6 +199,34 @@ describe('AddCategoryDialog', () => {
       expect(alert().textContent!.trim()).toBe('');
     });
 
+    it('после ошибки повторный submit шлёт новый запрос и закрывает диалог при успехе', () => {
+      create();
+      type('Food');
+      submit();
+      request.error(new Error('500'));
+      request = new Subject<unknown>();
+      submit();
+      expect(save).toHaveBeenCalledTimes(2);
+      request.next({});
+      expect(close).toHaveBeenCalledWith('Food');
+    });
+
+    it('запись не отменяется закрытием диалога: подписка на запрос жива после destroy', () => {
+      create();
+      type('Food');
+      submit();
+      fixture.destroy();
+      expect(request.observed).toBe(true);
+    });
+
+    it('закрытый диалог не принимает новых отправок', () => {
+      create();
+      type('Food');
+      fixture.destroy();
+      component.onSubmit();
+      expect(save).not.toHaveBeenCalled();
+    });
+
     it('ответ после уничтожения диалога не закрывает его повторно и не падает', () => {
       create();
       type('Food');
