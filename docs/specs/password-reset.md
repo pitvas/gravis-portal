@@ -22,7 +22,7 @@
 Тексты шагов email и verify для `flow: 'reset'`, их состояния, «Back», «Resend code», тексты ошибок по кодам, поле пароля и подсказка — в [auth.md](auth.md), разделы «Шаги email и verify», «Resend code», «Поле пароля», «Тексты ошибок». Здесь — только шаг нового пароля и то, что отличает сброс.
 
 ### Шаг `/auth/reset/password`
-Заголовок «Choose a new password», подзаголовок «Set a new password for {email}» (адрес `[overflow-wrap:anywhere]`; он уже подтверждён кодом, раскрытия аккаунта нет). `<title>`: «New password – Gravis». Поля: «New password» (`autocomplete="new-password"`, `subscriptSizing="dynamic"`, подсказка «At least 8 characters. A phrase of several words works well.») и «Confirm new password»; у каждого кнопка показа («Show new password», «Show new password confirmation»). Основная кнопка — «Change password» (то же действие называется так же в snackbar: «Password changed…»), во всю ширину полей; «Back» и «Step 3 of 3» — над заголовком.
+Заголовок «Choose a new password», подзаголовок «Set a new password for {email}» (адрес `[overflow-wrap:anywhere]`; он уже подтверждён кодом, раскрытия аккаунта нет). `<title>`: «New password – Gravis». Поля: «New password» (`autocomplete="new-password"`, `subscriptSizing="dynamic"` и `auth-zone-hint mb-3`: 36 px под подсказку или ошибку, подсказка «At least 8 characters. A phrase of several words works well.») и «Confirm new password» (`auth-zone-field`: место под ошибку общее с областью ошибки формы); у каждого кнопка показа («Show new password», «Show new password confirmation»). Основная кнопка — «Change password» (то же действие называется так же в snackbar: «Password changed…»), во всю ширину полей; «Back» и «Step 3 of 3» — над заголовком.
 
 ```
 ╭───────────────────────────────────────────────╮   десктоп 448 px; на 320 px (карточка 288 px)
@@ -33,8 +33,8 @@
 │ At least 8 characters. A phrase of several    │
 │ words works well.                             │
 │ [ Confirm new password*                (eye)] │
-│ (область ошибки: пусто)                       │
-│ [              Change password              ] │
+│ (место под ошибку; пусто)                     │   32 px (≥640) / 52 px (<640), общее для ошибки
+│ [              Change password              ] │   поля и ошибки формы
 ╰───────────────────────────────────────────────╯
 ```
 
@@ -89,6 +89,7 @@
 - [ ] `RESET_TOKEN_INVALID`: snackbar «Reset expired, please request a new code», `resetToken` сброшен, переход на `/auth/reset/email`.
 - [ ] Успех: состояние флоу очищено, переход на `/auth/login`, email подставлен, snackbar показан, запроса `login` нет.
 - [ ] Back с каждого шага ведёт по таблице из раздела «Назад»; с `password` сбрасывает `resetToken`.
+- [ ] Шаг `password`: высота карточки одна при подсказке, ошибке пароля, «Passwords do not match» и ошибке формы («Failed to change password», «Too many requests…»): 442 px на 1280 и 472 px на 320 (критерии и классы — [auth.md](auth.md), «Высота карточки и место под сообщения»).
 - [ ] Шаг `password`: заголовок «Choose a new password», у обоих полей кнопка показа, под «New password» подсказка; `RATE_LIMITED` и сбой показываются в области `role="alert"` («Too many requests. Try again in {N} min.», «Failed to change password»), фокус остаётся на кнопке.
 
 API:
