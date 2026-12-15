@@ -8,37 +8,47 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { finalize } from 'rxjs';
 import { focusFirstInvalid } from '../../../services/form-focus';
-import { AuthService } from '../../../services/auth';
+import { authErrorMessage } from '../../../services/auth-errors';
+import { AuthFlowService, FLOWS } from '../../../services/auth-flow';
+import { EMAIL_PATTERN } from '../../../services/auth-forms';
+import { FLOW_COPY, flowFromRoute } from '../flow-copy';
 
+// Шаг email регистрации и сброса пароля: вариант задаёт data.flow маршрута.
 @Component({
-  selector: 'app-register-email',
+  selector: 'app-auth-email',
   imports: [
     ReactiveFormsModule,
     MatCardModule,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
+    MatIconModule,
   ],
-  templateUrl: './register-email.html',
-  styleUrl: './register-email.scss',
+  templateUrl: './auth-email.html',
+  styleUrl: './auth-email.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class RegisterEmail {
+export class AuthEmail {
   private readonly router = inject(Router);
-  private readonly authService = inject(AuthService);
+  private readonly flows = inject(AuthFlowService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly emailControl = new FormControl('', [
+  readonly flow = flowFromRoute(inject(ActivatedRoute));
+  readonly copy = FLOW_COPY[this.flow];
+
+  // Подставлен адрес с логина, с шага verify («Back») или отправленный ранее.
+  readonly emailControl = new FormControl(this.flows.state(this.flow).draft(), [
     Validators.required,
-    Validators.pattern(/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/),
+    Validators.pattern(EMAIL_PATTERN),
   ]);
 
   // Группа нужна ради ngSubmit: без FormGroupDirective событие не стреляет и
@@ -68,19 +78,28 @@ export class RegisterEmail {
 
     this.formError.set('');
     this.isSubmitting.set(true);
-    this.authService
-      .sendCode(email)
+    this.flows
+      .sendCode(this.flow, email)
       .pipe(
         finalize(() => this.isSubmitting.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
+        // 'sent' и 'cooldown' (код уже ушёл) ведут в одно место: отсчёт идёт дальше.
         next: () => {
-          this.router.navigate(['/auth/register/verify']);
+          this.router.navigate([FLOWS[this.flow].verify]);
         },
-        error: () => {
-          this.formError.set('Failed to send verification code');
+        error: (err) => {
+          this.formError.set(authErrorMessage(err, this.copy.sendError));
         },
       });
+  }
+
+  // Явный маршрут, а не Location.back(): после прямого захода по ссылке история
+  // увела бы за пределы приложения. Введённый адрес переносим в форму логина.
+  onBack(): void {
+    if (this.isSubmitting()) return;
+    this.flows.setLoginEmail(this.emailControl.value ?? '');
+    this.router.navigate(['/auth/login']);
   }
 }

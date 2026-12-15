@@ -1,6 +1,7 @@
 // HTTP-интерцептор: добавляет Bearer-токен ко всем запросам, кроме /api/auth/*.
 // На 401 от защищённого эндпоинта — пробует /refresh, повторяет исходный запрос.
-// Если refresh не удался — logout + редирект на /auth/login. Ошибка самого
+// Если refresh не удался — logout + редирект на /auth/login (при 401 от /refresh страница
+// логина покажет «сессия истекла»; сетевой сбой — без сообщения). Ошибка самого
 // повторного запроса (500, 404, повторный 401 …) разлогинивать не должна:
 // токен уже обновлён, ошибка уходит вызывающему как есть, без второго refresh.
 // Параллельные 401 не координируются здесь: AuthService.refresh() отдаёт им один
@@ -47,12 +48,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // /refresh. Иначе любая ошибка повтора выглядела бы как провал refresh
         // и выкидывала бы пользователя на логин при свежем токене.
         catchError((refreshErr) => {
-          if (typeof refreshErr !== 'object' || refreshErr === null) {
+          const isObject = typeof refreshErr === 'object' && refreshErr !== null;
+          if (!isObject || !handledRefreshErrors.has(refreshErr)) {
+            if (isObject) handledRefreshErrors.add(refreshErr);
             auth.clearSession();
-            router.navigate(['/auth/login']);
-          } else if (!handledRefreshErrors.has(refreshErr)) {
-            handledRefreshErrors.add(refreshErr);
-            auth.clearSession();
+            // Сообщение показывает страница логина: snackbar (Material) не должен попадать
+            // в initial-чанк, куда входит этот interceptor. Только на 401: таймаут и сбой сети
+            // — не «сессия истекла», а временная проблема.
+            auth.sessionExpired.set(isObject && refreshErr.status === 401);
             router.navigate(['/auth/login']);
           }
           return throwError(() => refreshErr);

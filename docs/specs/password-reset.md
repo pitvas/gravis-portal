@@ -28,7 +28,7 @@
 ┌ mat-card ─────────────────────────────────────┐   десктоп 448 px; на 320 px (карточка 288 px)
 │ Choose a new password                 (h1)    │   подсказка переносится на две строки,
 │ Set a new password for you@example.com        │   обе кнопки остаются в одной строке
-│ [ New password*                        (eye)] │   (оценка, проверить при верстке)
+│ [ New password*                        (eye)] │
 │ At least 8 characters. A phrase of several    │
 │ words works well.                             │
 │ [ Confirm new password*                (eye)] │
@@ -102,10 +102,10 @@ API:
 - [ ] Сбой провайдера: ответ `200`, одна повторная попытка, в логе нет кода и полного адреса.
 
 ## Статус и расхождения
-Не реализовано. План: API — PR A3 (политика паролей и счётчик входов — A2), портал — P2.
-Остаточные риски и отступления от стандарта — `gravis-api/docs/asvs-auth.md`.
+Портал: реализовано (P2) — маршруты `/auth/reset/{email,verify,password}`, общие с регистрацией шаги email и verify, отдельный шаг нового пароля; проверено в браузере. API: PR A3 (политика паролей и счётчик входов — A2), статус — `gravis-api/docs/asvs-auth.md`.
+Отступления от стандарта и остаточные риски — там же.
 
 ## Связанные файлы
-Портал (план): `src/app/app.routes.ts`, `services/{auth.ts,auth.guards.ts}`, `pages/auth/` (общие шаги email/verify, новый шаг пароля, `login`).
+Портал: `src/app/app.routes.ts`, `services/{auth-flow.ts,auth.ts,auth.guards.ts,auth-errors.ts,auth-forms.ts}`, `pages/auth/{auth-email,auth-verify,reset-password,login}/`, `components/password-toggle/`.
 API (план): `src/routes/auth.routes.ts`, `controllers/auth.controller.ts`, `services/auth.service.ts`, `services/email/*`, `models/verification-code.model.ts`, `middleware/{validate,rate-limit}.ts`.
 Соответствие стандарту: `gravis-api/docs/asvs-auth.md`.

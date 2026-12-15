@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { MatDialog } from '@angular/material/dialog';
+import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 import { provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { AuthService } from '../../services/auth';
@@ -74,5 +76,36 @@ describe('MainLayout (drawer)', () => {
     viewport.next({ matches: true });
     await settle();
     expect(fixture.componentInstance.sidebarOpen()).toBe(false);
+  });
+});
+
+describe('MainLayout: диалоги при уходе со страницы', () => {
+  it('уничтожение layout-а закрывает открытый диалог (router.navigate его иначе не закрывает)', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        {
+          provide: BreakpointObserver,
+          useValue: { observe: () => new BehaviorSubject({ matches: false }) },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(MainLayout);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    // Настоящий MatDialog из инжектора layout-а, как у страниц внутри него.
+    const dialog = fixture.debugElement.injector.get(MatDialog);
+    dialog.open(ConfirmDialog, { data: { title: 'T', message: 'M' } });
+    fixture.detectChanges();
+    expect(document.querySelector('mat-dialog-container')).not.toBeNull();
+
+    fixture.destroy();
+    await new Promise((r) => setTimeout(r, 400));
+
+    expect(dialog.openDialogs).toHaveLength(0);
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(document.querySelector('.cdk-overlay-backdrop')).toBeNull();
   });
 });

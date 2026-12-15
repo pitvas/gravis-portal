@@ -6,7 +6,7 @@
     </mat-card-header>
 
     <form #formEl [formGroup]="form" (ngSubmit)="onFinish()">
-      <mat-card-content class="mt-4 flex flex-col gap-2">
+      <mat-card-content class="mt-4">
         <mat-form-field appearance="outline" class="w-full">
           <mat-label>First name</mat-label>
           <input matInput name="firstName" formControlName="firstName" autocomplete="given-name" />
@@ -29,20 +29,44 @@
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="w-full">
+        <!-- Менеджер паролей привязывает пароль к аккаунту по полю username; без него Chrome
+             предупреждает и не знает, под каким адресом сохранять. Вне FormGroup, не в Tab и
+             не в дереве доступности, в запрос не уходит. -->
+        <input
+          type="text"
+          name="username"
+          autocomplete="username"
+          [value]="email()"
+          hidden
+          readonly
+        />
+        <mat-form-field appearance="outline" class="w-full mb-4" subscriptSizing="dynamic">
           <mat-label>Password</mat-label>
           <input
             matInput
-            type="password"
+            #passwordInput
+            [type]="passwordToggle.type()"
             name="password"
             formControlName="password"
             autocomplete="new-password"
           />
+          <app-password-toggle
+            matSuffix
+            #passwordToggle="appPasswordToggle"
+            label="Show password"
+          />
+          <mat-hint>At least 8 characters. A phrase of several words works well.</mat-hint>
           @if (form.controls.password.hasError('required') && form.controls.password.touched) {
             <mat-error>Password is required</mat-error>
           }
-          @if (form.controls.password.hasError('minlength')) {
+          @if (form.controls.password.hasError('passwordTooShort')) {
             <mat-error>Password must be at least 8 characters</mat-error>
+          }
+          @if (form.controls.password.hasError('passwordTooLong')) {
+            <mat-error>Max 128 characters</mat-error>
+          }
+          @if (form.controls.password.hasError('passwordPolicy')) {
+            <mat-error>{{ form.controls.password.getError('passwordPolicy') }}</mat-error>
           }
         </mat-form-field>
 
@@ -50,11 +74,16 @@
           <mat-label>Confirm password</mat-label>
           <input
             matInput
-            type="password"
+            [type]="confirmToggle.type()"
             name="confirmPassword"
             formControlName="confirmPassword"
             [errorStateMatcher]="confirmMatcher"
             autocomplete="new-password"
+          />
+          <app-password-toggle
+            matSuffix
+            #confirmToggle="appPasswordToggle"
+            label="Show password confirmation"
           />
           @if (
             form.controls.confirmPassword.hasError('required') &&
@@ -74,7 +103,18 @@
 
       <mat-card-actions align="end">
         <button
+          mat-button
+          type="button"
+          disabledInteractive
+          [disabled]="isSubmitting()"
+          (click)="onBack()"
+        >
+          <mat-icon aria-hidden="true">arrow_back</mat-icon>
+          Back
+        </button>
+        <button
           mat-flat-button
+          class="ms-auto"
           color="primary"
           type="submit"
           disabledInteractive

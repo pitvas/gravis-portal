@@ -24,11 +24,14 @@ SPA для изучения слов карточками: категории �
 
 - `src/app/app.routes.ts` — все страницы и layout-ы грузятся лениво (`loadComponent`):
   при eager-импортах Material попадает в initial-чанк и сборка вылетает за бюджет.
-  - `/auth/*` (`AuthLayout`, `publicGuard`): `login`, `register/email` →
-    `register/verify` (`pendingEmailGuard`) → `register/details` (`emailVerifiedGuard`).
+  - `/auth/*` (`AuthLayout`, `publicGuard`): `login`; регистрация `register/email` →
+    `register/verify` (`pendingEmailGuard`) → `register/details` (`verifiedGuard`); сброс пароля
+    `reset/email` → `reset/verify` (`pendingEmailGuard`) → `reset/password` (`verifiedGuard`).
+    Шаги email и verify — общие компоненты (`pages/auth/auth-email`, `auth-verify`), вариант задаёт
+    `data: { flow: 'register' | 'reset' }` маршрута; guard-ы читают тот же `data.flow`.
   - `/` (`MainLayout`, `authGuard`): `category`, `category/:id/cards`.
-- `src/app/pages/` — страницы; `src/app/components/` — layout-ы и диалоги
-  (add-card, add-category, confirm, play).
+- `src/app/pages/` — страницы; `src/app/components/` — layout-ы, диалоги
+  (add-card, add-category, confirm, play) и `password-toggle` (кнопка показа пароля для `mat-form-field`).
 - `src/app/services/` — HTTP и состояние на signals:
   - `auth.ts` — access-токен только в памяти (signal), профиль в localStorage лишь как
     кэш UI; при старте `init()` восстанавливает сессию через `/api/auth/refresh` (httpOnly-cookie);
@@ -36,7 +39,13 @@ SPA для изучения слов карточками: категории �
     (параллельные вызовы его делят, отписка подписчика его не отменяет), под замком вкладок
     `navigator.locks`, таймаут 10 с;
   - `auth.interceptor.ts` — Bearer-заголовок; на 401 вызывает `auth.refresh()` и повторяет свой запрос
-    (если токен уже обновился — сразу повтор), при неудаче refresh — один раз logout и редирект на `/auth/login`;
+    (если токен уже обновился — сразу повтор), при неудаче refresh — один раз logout и редирект на `/auth/login` (при `401` ставит `AuthService.sessionExpired`,
+    сообщение показывает страница логина: snackbar не должен попадать в initial-чанк);
+  - `auth-flow.ts` — состояние флоу регистрации и сброса (email, токен, метка конца кулдауна
+    «Resend code», черновик поля email; только в памяти) и запросы кодов; `auth-errors.ts` — тексты
+    ошибок по `code` API (одна таблица, N минут из `Retry-After`); `auth-forms.ts` — email-паттерн,
+    длина пароля в code points после NFC, матчер подтверждения; `countdown.ts` — отсчёт до метки
+    времени;
   - `category.ts`, `cards.ts` — CRUD + состояние списков; `load-status.ts` — `LoadStatus`.
 - `src/environments/` — `apiBaseUrl` пустой: запросы относительные (`/api/...`), без CORS и `withCredentials`;
   prod-версия подменяется через `fileReplacements`.

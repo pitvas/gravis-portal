@@ -1,7 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, finalize, firstValueFrom, from, tap, timeout } from 'rxjs';
+import { Observable, finalize, firstValueFrom, from, tap, throwError, timeout } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { AuthFlowService } from './auth-flow';
 
 const API_URL = `${environment.apiBaseUrl}/api/auth`;
 const USER_KEY = 'gravis.user';
@@ -41,20 +42,13 @@ export class AuthService {
   // Текущий общий /refresh этой вкладки; null, когда запроса нет.
   private inflight: Promise<AuthResponse> | null = null;
 
-  // Промежуточное состояние двухшагового регистра.
-  pendingEmail = signal('');
+  // Состояние шагов регистрации и сброса (email, токены, кулдаун) живёт в AuthFlowService.
+  private flow = inject(AuthFlowService);
 
-  // Одноразовый токен подтверждения e-mail из verify-code. Нужен register, чтобы
-  // API убедился: регистрируется тот же клиент, что ввёл код (иначе знающий чужой
-  // e-mail мог бы занять его, пока владелец на шаге details). Только в памяти —
-  // как и access-токен, не в localStorage/sessionStorage.
-  verificationToken = signal<string | null>(null);
-
-  // Факт «email подтверждён» отдельно от токена: на время выкладки старый API токен
-  // не возвращает (verified: true без verificationToken), а флоу должен работать
-  // с обеими версиями API. Проверку токена делает API, поэтому портал от этого
-  // не менее безопасен. После выкладки нового API ветка «verified без токена» не срабатывает.
-  emailVerified = signal(false);
+  // Сессия оборвалась на 401 от /refresh: страница логина покажет об этом сообщение один
+  // раз (интерцептор грузится сразу, а snackbar лежит в ленивом чанке, поэтому он только
+  // поднимает флаг). При старте приложения и при сетевом сбое флаг не ставится.
+  sessionExpired = signal(false);
 
   // Access-токен хранится в памяти (не localStorage) — JS других вкладок
   // его не читает. При перезагрузке восстанавливается через /refresh (cookie).
@@ -115,35 +109,15 @@ export class AuthService {
     return from(this.inflight);
   }
 
-  sendCode(email: string): Observable<{ success: boolean }> {
-    this.pendingEmail.set(email);
-    // Новая регистрация с шага email: старое подтверждение к новому адресу не относится.
-    this.verificationToken.set(null);
-    this.emailVerified.set(false);
-    return this.http.post<{ success: boolean }>(`${API_URL}/send-code`, { email });
-  }
-
-  verifyCode(code: string): Observable<{ verified: boolean; verificationToken?: string }> {
-    return this.http
-      .post<{ verified: boolean; verificationToken?: string }>(`${API_URL}/verify-code`, {
-        email: this.pendingEmail(),
-        code,
-      })
-      .pipe(
-        tap((res) => {
-          this.emailVerified.set(res.verified);
-          this.verificationToken.set(res.verified ? (res.verificationToken ?? null) : null);
-        }),
-      );
-  }
-
   register(details: RegisterDetails): Observable<AuthResponse> {
+    const { email, token } = this.flow.register;
+    // Шаг details закрыт guard-ом без токена; здесь — страховка от запроса, который API отклонит.
+    if (!token()) return throwError(() => new Error('register: email is not verified'));
     return this.http
       .post<AuthResponse>(`${API_URL}/register`, {
-        email: this.pendingEmail(),
+        email: email(),
         ...details,
-        // Без токена (старый API) поле не отправляем вовсе.
-        ...(this.verificationToken() ? { verificationToken: this.verificationToken() } : {}),
+        verificationToken: token(),
       })
       .pipe(tap((res) => this.persistSession(res)));
   }
@@ -172,9 +146,7 @@ export class AuthService {
   clearSession(): void {
     this.token.set(null);
     this.currentUser.set(null);
-    this.pendingEmail.set('');
-    this.verificationToken.set(null);
-    this.emailVerified.set(false);
+    this.flow.clearAll();
     localStorage.removeItem(USER_KEY);
   }
 
@@ -182,9 +154,7 @@ export class AuthService {
     this.token.set(res.token);
     this.currentUser.set(res.user);
     localStorage.setItem(USER_KEY, JSON.stringify(res.user));
-    this.pendingEmail.set('');
-    this.verificationToken.set(null);
-    this.emailVerified.set(false);
+    this.flow.register.clear();
   }
 }
 
