@@ -7,7 +7,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Subject, of } from 'rxjs';
+import { EMPTY, Subject, of } from 'rxjs';
 import { CardsService } from '../../services/cards';
 import { AddCardDialog, AddCardDialogData } from '../../components/add-card-dialog/add-card-dialog';
 import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
@@ -41,8 +41,9 @@ describe('Cards: открытие PlayDialog', () => {
             searchPending: signal(false),
             searchQuery: signal(''),
             found: signal({}),
-            loadCards: vi.fn(),
-            search: vi.fn(),
+            loadCards: vi.fn(() => EMPTY),
+            search: vi.fn(() => EMPTY),
+            resetSearch: vi.fn(),
           },
         },
       ],
@@ -422,7 +423,7 @@ describe('Cards (страница, доступность)', () => {
       const req = httpMock.expectOne(API);
       // Пользователь ушёл в другую категорию, пока запрос летел.
       component.categoryId.set('c2');
-      TestBed.inject(CardsService).loadCards('c2');
+      TestBed.inject(CardsService).loadCards('c2').subscribe();
       httpMock.expectOne('/api/cards/c2').flush({});
       req.flush({ id: 'n1', ...newCard });
       expect(TestBed.inject(CardsService).cards()['n1']).toBeUndefined();

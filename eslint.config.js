@@ -4,18 +4,19 @@ const { defineConfig } = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 
-// Правила RxJS из навыка portal-rxjs (.claude/skills/portal-rxjs). Одна цепочка действий — один
+// Правила RxJS из скилла portal-rxjs (.claude/skills/portal-rxjs). Одна цепочка действий — один
 // pipe и один subscribe в конце; здесь ловится то, что легко проверить по синтаксису.
 // Список собран из констант, чтобы дополнять его одним элементом: no-restricted-syntax из
 // нескольких блоков flat config НЕ складывается (позднее значение заменяет раннее), поэтому
-// все селекторы живут в RXJS_RESTRICTED_SYNTAX и подключаются одним блоком ниже.
+// общие селекторы живут в RXJS_RESTRICTED_SYNTAX, а каждый блок ниже подключает их целиком
+// плюс свои.
 const SUBSCRIBE_CALL = "CallExpression[callee.property.name='subscribe']";
 // Колбэки, переданные в subscribe: функцией или полями объекта { next, error, complete }.
 const SUBSCRIBE_CALLBACKS = [
   `${SUBSCRIBE_CALL} > :function`,
   `${SUBSCRIBE_CALL} > ObjectExpression > Property > :function`,
 ];
-const SEE_SKILL = 'См. навык portal-rxjs.';
+const SEE_SKILL = 'См. скилл portal-rxjs.';
 
 // Селектор «внутри колбэка subscribe»: на каждый вид колбэка своя копия селектора.
 const inSubscribeCallback = (inner, message) =>
@@ -53,6 +54,19 @@ const RXJS_RESTRICTED_SYNTAX = [
   },
 ];
 
+// Сервисы только отдают Observable, подписывается вызывающий (компонент владеет триггерами).
+const SERVICE_SUBSCRIBE_RULE = {
+  selector: SUBSCRIBE_CALL,
+  message: `subscribe в сервисе. Сервис возвращает холодный Observable и пишет свои signals в tap / catchError, а подписывается компонент. Единственное исключение, route-focus.ts (общий слушатель роутера, компонента нет), помечено eslint-disable с причиной. ${SEE_SKILL}`,
+};
+
+// Подписка вне сервисов закрывается вместе с компонентом. Смотрим только цепочку, на которой
+// вызван subscribe (поле callee): takeUntilDestroyed в колбэке не считается.
+const COMPONENT_SUBSCRIBE_RULE = {
+  selector: `${SUBSCRIBE_CALL} > MemberExpression.callee:not(:has(CallExpression[callee.name='takeUntilDestroyed']))`,
+  message: `subscribe без takeUntilDestroyed(...) в цепочке. Чтение: последним оператором; запись: перед switchMap / concatMap / exhaustMap, чтобы уход со страницы не обрывал запрос. ${SEE_SKILL}`,
+};
+
 module.exports = defineConfig([
   {
     files: ['**/*.ts'],
@@ -85,9 +99,16 @@ module.exports = defineConfig([
   {
     // Тесты и тестовые хелперы вправе ждать Promise и подписываться как угодно.
     files: ['src/**/*.ts'],
-    ignores: ['**/*.spec.ts', 'src/app/testing/**'],
+    ignores: ['**/*.spec.ts', 'src/app/testing/**', 'src/app/services/**'],
     rules: {
-      'no-restricted-syntax': ['error', ...RXJS_RESTRICTED_SYNTAX],
+      'no-restricted-syntax': ['error', ...RXJS_RESTRICTED_SYNTAX, COMPONENT_SUBSCRIBE_RULE],
+    },
+  },
+  {
+    files: ['src/app/services/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', ...RXJS_RESTRICTED_SYNTAX, SERVICE_SUBSCRIBE_RULE],
     },
   },
   {

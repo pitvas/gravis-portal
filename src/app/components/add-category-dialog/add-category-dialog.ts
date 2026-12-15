@@ -85,7 +85,7 @@ export class AddCategoryDialog {
     this.destroyRef.onDestroy(() => (this.destroyed = true));
     // takeUntilDestroyed стоит ДО exhaustMap: закрытый диалог больше не принимает новых
     // отправок, но уже отправленная запись доезжает (отписка внутреннего запроса обрывает
-    // xhr). Стор и snackbar обновляет сама функция save на странице, поэтому sink ниже
+    // xhr). Стор и snackbar обновляет сама функция save на странице, поэтому колбэк subscribe ниже
     // обязан проверять destroyed. exhaustMap заодно гасит повторный submit, пока запрос летит;
     // catchError на внутреннем запросе освобождает конвейер для повторной попытки.
     this.submit$

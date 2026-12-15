@@ -32,6 +32,7 @@ export function provideRouteFocus(): EnvironmentProviders {
     const injector = inject(Injector);
     let previousPath: string | null = null;
 
+    // eslint-disable-next-line no-restricted-syntax -- общий слушатель роутера на всё приложение: компонента, который бы подписывался, нет
     router.events
       .pipe(
         filter((e): e is NavigationEnd => e instanceof NavigationEnd),

@@ -103,7 +103,7 @@ export class ChangePasswordDialog {
     this.destroyRef.onDestroy(() => (this.destroyed = true));
     // takeUntilDestroyed стоит ДО exhaustMap: закрытый диалог больше не принимает новых
     // отправок, но пароль уже ушёл на сервер, и ответ должен дойти (токен кладёт в память
-    // сам AuthService). Поэтому sink ниже показывает snackbar и после закрытия диалога, а
+    // сам AuthService). Поэтому колбэк subscribe ниже показывает snackbar и после закрытия диалога, а
     // всё, что трогает вид (close, ошибки, фокус), — только пока диалог жив. exhaustMap гасит
     // повторный submit, пока запрос летит; catchError на внутреннем запросе освобождает
     // конвейер для повторной попытки.

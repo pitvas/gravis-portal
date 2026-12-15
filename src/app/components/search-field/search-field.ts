@@ -12,6 +12,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY, Subject, filter, map, switchMap, timer } from 'rxjs';
 import { SearchService } from '../../services/search';
 
 // Пауза после последней буквы, мс (спека search.md).
@@ -47,10 +49,25 @@ export class SearchField {
   // Идёт композиция: submit формы в это время ничего не применяет.
   private composing = false;
 
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  // Ожидающая пауза: значение — ждать DEBOUNCE_MS и применить; null — отменить ожидание.
+  // Новое значение заменяет прежнее (switchMap), а уход компонента гасит поток целиком.
+  private readonly pause$ = new Subject<{ value: string; epoch: number } | null>();
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.cancelTimer());
+    this.pause$
+      .pipe(
+        switchMap((pause) =>
+          pause === null
+            ? EMPTY
+            : timer(DEBOUNCE_MS).pipe(
+                // Вход на страницу мог произойти раньше, чем отработал effect ниже.
+                filter(() => pause.epoch === this.search.epoch()),
+                map(() => pause.value),
+              ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((value) => this.search.apply(value));
 
     // Запрос поменяли снаружи («Clear» в строке, сброс при переходе): тянем черновик за
     // ним. Не трогаем, если он и так равен запросу после trim: иначе набираемый пробел
@@ -67,7 +84,7 @@ export class SearchField {
     effect(() => {
       this.search.epoch();
       untracked(() => {
-        this.cancelTimer();
+        this.cancelPause();
         this.draft.set(this.search.query());
       });
     });
@@ -85,7 +102,7 @@ export class SearchField {
     // Во время IME-композиции (китайский, японский, корейский) в поле промежуточный текст:
     // обновляем только черновик, а запрос запускает compositionend.
     if ((event as InputEvent).isComposing) {
-      this.cancelTimer();
+      this.cancelPause();
       return;
     }
     this.schedule(value);
@@ -104,7 +121,7 @@ export class SearchField {
 
   private schedule(value: string): void {
     if (this.isDrawer()) return;
-    this.cancelTimer();
+    this.cancelPause();
     const trimmed = value.trim();
     if (!trimmed) {
       // Пустое поле — очистка без паузы.
@@ -112,12 +129,7 @@ export class SearchField {
       return;
     }
     if (trimmed === this.search.query()) return;
-    const epoch = this.search.epoch();
-    this.timer = setTimeout(() => {
-      this.timer = undefined;
-      if (epoch !== this.search.epoch()) return;
-      this.search.apply(value);
-    }, DEBOUNCE_MS);
+    this.pause$.next({ value, epoch: this.search.epoch() });
   }
 
   // Enter, которым выбирают вариант IME, запрос не применяет (в Safari keydown после
@@ -158,19 +170,17 @@ export class SearchField {
   }
 
   private apply(): void {
-    this.cancelTimer();
+    this.cancelPause();
     this.search.apply(this.draft());
   }
 
   private clear(): void {
-    this.cancelTimer();
+    this.cancelPause();
     this.draft.set('');
     this.search.clear();
   }
 
-  private cancelTimer(): void {
-    if (this.timer === undefined) return;
-    clearTimeout(this.timer);
-    this.timer = undefined;
+  private cancelPause(): void {
+    this.pause$.next(null);
   }
 }

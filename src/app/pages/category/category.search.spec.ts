@@ -90,7 +90,9 @@ describe('Category: поиск', () => {
   });
 
   describe('медленный ответ (спиннер не раньше 200 мс)', () => {
-    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    beforeEach(() =>
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] }),
+    );
     afterEach(() => vi.useRealTimers());
 
     it('до 200 мс прежний вид, после — спиннер «Searching categories…»; ответ его снимает', async () => {
@@ -179,7 +181,7 @@ describe('Category: поиск', () => {
       await vi.advanceTimersByTimeAsync(50);
       const next = httpMock.expectOne((r) => r.params.get('q') === 'next');
       // Плашка ещё показывает ошибку по «bad», но в поле уже «next».
-      TestBed.inject(CategoryService).retrySearch();
+      component.onRetry();
       expect(next.cancelled).toBe(false);
       httpMock.expectNone((r) => r.params.get('q') === 'bad');
       next.flush({ categories: { a: ALL.a } });
@@ -378,5 +380,111 @@ describe('Category: поиск', () => {
     TestBed.inject(CategoryService).removeCategoryFromState('a');
     await settle();
     expect(status()).toBe('2 categories found');
+  });
+
+  describe('конвейеры чтения', () => {
+    const FAIL = { status: 500, statusText: 'x' };
+
+    it('ответ старого запроса после нового не меняет список', async () => {
+      await create();
+      await apply('a');
+      const first = httpMock.expectOne((r) => r.params.get('q') === 'a');
+      await apply('ab');
+      searchReq('ab').flush({ categories: { c: ALL.c } });
+      await settle();
+      expect(first.cancelled).toBe(true);
+      expect(rows()).toEqual(['Passage']);
+    });
+
+    it('Retry, пока запрос списка идёт: прежний отменён, список от последнего ответа', async () => {
+      await create(false);
+      httpMock.expectOne(API).flush(null, FAIL);
+      await settle();
+
+      component.onRetry();
+      const first = httpMock.expectOne(API);
+      component.onRetry();
+      const second = httpMock.expectOne(API);
+      expect(first.cancelled).toBe(true);
+
+      second.flush({ categories: { a: ALL.a } });
+      await settle();
+      expect(rows()).toEqual(['Passport']);
+    });
+
+    it('уход со страницы отменяет запрос списка, новый заход грузит заново', async () => {
+      await create(false);
+      const req = httpMock.expectOne(API);
+      fixture.destroy();
+      expect(req.cancelled).toBe(true);
+
+      await create();
+      expect(rows()).toHaveLength(3);
+    });
+
+    it('после ошибки списка Retry шлёт новый запрос, и поиск потом работает', async () => {
+      await create(false);
+      httpMock.expectOne(API).flush(null, FAIL);
+      await settle();
+      expect(status()).toBe('Could not load categories');
+
+      component.onRetry();
+      httpMock.expectOne(API).flush({ categories: ALL });
+      await settle();
+      expect(rows()).toHaveLength(3);
+
+      await apply('pass');
+      searchReq('pass').flush({ categories: { a: ALL.a } });
+      await settle();
+      expect(rows()).toEqual(['Passport']);
+    });
+
+    it('после ошибки поиска Retry шлёт новый запрос, и следующие запросы работают', async () => {
+      await create();
+      await apply('pass');
+      searchReq('pass').flush(null, FAIL);
+      await settle();
+
+      component.onRetry();
+      searchReq('pass').flush(null, FAIL);
+      await settle();
+      expect(status()).toBe('Could not search categories');
+
+      await apply('food');
+      searchReq('food').flush({ categories: { b: ALL.b } });
+      await settle();
+      expect(rows()).toEqual(['Food']);
+      expect(status()).toBe('1 category found');
+    });
+
+    it('Retry списка не отменяет идущий поиск', async () => {
+      await create(false);
+      httpMock.expectOne(API).flush(null, FAIL);
+      await settle();
+      await apply('pass');
+      const searchRequest = searchReq('pass');
+
+      component.onRetry();
+      const list = httpMock.expectOne(API);
+      expect(searchRequest.cancelled).toBe(false);
+
+      list.flush({ categories: ALL });
+      searchRequest.flush({ categories: { a: ALL.a } });
+      await settle();
+      expect(rows()).toEqual(['Passport']);
+    });
+
+    it('новый запрос поиска не отменяет идущую загрузку списка', async () => {
+      await create(false);
+      const list = httpMock.expectOne(API);
+      await apply('pass');
+      const searchRequest = searchReq('pass');
+      expect(list.cancelled).toBe(false);
+
+      list.flush({ categories: ALL });
+      searchRequest.flush({ categories: { a: ALL.a } });
+      await settle();
+      expect(rows()).toEqual(['Passport']);
+    });
   });
 });

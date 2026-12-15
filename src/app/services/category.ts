@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { EMPTY, Observable, catchError, defer, map, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { LoadStatus } from './load-status';
 import { omit } from './record';
@@ -24,13 +24,6 @@ export class CategoryService {
   readonly isLoading = computed(() => this.status() === 'loading');
   readonly hasError = computed(() => this.status() === 'error');
 
-  // Номер последнего запроса — та же защита, что и в CardsService. Сервис живёт
-  // в корневом инжекторе, запрос переживает уничтожение компонента, поэтому
-  // повторные заходы на /category (Back/Forward, Retry) оставляют «хвосты».
-  // Без проверки поздно упавший старый запрос затёр бы уже показанный список
-  // и вывел бы ложный экран ошибки.
-  private latestRequestId = 0;
-
   // Поиск хранится отдельно от полного списка: Play/доступность Add считаются по полному, а
   // ответ поиска не должен его перезаписывать (и наоборот). Логика — в SearchState.
   private readonly searchState = new SearchState<{ name: string }>();
@@ -48,39 +41,38 @@ export class CategoryService {
     this.isSearching() ? this.searchState.failed() : this.hasError(),
   );
 
-  search(query: string): void {
+  // Холодный Observable: подписывается страница, прежний запрос отменяет её switchMap.
+  search(query: string): Observable<never> {
     // q — через params: Angular сам кодирует значение, & + и # не ломают адрес.
-    this.searchState.run(query, () =>
+    return this.searchState.run(query, () =>
       this.http
         .get<CategoriesData>(API_URL, { params: { q: query } })
         .pipe(map((data) => data.categories)),
     );
   }
 
-  // Повторяет упавший запрос. Если новый уже в пути (плашка прежней ошибки держится до его
-  // ответа), повторять нечего: иначе в поле остался бы один запрос, а в списке — другой.
-  retrySearch(): void {
-    if (this.searchPending()) return;
-    this.search(this.searchQuery());
+  // Синхронный сброс поиска при уходе со страницы (идущий запрос отменяет отписка страницы).
+  resetSearch(): void {
+    this.searchState.reset();
   }
 
-  loadCategories(): void {
-    const requestId = ++this.latestRequestId;
-
-    this.status.set('loading');
-    this.http.get<CategoriesData>(API_URL).subscribe({
-      next: (data) => {
-        if (requestId !== this.latestRequestId) return;
-        this.categories.set(data.categories);
-        this.status.set('loaded');
-      },
-      error: () => {
-        if (requestId !== this.latestRequestId) return;
-        // Чистим стор: иначе после ошибки на экране остался бы прошлый список
-        // рядом с сообщением о неудачной загрузке.
-        this.categories.set({});
-        this.status.set('error');
-      },
+  // defer: статус «loading» ставится при подписке, а не при вызове метода.
+  loadCategories(): Observable<CategoriesData> {
+    return defer(() => {
+      this.status.set('loading');
+      return this.http.get<CategoriesData>(API_URL).pipe(
+        tap((data) => {
+          this.categories.set(data.categories);
+          this.status.set('loaded');
+        }),
+        catchError(() => {
+          // Чистим стор: иначе после ошибки на экране остался бы прошлый список
+          // рядом с сообщением о неудачной загрузке.
+          this.categories.set({});
+          this.status.set('error');
+          return EMPTY;
+        }),
+      );
     });
   }
 
