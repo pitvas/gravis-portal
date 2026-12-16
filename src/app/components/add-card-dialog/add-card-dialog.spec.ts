@@ -194,6 +194,34 @@ describe('AddCardDialog', () => {
       expect(alert().textContent!.trim()).toBe('Failed to update card. Please try again.');
     });
 
+    it('DEMO_FULL: свой текст в той же области, диалог открыт, ввод цел, «Add» снова доступна', () => {
+      create();
+      fill({ title: 'T', definition: 'D' });
+      submitButton().focus();
+      submit();
+      request.error({ status: 403, error: { code: 'DEMO_FULL' } });
+      fixture.detectChanges();
+
+      expect(close).not.toHaveBeenCalled();
+      expect(alert().textContent!.trim()).toBe('This demo is full. Create an account to add more.');
+      expect(component.form.getRawValue().title).toBe('T');
+      expect(submitButton().getAttribute('aria-disabled')).not.toBe('true');
+      expect(document.activeElement).toBe(submitButton());
+      expect(cancelButton().disabled).toBe(false);
+
+      fill({ title: 'T2', definition: 'D' });
+      expect(alert().textContent!.trim()).toBe('');
+    });
+
+    it('другая ошибка 403 — обычный текст', () => {
+      create();
+      fill({ title: 'T', definition: 'D' });
+      submit();
+      request.error({ status: 403, error: { code: 'OTHER' } });
+      fixture.detectChanges();
+      expect(alert().textContent!.trim()).toBe('Failed to add card. Please try again.');
+    });
+
     it('изменение поля очищает ошибку; новая отправка тоже', () => {
       create();
       fill({ title: 'T', definition: 'D' });

@@ -19,6 +19,7 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
+import { DEMO_FULL_TEXT, isDemoFull } from '../../services/demo';
 import { Card, CardsService, DraftCard } from '../../services/cards';
 import { CategoryItem, CategoryService } from '../../services/category';
 import {
@@ -106,6 +107,9 @@ function cardsForModel(cards: Card[]): { title: string; definition?: string }[] 
 function classifyFailure(failure: HttpFailure | null): TurnError {
   if (failure?.status === 429 && failure.code === 'ASSISTANT_DAILY_LIMIT') {
     return { kind: 'limit', retryAfterSec: failure.retryAfterSec };
+  }
+  if (failure?.status === 429 && failure.code === 'ASSISTANT_DEMO_LIMIT') {
+    return { kind: 'demoLimit' };
   }
   if (failure?.status === 503 && failure.code === 'ASSISTANT_UNAVAILABLE') {
     return { kind: 'unavailable' };
@@ -634,6 +638,7 @@ export class AssistantStore {
   private onSaveFailed(draft: AssistantDraft, error: unknown): void {
     // 404: категорию успели удалить, повтор бесполезен.
     const gone = (error as { status?: number } | null)?.status === 404;
+    draft.saveMessage.set(isDemoFull(error) ? DEMO_FULL_TEXT : null);
     draft.state.set(gone ? 'gone' : 'saveFailed');
     this.emitSaveFinished(draft, gone ? 'gone' : 'failed');
   }

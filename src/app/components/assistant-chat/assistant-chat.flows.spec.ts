@@ -65,6 +65,30 @@ describe('AssistantChat: сбои и предел', () => {
     expect(h.text(alerts()[0])).toBe('Daily message limit reached. Try again tomorrow.');
   });
 
+  it('лимит демо: свой текст без срока, без «Retry», поле рабочее, в предел не входит', async () => {
+    h.server.respond({ status: 429, body: { code: 'ASSISTANT_DEMO_LIMIT' } });
+    h.submit('q');
+    await h.waitFor(() => alerts().length === 1, 'demo limit alert');
+    expect(h.text(alerts()[0])).toBe(
+      'The assistant has reached its demo limit. Create an account to keep chatting.',
+    );
+    expect(h.text(alerts()[0])).not.toContain('Try again');
+    expect(retryButtons().length).toBe(0);
+    expect(h.qa('ol button').length).toBe(0);
+    expect(h.field.disabled).toBe(false);
+    expect(h.store.remaining()).toBe(30);
+  });
+
+  it('лимит демо: новое сообщение повторяет ту же ошибку', async () => {
+    h.server.respond({ status: 429, body: { code: 'ASSISTANT_DEMO_LIMIT' } });
+    h.submit('first');
+    await h.waitFor(() => alerts().length === 1, 'first alert');
+    h.server.respond({ status: 429, body: { code: 'ASSISTANT_DEMO_LIMIT' } });
+    h.submit('second');
+    await h.waitFor(() => alerts().length === 2, 'second alert');
+    expect(h.text(alerts()[1])).toBe(h.text(alerts()[0]));
+  });
+
   it('недоступность: свой текст, без «Retry»', async () => {
     h.server.respond({ status: 503, body: { code: 'ASSISTANT_UNAVAILABLE' } });
     h.submit('q');
@@ -402,6 +426,41 @@ describe('AssistantChat: фокус и итоги черновика', () => {
     await h.waitFor(() => !h.button('Show all 10 cards'), 'button gone');
     expect(h.qa('button').some((b) => h.text(b).startsWith('Show'))).toBe(false);
     expect(rows().length).toBe(10);
+  });
+
+  it('DEMO_FULL при сохранении: свой текст в блоке ошибки, черновик цел, «Retry» остаётся', async () => {
+    await showDraft(apples);
+    const primary = create();
+    primary.click();
+    await h.render();
+    h.http
+      .expectOne('/api/categories/with-cards')
+      .flush({ code: 'DEMO_FULL' }, { status: 403, statusText: 'x' });
+    await h.waitFor(() => h.text(primary) === 'Retry', 'Retry label');
+    const alert = h.q('app-assistant-draft-card [role="alert"]')!;
+    expect(h.text(alert)).toContain('This demo is full. Create an account to add more.');
+    expect(h.text(alert)).not.toContain("Couldn't create the cards");
+    expect(rows().length).toBe(2);
+    expect(removes()[0].getAttribute('aria-disabled')).toBeNull();
+    expect(h.button('Cancel')!.getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('после DEMO_FULL другая ошибка снова показывает обычный текст', async () => {
+    await showDraft(apples);
+    const primary = create();
+    primary.click();
+    await h.render();
+    h.http
+      .expectOne('/api/categories/with-cards')
+      .flush({ code: 'DEMO_FULL' }, { status: 403, statusText: 'x' });
+    await h.waitFor(() => h.text(primary) === 'Retry', 'Retry label');
+    primary.click();
+    await h.render();
+    h.http.expectOne('/api/categories/with-cards').flush({}, { status: 500, statusText: 'x' });
+    await h.waitFor(
+      () => h.text(h.q('app-assistant-draft-card [role="alert"]')!).includes("Couldn't create"),
+      'default text',
+    );
   });
 
   it('ошибка сохранения: черновик остаётся, Create → Retry (тот же элемент и фокус), повтор проходит', async () => {

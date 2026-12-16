@@ -16,6 +16,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { EMPTY, Observable, Subject, catchError, exhaustMap, map } from 'rxjs';
+import { DEMO_FULL_TEXT, isDemoFull } from '../../services/demo';
 import { focusFirstInvalid } from '../../services/form-focus';
 
 // Лимит и проверка «не только пробелы» — как на сервере (createCategoryValidator:
@@ -94,8 +95,8 @@ export class AddCategoryDialog {
         exhaustMap((name) =>
           this.data.save(name).pipe(
             map(() => name),
-            catchError(() => {
-              this.onSaveFailed();
+            catchError((err) => {
+              this.onSaveFailed(err);
               return EMPTY;
             }),
           ),
@@ -125,12 +126,14 @@ export class AddCategoryDialog {
     this.submit$.next(name);
   }
 
-  private onSaveFailed(): void {
+  private onSaveFailed(err: unknown): void {
     if (this.destroyed) return;
     this.isSaving.set(false);
     this.dialogRef.disableClose = false;
     this.saveError.set(
-      `Failed to ${this.isEditMode ? 'update' : 'add'} category. Please try again.`,
+      isDemoFull(err)
+        ? DEMO_FULL_TEXT
+        : `Failed to ${this.isEditMode ? 'update' : 'add'} category. Please try again.`,
     );
   }
 }

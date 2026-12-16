@@ -109,29 +109,56 @@
         #avatarButton
         type="button"
         [matMenuTriggerFor]="userMenu"
+        (menuOpened)="onMenuOpened()"
         class="w-9 h-9 rounded-full bg-primary-500 flex items-center justify-center text-white text-sm font-semibold cursor-pointer border-0"
         [attr.aria-label]="accountLabel()"
       >
         {{ initial() }}
       </button>
       <mat-menu #userMenu="matMenu" (closed)="onMenuClosed()">
-        @if (user(); as u) {
-          <!-- Внутри role="menu" допустимы только пункты меню: блок остаётся видимым,
-               но скрыт от AT; имя и email скринридер получает из aria-label аватара. -->
+        @if (isDemo()) {
+          <!-- Блок скрыт от AT, как у обычного аккаунта: внутри role="menu" допустимы только пункты.
+               Скринридер получает его через aria-describedby первого пункта (заголовок и срок). -->
           <div aria-hidden="true" class="px-4 py-2 border-b border-gray-200">
-            <div class="text-sm font-semibold text-text-primary">{{ fullName() }}</div>
-            <!-- text-muted на фоне панели меню даёт 4.15:1, нужно не меньше 4.5:1 -->
-            <div class="text-xs text-[var(--mat-sys-on-surface-variant)]">{{ u.email }}</div>
+            <div id="demo-menu-title" class="text-sm font-semibold text-text-primary">
+              Demo account
+            </div>
+            <div id="demo-menu-left" class="text-xs text-[var(--mat-sys-on-surface-variant)]">
+              {{ demoLeft() }}
+            </div>
           </div>
+          <button
+            mat-menu-item
+            aria-describedby="demo-menu-title demo-menu-left"
+            (click)="onLogout('/auth/register/email')"
+            [disabled]="isLoggingOut()"
+          >
+            <mat-icon>person_add</mat-icon>
+            <span>Create account</span>
+          </button>
+          <button mat-menu-item (click)="onLogout()" [disabled]="isLoggingOut()">
+            <mat-icon>logout</mat-icon>
+            <span>Leave demo</span>
+          </button>
+        } @else {
+          @if (user(); as u) {
+            <!-- Внутри role="menu" допустимы только пункты меню: блок остаётся видимым,
+                 но скрыт от AT; имя и email скринридер получает из aria-label аватара. -->
+            <div aria-hidden="true" class="px-4 py-2 border-b border-gray-200">
+              <div class="text-sm font-semibold text-text-primary">{{ fullName() }}</div>
+              <!-- text-muted на фоне панели меню даёт 4.15:1, нужно не меньше 4.5:1 -->
+              <div class="text-xs text-[var(--mat-sys-on-surface-variant)]">{{ u.email }}</div>
+            </div>
+          }
+          <button mat-menu-item (click)="onChangePassword()">
+            <mat-icon>lock</mat-icon>
+            <span>Change password</span>
+          </button>
+          <button mat-menu-item (click)="onLogout()" [disabled]="isLoggingOut()">
+            <mat-icon>logout</mat-icon>
+            <span>Sign out</span>
+          </button>
         }
-        <button mat-menu-item (click)="onChangePassword()">
-          <mat-icon>lock</mat-icon>
-          <span>Change password</span>
-        </button>
-        <button mat-menu-item (click)="onLogout()" [disabled]="isLoggingOut()">
-          <mat-icon>logout</mat-icon>
-          <span>Sign out</span>
-        </button>
       </mat-menu>
     }
   </div>

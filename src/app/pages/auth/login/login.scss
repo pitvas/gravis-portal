@@ -2,3 +2,24 @@
   display: block;
   width: 100%;
 }
+
+// Спиннер в кнопке «Try the demo»: появляется через 200 мс (задержка уже в логике), плавно за 150 мс.
+.demo-spinner {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 8px;
+  animation: demo-spinner-in 150ms ease-out;
+}
+
+@keyframes demo-spinner-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  // Сам спиннер остаётся (индикатор загрузки, не декор); короче только появление.
+  .demo-spinner {
+    animation-duration: 1ms;
+  }
+}

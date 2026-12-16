@@ -57,4 +57,37 @@ describe('handleRefreshFailure', () => {
     expect(clear).toHaveBeenCalledTimes(2);
     expect(auth.sessionExpired()).toBe(false);
   });
+
+  describe('демо', () => {
+    const DEMO = {
+      id: 'd1',
+      email: 'd@demo.invalid',
+      firstName: 'Demo',
+      lastName: 'User',
+      demoExpiresAt: '2026-12-17T10:00:00.000Z',
+    };
+
+    it('401, а профиль был демо: ставит demoEnded (до очистки сессии)', () => {
+      auth.setAccessToken('t', DEMO);
+      handleRefreshFailure(auth, TestBed.inject(Router), { status: 401 });
+      expect(auth.demoEnded()).toBe(true);
+      expect(auth.sessionExpired()).toBe(true);
+      expect(auth.currentUser()).toBeNull();
+      expect(navigate).toHaveBeenCalledWith(['/auth/login']);
+    });
+
+    it('401 у обычного аккаунта: demoEnded нет', () => {
+      auth.setAccessToken('t', { id: 'u', email: 'a@b.co', firstName: 'A', lastName: 'B' });
+      handleRefreshFailure(auth, TestBed.inject(Router), { status: 401 });
+      expect(auth.demoEnded()).toBe(false);
+      expect(auth.sessionExpired()).toBe(true);
+    });
+
+    it('сетевой сбой при демо — не конец демо', () => {
+      auth.setAccessToken('t', DEMO);
+      handleRefreshFailure(auth, TestBed.inject(Router), new Error('offline'));
+      expect(auth.demoEnded()).toBe(false);
+      expect(auth.sessionExpired()).toBe(false);
+    });
+  });
 });

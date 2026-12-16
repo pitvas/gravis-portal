@@ -59,9 +59,44 @@
       color="primary"
       type="submit"
       disabledInteractive
-      [disabled]="form.invalid || isSubmitting()"
+      [disabled]="form.invalid || busy()"
     >
       Log in
     </button>
   </form>
+
+  <!-- Второй путь вперёд, не относящийся к форме (п. 10.24): вне <form>, type="button", чтобы Enter
+       в полях и ошибки полей к нему не имели отношения. -->
+  <div class="mt-5 mb-4 flex items-center gap-3">
+    <span aria-hidden="true" class="flex-1 border-t border-gray-200"></span>
+    <span class="text-sm text-text-secondary">or</span>
+    <span aria-hidden="true" class="flex-1 border-t border-gray-200"></span>
+  </div>
+  <button
+    mat-stroked-button
+    class="w-full"
+    type="button"
+    disabledInteractive
+    [disabled]="busy()"
+    [attr.aria-describedby]="demoError() ? null : 'demo-note'"
+    (click)="onDemo()"
+  >
+    @if (demoSpinner()) {
+      <mat-progress-spinner
+        class="demo-spinner"
+        mode="indeterminate"
+        [diameter]="18"
+        aria-hidden="true"
+      />
+    }
+    Try the demo
+  </button>
+  <!-- Один слот на две надписи: подпись или ошибка. Слот держит две строки, карточка не прыгает. -->
+  <div #demoSlot class="mt-2 min-h-10">
+    <p role="alert" class="m-0 text-sm text-error-700">{{ demoError() }}</p>
+    @if (!demoError()) {
+      <p id="demo-note" class="m-0 text-sm text-text-secondary">{{ demoNote }}</p>
+    }
+  </div>
+  <p role="status" class="sr-only">{{ demoStarting() ? 'Creating your demo…' : '' }}</p>
 </app-auth-card>

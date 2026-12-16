@@ -143,7 +143,9 @@
         @if (draft().state() === 'saveFailed') {
           <p role="alert" class="m-0 flex items-start gap-2 text-sm text-error-700">
             <mat-icon aria-hidden="true" class="shrink-0 !text-error-700">error</mat-icon>
-            <span class="min-w-0">Couldn't create the cards. Nothing was saved.</span>
+            <span class="min-w-0">{{
+              draft().saveMessage() ?? "Couldn't create the cards. Nothing was saved."
+            }}</span>
           </p>
         }
 

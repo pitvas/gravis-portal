@@ -41,6 +41,8 @@ export interface AuthUser {
   email: string;
   firstName: string;
   lastName: string;
+  // Есть только у демо-аккаунта (ISO 8601): по нему портал и узнаёт демо.
+  demoExpiresAt?: string;
 }
 
 export interface AuthResponse {
@@ -63,6 +65,9 @@ export class AuthService {
   // раз (интерцептор грузится сразу, а snackbar лежит в ленивом чанке, поэтому он только
   // поднимает флаг). При старте приложения и при сетевом сбое флаг не ставится.
   sessionExpired = signal(false);
+  // Оборванная сессия принадлежала демо: страница логина скажет, что демо закончилось
+  // (вместо «сессия истекла»). Ставится вместе с sessionExpired.
+  demoEnded = signal(false);
 
   // Access-токен хранится в памяти (не localStorage) — JS других вкладок
   // его не читает. При перезагрузке восстанавливается через /refresh (cookie).
@@ -72,6 +77,8 @@ export class AuthService {
   currentUser = signal<AuthUser | null>(readUser());
 
   isAuthenticated = computed(() => this.token() !== null);
+
+  isDemo = computed(() => !!this.currentUser()?.demoExpiresAt);
 
   // Тихий refresh при старте — восстанавливает access-токен из httpOnly-cookie.
   // Observable завершается при любом исходе (ошибка гасится): provideAppInitializer
@@ -84,7 +91,14 @@ export class AuthService {
       localStorage.removeItem(LEGACY_TOKEN_KEY);
       return this.refresh().pipe(
         map(() => undefined),
-        catchError(() => {
+        catchError((err) => {
+          // Демо, у которого вышел срок, при старте выглядит так же, как отсутствие cookie, но
+          // человеку нужно объяснение. Профиль (кэш или память) читаем до очистки; сетевой
+          // сбой и таймаут — не конец демо.
+          if (this.isDemo() && (err as { status?: number } | null)?.status === 401) {
+            this.sessionExpired.set(true);
+            this.demoEnded.set(true);
+          }
           // Нет валидной cookie — пользователь не авторизован, это нормально.
           this.token.set(null);
           this.currentUser.set(null);
@@ -140,6 +154,13 @@ export class AuthService {
   login(email: string, password: string): Observable<AuthResponse> {
     return this.http
       .post<AuthResponse>(`${API_URL}/login`, { email, password })
+      .pipe(tap((res) => this.persistSession(res)));
+  }
+
+  // Демо без регистрации: сервер создаёт временный аккаунт, ответ как у входа (+ demoExpiresAt).
+  startDemo(): Observable<AuthResponse> {
+    return this.http
+      .post<AuthResponse>(`${API_URL}/demo`, {})
       .pipe(tap((res) => this.persistSession(res)));
   }
 
