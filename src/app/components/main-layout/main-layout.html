@@ -1,22 +1,50 @@
 <div class="flex h-screen bg-bg-main">
-  <app-sidebar [open]="sidebarOpen()" [panelId]="sidebarId" (closed)="closeSidebar()" />
+  <!-- Панель помощника поверх (< 1024): модальная, остальное inert. Тот же приём у drawer ниже. -->
+  <app-sidebar
+    [open]="sidebarOpen()"
+    [panelId]="sidebarId"
+    [attr.inert]="assistantOverlay() ? '' : null"
+    (closed)="closeSidebar()"
+  />
 
   <!-- Пока drawer открыт, фон inert: скринридер его не читает, Tab не доходит -->
-  <div class="flex flex-col flex-1 overflow-hidden" [attr.inert]="sidebarOpen() ? '' : null">
+  <div
+    class="flex flex-col flex-1 min-w-0 overflow-hidden"
+    [attr.inert]="sidebarOpen() ? '' : null"
+  >
     <app-header
+      [attr.inert]="assistantOverlay() ? '' : null"
       [showMenuButton]="true"
       [showDesktopBrand]="false"
       [showSearch]="true"
-      [showNotifications]="true"
+      [showAssistant]="true"
       [showUserMenu]="true"
       [menuExpanded]="sidebarOpen()"
       [menuControls]="sidebarId"
+      [assistantOpen]="assistant.open()"
+      [assistantUnread]="assistant.unread()"
+      [assistantControls]="assistantId"
       (menuToggle)="toggleSidebar()"
+      (assistantToggle)="toggleAssistant()"
       (changePasswordRequested)="openChangePassword($event)"
     />
 
-    <main tabindex="-1" class="flex-1 overflow-y-auto p-4 md:p-6">
-      <router-outlet />
-    </main>
+    <!-- Ряд main | панель под шапкой: на >= 1024 панель сдвигает контент, ниже лежит поверх (fixed).
+         main — контейнер для container queries: сетка карточек и Pager считают колонки по его ширине -->
+    <div class="flex flex-1 min-h-0">
+      <main
+        tabindex="-1"
+        class="@container flex-1 min-w-0 overflow-y-auto p-4 md:p-6"
+        [attr.inert]="assistantOverlay() ? '' : null"
+      >
+        <router-outlet />
+      </main>
+
+      <app-assistant-panel [overlay]="!panelShifts()" (closed)="closeAssistant()" />
+    </div>
   </div>
+
+  <!-- Постоянный live-регион помощника: вне скрытой панели и вне inert-областей, иначе при закрытой
+       панели или в режиме «поверх» его не услышат. Куски потока сюда не попадают. -->
+  <div role="status" aria-live="polite" class="sr-only">{{ assistant.announcement() }}</div>
 </div>

@@ -1,0 +1,59 @@
+/* Кнопки Material внутри панели фиолетовые, как на auth-карточках: один акцентный цвет. */
+:host {
+  --mat-sys-primary: var(--color-primary-500, #7c3aed);
+
+  /* aria-disabled-кнопки (Send в пустом поле, Create без карточек, «Creating…») — как на auth:
+     светло-фиолетовая подложка и primary-700 (7.6:1), а не серая; на наведение не заливаются. */
+  --mat-button-filled-disabled-container-color: var(--color-primary-100, #ede9fe);
+  --mat-button-filled-disabled-label-text-color: var(--color-primary-700, #5b21b6);
+  --mat-button-filled-disabled-state-layer-color: transparent;
+  --mat-button-outlined-disabled-state-layer-color: transparent;
+  /* текстовые кнопки (New chat в шапке, Cancel во время сохранения) тоже не заливаются серым */
+  --mat-button-text-disabled-state-layer-color: transparent;
+  /* Stop — контурная кнопка: подпись text-primary, рамка нейтральная */
+  --mat-button-outlined-label-text-color: var(--color-text-primary, #1f2937);
+  --mat-button-outlined-outline-color: var(--color-text-muted, #6b7280);
+}
+
+/* Visibility нельзя анимировать «как есть» (см. sidebar.scss): при открытии она включается сразу,
+   чтобы focus() из afterNextRender сработал, а при закрытии — после анимации выезда. */
+.panel {
+  transform: translateX(100%);
+  visibility: hidden;
+  transition:
+    transform 200ms,
+    visibility 0s linear 200ms;
+}
+
+.panel-open {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform 200ms;
+}
+
+/* lg+: панель в потоке и сдвигает контент. Без анимации: анимация ширины перестраивала бы сетку
+   карточек на каждом кадре. Закрытая — нулевой ширины и скрыта. */
+@media (min-width: 1024px) {
+  .panel,
+  .panel-open {
+    transform: none;
+    transition: none;
+  }
+
+  .panel {
+    width: 0;
+    border-left-width: 0;
+  }
+
+  .panel-open {
+    width: 400px;
+    border-left-width: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel-open {
+    transition: none;
+  }
+}

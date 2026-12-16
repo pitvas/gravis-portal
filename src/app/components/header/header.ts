@@ -42,11 +42,21 @@ export class Header {
   // выключаем; в AuthLayout сайдбара нет, и это единственный логотип. На мобильном «Gravis» виден всегда.
   readonly showDesktopBrand = input(true);
 
-  // Поиск, уведомления и меню аккаунта бессмысленны до логина —
+  // Поиск, помощник и меню аккаунта бессмысленны до логина —
   // в AuthLayout их не показываем.
   readonly showSearch = input(false);
-  readonly showNotifications = input(false);
+  readonly showAssistant = input(false);
   readonly showUserMenu = input(false);
+
+  // Состояние панели помощника отдаёт MainLayout: Header общий с AuthLayout и сервис панели
+  // не импортирует (ничего тяжёлого на страницы входа).
+  readonly assistantOpen = input(false);
+  readonly assistantUnread = input(false);
+  readonly assistantControls = input<string | null>(null);
+  readonly assistantToggle = output<void>();
+  // Метку нового показываем только при закрытой панели.
+  readonly showUnreadMark = computed(() => this.assistantUnread() && !this.assistantOpen());
+  private readonly assistantButton = viewChild<ElementRef<HTMLButtonElement>>('assistantButton');
 
   readonly appName = APP_NAME;
   readonly user = this.auth.currentUser;
@@ -94,6 +104,11 @@ export class Header {
   // После закрытия drawer фокус возвращается на гамбургер, который его открыл.
   focusMenuButton(): void {
     this.menuButton()?.nativeElement.focus();
+  }
+
+  // После закрытия панели фокус возвращается на кнопку, которая её открывала.
+  focusAssistantButton(): void {
+    this.assistantButton()?.nativeElement.focus();
   }
 
   onChangePassword(): void {

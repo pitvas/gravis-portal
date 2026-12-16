@@ -13,7 +13,7 @@
 
 | Фича | Файл | Статус |
 |---|---|---|
-| Каркас приложения (layout, header, sidebar, дизайн) | [app-shell.md](app-shell.md) | реализовано (уведомления в header — заглушка) |
+| Каркас приложения (layout, header, sidebar, дизайн) | [app-shell.md](app-shell.md) | реализовано |
 | Аутентификация | [auth.md](auth.md) | реализовано (ориентир — ASVS 5.0 L1) |
 | Восстановление пароля | [password-reset.md](password-reset.md) | реализовано |
 | Same-origin прокси и заголовки безопасности | [api-proxy.md](api-proxy.md) | реализовано |
@@ -22,6 +22,7 @@
 | Поиск | [search.md](search.md) | реализовано |
 | Сортировка и страницы списков | [lists.md](lists.md) | реализовано |
 | Режим игры | [play-mode.md](play-mode.md) | реализовано, шире исходной спеки (3 режима) |
+| Помощник (чат-бот) | [assistant.md](assistant.md) | реализовано |
 
 Дизайн-референс: [assets/gravis.png](assets/gravis.png). Дизайн-система (токены, паттерны компонентов): [../design-system.md](../design-system.md); раздел UI новой спеки проектирует `ui-designer` в её рамках.
 

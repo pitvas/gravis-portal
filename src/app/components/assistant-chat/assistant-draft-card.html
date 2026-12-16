@@ -1,0 +1,190 @@
+<div [id]="cardId()">
+  @switch (draft().state()) {
+    @case ('saved') {
+      @if (draft().saved(); as saved) {
+        <!-- Итог забирает фокус у кнопок черновика (его переносит чат): скринридер читает текст блока -->
+        <div
+          [id]="resultId()"
+          tabindex="-1"
+          class="bg-bg-card rounded-xl border border-gray-200 shadow-sm p-3 flex flex-col gap-1 outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary-700"
+        >
+          <p class="m-0 flex items-start gap-2 text-sm text-text-primary">
+            <mat-icon aria-hidden="true" class="shrink-0 !text-success-700">check_circle</mat-icon>
+            <span class="min-w-0 break-words [overflow-wrap:anywhere]">{{
+              savedLine(saved.count, saved.categoryName)
+            }}</span>
+          </p>
+          @if (saved.categoryId !== store.openCategoryId()) {
+            <a
+              [routerLink]="['/category', saved.categoryId, 'cards']"
+              [attr.aria-label]="'Open category ' + saved.categoryName"
+              (click)="openCategory()"
+              class="self-start ml-8 text-sm font-medium text-primary-500 underline"
+              >Open category</a
+            >
+          }
+        </div>
+      }
+    }
+    @case ('cancelled') {
+      <p
+        [id]="resultId()"
+        tabindex="-1"
+        class="m-0 bg-bg-card rounded-xl border border-gray-200 shadow-sm p-3 text-sm text-text-secondary outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary-700"
+      >
+        Draft cancelled
+      </p>
+    }
+    @case ('replaced') {
+      <p
+        [id]="resultId()"
+        tabindex="-1"
+        class="m-0 bg-bg-card rounded-xl border border-gray-200 shadow-sm p-3 text-sm text-text-secondary outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary-700"
+      >
+        Replaced by a newer draft
+      </p>
+    }
+    @case ('gone') {
+      <p
+        [id]="resultId()"
+        tabindex="-1"
+        class="m-0 bg-bg-card rounded-xl border border-gray-200 shadow-sm p-3 flex items-start gap-2 text-sm text-error-700 outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary-700"
+      >
+        <mat-icon aria-hidden="true" class="shrink-0 !text-error-700">error</mat-icon>
+        <span class="min-w-0 break-words [overflow-wrap:anywhere]"
+          >This category no longer exists. Ask for a new draft.</span
+        >
+      </p>
+    }
+    @default {
+      <div
+        role="group"
+        [attr.aria-labelledby]="titleId()"
+        class="bg-bg-card rounded-xl border border-gray-200 shadow-sm p-3 flex flex-col gap-2 min-w-0"
+      >
+        <h3
+          #heading
+          [id]="titleId()"
+          tabindex="-1"
+          class="m-0 text-sm font-semibold text-text-primary outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary-700 break-words [overflow-wrap:anywhere]"
+        >
+          {{ title() }}
+        </h3>
+
+        @if (draft().empty()) {
+          <p class="m-0 text-sm text-text-secondary">All cards removed. Ask for a new draft.</p>
+        } @else {
+          <ul [id]="listId()" role="list" class="list-none m-0 p-0">
+            @for (row of visibleRows(); track row.key) {
+              <li class="flex items-start gap-2 border-t border-gray-100 py-2">
+                <div class="min-w-0 flex-1">
+                  <p
+                    class="m-0 text-sm font-semibold text-text-primary break-words [overflow-wrap:anywhere]"
+                  >
+                    {{ row.title }}
+                  </p>
+                  <p
+                    class="m-0 text-sm text-text-secondary break-words [overflow-wrap:anywhere] whitespace-pre-line"
+                  >
+                    {{ row.definition }}
+                  </p>
+                  @if (row.notes) {
+                    <p
+                      class="m-0 mt-1 text-xs text-text-secondary break-words [overflow-wrap:anywhere] whitespace-pre-line"
+                    >
+                      Notes: {{ row.notes }}
+                    </p>
+                  }
+                </div>
+                <!-- Во время сохранения кнопка aria-disabled, а не disabled: остаётся в Tab -->
+                <button
+                  #removeButton
+                  type="button"
+                  [attr.aria-label]="'Remove card ' + row.title"
+                  [attr.aria-disabled]="draft().editable() ? null : 'true'"
+                  (click)="remove(row)"
+                  class="shrink-0 w-9 h-9 rounded-lg flex items-center justify-center text-text-muted border-0 bg-transparent cursor-pointer hover:text-text-primary hover:bg-gray-100"
+                  [class.opacity-50]="!draft().editable()"
+                >
+                  <svg
+                    aria-hidden="true"
+                    class="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M6 18L18 6M6 6l12 12"
+                    />
+                  </svg>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (collapsible()) {
+          <div>
+            <button
+              type="button"
+              mat-button
+              [attr.aria-expanded]="expanded()"
+              [attr.aria-controls]="listId()"
+              (click)="toggle()"
+            >
+              {{ expanded() ? 'Show fewer' : 'Show all ' + rows().length + ' cards' }}
+            </button>
+          </div>
+        }
+
+        @if (draft().state() === 'saveFailed') {
+          <p role="alert" class="m-0 flex items-start gap-2 text-sm text-error-700">
+            <mat-icon aria-hidden="true" class="shrink-0 !text-error-700">error</mat-icon>
+            <span class="min-w-0">Couldn't create the cards. Nothing was saved.</span>
+          </p>
+        }
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            mat-button
+            disabledInteractive
+            [disabled]="!draft().editable()"
+            (click)="cancel()"
+          >
+            Cancel
+          </button>
+          <!-- Create → Creating… → Retry: один и тот же элемент, фокус не теряется. Видимое «Creating…»
+               скрыто от AT, имя остаётся «Create N cards» -->
+          <button
+            type="button"
+            mat-flat-button
+            color="primary"
+            disabledInteractive
+            [disabled]="!draft().canSave()"
+            [attr.aria-label]="primaryLabel()"
+            (click)="save()"
+          >
+            @switch (draft().state()) {
+              @case ('saving') {
+                <span class="inline-flex items-center gap-2" aria-hidden="true">
+                  <mat-spinner [diameter]="16" />
+                  <span>Creating…</span>
+                </span>
+              }
+              @case ('saveFailed') {
+                Retry
+              }
+              @default {
+                Create
+              }
+            }
+          </button>
+        </div>
+      </div>
+    }
+  }
+</div>

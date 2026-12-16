@@ -35,6 +35,15 @@ describe('Cards (страница)', () => {
     expect(children.indexOf('H2')).toBeLessThan(children.indexOf('BUTTON'));
   });
 
+  it('колонки сетки считаются по ширине main (@container): 2 от 30rem, 3 от 46rem, не по окну', async () => {
+    await h.load(ids(3));
+    const grid = h.q('ul[role="list"]')!;
+    expect(grid.classList).toContain('grid-cols-1');
+    expect(grid.classList).toContain('@min-[30rem]:grid-cols-2');
+    expect(grid.classList).toContain('@min-[46rem]:grid-cols-3');
+    expect(grid.className).not.toMatch(/(^|\s)(md|lg):grid-cols/);
+  });
+
   it('длинный текст переносится: break-words у title/definition, min-w-0 у li', async () => {
     await h.load(ids(1));
     expect(h.q('li')!.className).toContain('min-w-0');

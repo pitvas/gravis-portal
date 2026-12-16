@@ -1,0 +1,108 @@
+<div class="flex flex-col gap-3 min-w-0">
+  <div class="flex justify-end">
+    <p
+      class="m-0 max-w-[85%] border border-transparent bg-primary-500 text-white rounded-xl px-3 py-2 text-sm whitespace-pre-line break-words [overflow-wrap:anywhere]"
+    >
+      <span class="sr-only">You: </span>{{ turn().text }}
+    </p>
+  </div>
+
+  <div class="flex flex-col gap-3 min-w-0" [attr.aria-busy]="turn().inFlight()">
+    @for (part of turn().parts(); track part.key) {
+      @if (part.kind === 'text') {
+        <div
+          class="bg-bg-card rounded-xl border border-gray-200 shadow-sm px-3 py-2 flex flex-col gap-2 text-sm text-text-primary break-words [overflow-wrap:anywhere]"
+        >
+          <span class="sr-only">Assistant: </span>
+          @for (block of blocks(part.text); track $index) {
+            @if (block.kind === 'paragraph') {
+              <p class="m-0 whitespace-pre-line">{{ block.text }}</p>
+            } @else {
+              <ol class="m-0 pl-6 list-decimal" [attr.start]="block.start">
+                @for (item of block.items; track $index) {
+                  <li>{{ item }}</li>
+                }
+              </ol>
+            }
+          }
+        </div>
+      } @else {
+        <app-assistant-draft-card [draft]="part.draft" />
+      }
+    }
+
+    @switch (turn().state()) {
+      @case ('thinking') {
+        <div
+          class="bg-bg-card rounded-xl border border-gray-200 shadow-sm px-3 py-2 flex items-center gap-2 text-sm text-text-secondary"
+        >
+          <mat-spinner [diameter]="16" aria-hidden="true" />
+          <span><span class="sr-only">Assistant: </span>Thinking…</span>
+        </div>
+      }
+      @case ('preparingDraft') {
+        <div
+          class="bg-bg-card rounded-xl border border-gray-200 shadow-sm p-3 flex flex-col gap-1 text-sm text-text-primary"
+        >
+          <p class="m-0 flex items-center gap-2">
+            <mat-spinner [diameter]="16" aria-hidden="true" />
+            <span>Preparing your cards…</span>
+          </p>
+          <p class="m-0 text-xs text-text-secondary">This can take up to 10 seconds.</p>
+        </div>
+      }
+      @case ('stopped') {
+        <p class="m-0 text-xs text-text-secondary">Stopped</p>
+      }
+      @case ('error') {
+        @switch (turn().error()?.kind) {
+          @case ('reply') {
+            <div
+              role="alert"
+              class="bg-bg-card rounded-xl border border-gray-200 shadow-sm p-3 flex flex-col gap-2"
+            >
+              <p class="m-0 flex items-start gap-2 text-sm text-error-700">
+                <mat-icon aria-hidden="true" class="shrink-0 !text-error-700">error</mat-icon>
+                <span class="min-w-0">Couldn't get a reply.</span>
+              </p>
+              @if (canRetry()) {
+                <div>
+                  <button
+                    type="button"
+                    mat-button
+                    aria-label="Retry last message"
+                    (click)="retry()"
+                  >
+                    Retry
+                  </button>
+                </div>
+              }
+            </div>
+          }
+          @case ('limit') {
+            <div
+              role="alert"
+              class="bg-bg-card rounded-xl border border-gray-200 shadow-sm p-3 flex items-start gap-2 text-sm text-error-700"
+            >
+              <mat-icon aria-hidden="true" class="shrink-0 !text-error-700">error</mat-icon>
+              <span class="min-w-0">Daily message limit reached. {{ limitText() }}</span>
+            </div>
+          }
+          @case ('unavailable') {
+            <div
+              role="alert"
+              class="bg-bg-card rounded-xl border border-gray-200 shadow-sm p-3 flex items-start gap-2 text-sm text-error-700"
+            >
+              <mat-icon aria-hidden="true" class="shrink-0 !text-error-700">error</mat-icon>
+              <span class="min-w-0"
+                >The assistant is unavailable right now. Try again later. The rest of Gravis works
+                as usual.</span
+              >
+            </div>
+          }
+          <!-- tooLong: причину объясняет блок предела над полем ввода, в стенограмме ошибки нет -->
+        }
+      }
+    }
+  </div>
+</div>

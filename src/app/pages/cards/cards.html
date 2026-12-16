@@ -112,7 +112,10 @@
   } @else if (state.status() === 'loaded') {
     <!-- role="list": Safari/VoiceOver перестаёт считать список списком, если у него
          сброшен list-style (Tailwind preflight). -->
-    <ul role="list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 list-none p-0 m-0">
+    <ul
+      role="list"
+      class="grid grid-cols-1 @min-[30rem]:grid-cols-2 @min-[46rem]:grid-cols-3 gap-4 list-none p-0 m-0"
+    >
       @for (item of state.items(); track item.id) {
         <li
           class="min-w-0 bg-bg-card rounded-xl shadow-sm border border-gray-200 p-5 flex flex-col relative"

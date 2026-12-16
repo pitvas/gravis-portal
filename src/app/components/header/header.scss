@@ -1,0 +1,8 @@
+/* В forced-colors фон и ring (box-shadow) отбрасываются: точку рисуем системными цветами. */
+@media (forced-colors: active) {
+  .unread-mark {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    border: 2px solid Canvas;
+  }
+}

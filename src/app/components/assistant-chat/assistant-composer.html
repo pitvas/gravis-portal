@@ -1,0 +1,91 @@
+@if (showLimit()) {
+  <div
+    class="shrink-0 border-t border-gray-200 bg-bg-card p-3 sm:p-4 [@media(max-height:480px)]:p-2 flex flex-col gap-3"
+  >
+    <p id="assistant-limit-text" class="m-0 text-sm text-text-primary">
+      This chat has reached its message limit. Start a new chat to continue.
+    </p>
+    <!-- Блок без role="alert": причину читает скринридер при фокусе на кнопке (aria-describedby) -->
+    <div class="flex justify-end">
+      <button
+        #limitButton
+        type="button"
+        mat-flat-button
+        color="primary"
+        aria-describedby="assistant-limit-text"
+        (click)="newChatRequested.emit()"
+      >
+        New chat
+      </button>
+    </div>
+    <p class="m-0 text-xs text-text-secondary">
+      Messages and related cards are sent to Anthropic's Claude. It can make mistakes.
+    </p>
+  </div>
+} @else {
+  <div
+    class="shrink-0 border-t border-gray-200 bg-bg-card p-3 sm:p-4 [@media(max-height:480px)]:p-2 flex flex-col gap-2"
+  >
+    <div class="flex items-end gap-2">
+      <div class="min-w-0 flex-1">
+        <label for="assistant-message-field" class="sr-only">Message</label>
+        <!-- Рамка, отступы и кольцо фокуса — на обёртке: autosize CDK меряет textarea без них (иначе
+             min-height и padding попадают в клон и поле растёт до девяти строк, а первая строка
+             обрезается). Нажатие на отступ обёртки переводит фокус в поле. -->
+        <div
+          class="assistant-field flex min-h-11 cursor-text rounded-lg border border-text-muted bg-bg-card px-3 py-2.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-700"
+          (pointerdown)="onFieldBoxPointerDown($event)"
+        >
+          <textarea
+            #field
+            id="assistant-message-field"
+            name="message"
+            rows="1"
+            cdkTextareaAutosize
+            [cdkAutosizeMinRows]="1"
+            [cdkAutosizeMaxRows]="5"
+            [attr.maxlength]="max"
+            [value]="text()"
+            [attr.aria-describedby]="showCounter() ? 'assistant-counter' : null"
+            enterkeyhint="send"
+            autocapitalize="sentences"
+            autocomplete="off"
+            spellcheck="true"
+            placeholder="Ask a question or request cards"
+            (input)="onInput($event)"
+            (paste)="onPaste($event)"
+            (keydown.enter)="onEnter($event)"
+            class="block w-full min-w-0 resize-none border-0 bg-transparent p-0 text-base leading-6 text-text-primary placeholder:text-text-muted outline-none"
+          ></textarea>
+        </div>
+      </div>
+      <!-- Send и Stop — один элемент с меняющимся видом: фокус не теряется при нажатии Stop -->
+      <button
+        type="button"
+        class="shrink-0"
+        [matButton]="store.busy() ? 'outlined' : 'filled'"
+        disabledInteractive
+        [disabled]="!store.busy() && !canSend()"
+        (click)="onAction()"
+      >
+        {{ store.busy() ? 'Stop' : 'Send' }}
+      </button>
+    </div>
+
+    @if (showCounter() || leftText()) {
+      <div class="flex items-center justify-between gap-2 text-xs text-text-secondary">
+        <span>{{ leftText() }}</span>
+        @if (showCounter()) {
+          <span id="assistant-counter" class="tabular-nums">
+            <span aria-hidden="true">{{ length() }}/{{ max }}</span>
+            <span class="sr-only">{{ length() }} of {{ max }} characters</span>
+          </span>
+        }
+      </div>
+    }
+
+    <p class="m-0 text-xs text-text-secondary">
+      Messages and related cards are sent to Anthropic's Claude. It can make mistakes.
+    </p>
+  </div>
+}
