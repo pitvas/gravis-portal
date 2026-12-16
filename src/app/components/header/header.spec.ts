@@ -2,6 +2,8 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
+import { MatMenuTrigger } from '@angular/material/menu';
 import { stubWebStorage } from '../../testing/memory-storage';
 import { AuthService } from '../../services/auth';
 import { SearchService } from '../../services/search';
@@ -339,5 +341,214 @@ describe('Header (доступность)', () => {
     create(null);
     expect(el().querySelector('input')).toBeNull();
     expect(el().querySelector('button[aria-haspopup="menu"]')).toBeNull();
+  });
+
+  describe('демо-аккаунт', () => {
+    const NOW = Date.parse('2026-12-16T10:00:00Z');
+    const demoUser = (leftMs: number) => ({
+      id: 'd1',
+      email: 'demo-1@demo.invalid',
+      firstName: 'Demo',
+      lastName: 'User',
+      demoExpiresAt: new Date(NOW + leftMs).toISOString(),
+    });
+    const H = 3_600_000;
+    const M = 60_000;
+    let http: HttpTestingController;
+    let hrefs: string[];
+
+    function setup(leftMs = 23 * H + 59 * M): AuthService {
+      stubWebStorage();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+      hrefs = [];
+      vi.stubGlobal('location', {
+        set href(v: string) {
+          hrefs.push(v);
+        },
+      });
+      TestBed.configureTestingModule({
+        providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
+      });
+      const auth = TestBed.inject(AuthService);
+      auth.setAccessToken('tok', demoUser(leftMs));
+      http = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(Header);
+      fixture.componentRef.setInput('showUserMenu', true);
+      fixture.detectChanges();
+      return auth;
+    }
+
+    afterEach(() => {
+      http?.verify();
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    const avatar = () => el().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+    const openMenu = () => {
+      avatar().click();
+      fixture.detectChanges();
+    };
+    const closeMenu = async () => {
+      fixture.debugElement
+        .query(By.directive(MatMenuTrigger))
+        .injector.get(MatMenuTrigger)
+        .closeMenu();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    const items = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+    const item = (text: string) => items().find((i) => i.textContent!.includes(text))!;
+    const block = () => document.querySelector('[role="menu"] [aria-hidden="true"]') as HTMLElement;
+
+    it('на аватаре буква «D», имя по aria-label — «Demo account» (без email и срока)', () => {
+      setup();
+      expect(avatar().textContent!.trim()).toBe('D');
+      expect(avatar().getAttribute('aria-label')).toBe('Account menu for Demo account');
+    });
+
+    it('меню: «Demo account», срок, «Create account», «Leave demo»; нет email, «Change password», «Sign out»', () => {
+      setup();
+      openMenu();
+      const text = document.querySelector('[role="menu"]')!.textContent!;
+      expect(text).toContain('Demo account');
+      expect(text).toContain('Deleted in 23 hours');
+      expect(text).not.toContain('demo-1@demo.invalid');
+      expect(text).not.toContain('Change password');
+      expect(text).not.toContain('Sign out');
+      expect(items().map((i) => i.textContent!.replace(/\s+/g, ''))).toEqual([
+        'person_addCreateaccount',
+        'logoutLeavedemo',
+      ]);
+      expect(items()[0].querySelector('mat-icon')!.textContent).toBe('person_add');
+      expect(items()[1].querySelector('mat-icon')!.textContent).toBe('logout');
+    });
+
+    it('блок остаётся aria-hidden, а первый пункт ссылается на заголовок и срок', () => {
+      setup();
+      openMenu();
+      expect(block().getAttribute('aria-hidden')).toBe('true');
+      const ids = items()[0].getAttribute('aria-describedby')!.split(' ');
+      expect(ids.length).toBe(2);
+      const described = ids.map((id) => document.getElementById(id)!);
+      expect(described.every((n) => block().contains(n))).toBe(true);
+      expect(described.map((n) => n.textContent!.trim())).toEqual([
+        'Demo account',
+        'Deleted in 23 hours',
+      ]);
+    });
+
+    it.each([
+      ['23 ч 59 мин', 23 * H + 59 * M, 'Deleted in 23 hours'],
+      ['1 ч 59 мин', H + 59 * M, 'Deleted in 1 hour'],
+      ['59 мин', 59 * M, 'Deleted in 59 minutes'],
+      ['30 с', 30_000, 'Deleted in 1 minute'],
+    ])('срок при открытии: %s -> «%s»', (_n, left, text) => {
+      setup(left);
+      openMenu();
+      expect(block().textContent).toContain(text);
+    });
+
+    it('срок пересчитывается при каждом открытии меню', async () => {
+      setup(3 * H + 30 * M);
+      openMenu();
+      expect(block().textContent).toContain('Deleted in 3 hours');
+      await closeMenu();
+
+      vi.setSystemTime(NOW + 2 * H + 31 * M);
+      openMenu();
+      expect(block().textContent).toContain('Deleted in 59 minutes');
+    });
+
+    it('срок готов раньше, чем первый пункт получил фокус', async () => {
+      setup(5 * H + 10 * M);
+      const seen: string[] = [];
+      const realFocus = HTMLElement.prototype.focus;
+      vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+        this: HTMLElement,
+        ...args: [FocusOptions?]
+      ) {
+        if (this.getAttribute('role') === 'menuitem') {
+          const left = document.getElementById(
+            this.getAttribute('aria-describedby')!.split(' ')[1],
+          );
+          seen.push(left!.textContent!.trim());
+        }
+        return realFocus.apply(this, args);
+      });
+      openMenu();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen[0]).toBe('Deleted in 5 hours');
+    });
+
+    describe.each([
+      ['Leave demo', '/auth/login'],
+      ['Create account', '/auth/register/email'],
+    ])('«%s»', (label, target) => {
+      it('один POST /api/auth/logout без вопроса, затем переход после ответа', () => {
+        const auth = setup();
+        openMenu();
+        item(label).click();
+        const req = http.expectOne('/api/auth/logout');
+        expect(req.request.method).toBe('POST');
+        expect(hrefs).toEqual([]);
+        req.flush({});
+        expect(hrefs).toEqual([target]);
+        expect(auth.currentUser()).toBeNull();
+        expect(document.querySelector('mat-dialog-container')).toBeNull();
+      });
+
+      it('ошибка запроса: локальная сессия очищена, переход состоится', () => {
+        const auth = setup();
+        openMenu();
+        item(label).click();
+        http.expectOne('/api/auth/logout').flush({}, { status: 500, statusText: 'x' });
+        expect(auth.currentUser()).toBeNull();
+        expect(auth.token()).toBeNull();
+        expect(hrefs).toEqual([target]);
+      });
+
+      it('запрос не отменяется уничтожением Header', () => {
+        setup();
+        openMenu();
+        item(label).click();
+        const req = http.expectOne('/api/auth/logout');
+        fixture.destroy();
+        expect(req.cancelled).toBe(false);
+        req.flush({});
+        expect(hrefs).toEqual([target]);
+      });
+    });
+
+    it('пока выход в пути, пункты disabled и второй POST не уходит', async () => {
+      setup();
+      openMenu();
+      item('Leave demo').click();
+      fixture.detectChanges();
+      await closeMenu();
+      openMenu();
+      expect(items().every((i) => i.disabled || i.getAttribute('aria-disabled') === 'true')).toBe(
+        true,
+      );
+      fixture.componentInstance.onLogout('/auth/register/email');
+      http.expectOne('/api/auth/logout').flush({});
+      expect(hrefs).toEqual(['/auth/login']);
+    });
+  });
+
+  it('обычный аккаунт: меню прежнее, «Create account» и «Leave demo» нет', () => {
+    create(USER, { showUserMenu: true });
+    el().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
+    fixture.detectChanges();
+    const text = document.querySelector('[role="menu"]')!.textContent!;
+    expect(text).toContain('Change password');
+    expect(text).toContain('Sign out');
+    expect(text).not.toContain('Leave demo');
+    expect(text).not.toContain('Create account');
+    expect(text).not.toContain('Deleted in');
   });
 });

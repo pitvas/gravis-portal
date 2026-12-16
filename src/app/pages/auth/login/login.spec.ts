@@ -302,7 +302,7 @@ describe('Login', () => {
       );
     });
 
-    it('порядок в DOM и Tab: Create one, Email, Password, Show password, Forgot password?, Log in', () => {
+    it('порядок в DOM и Tab: Create one, Email, Password, Show password, Forgot password?, Log in, Try the demo', () => {
       create('', '');
       const focusable = [
         ...fixture.nativeElement.querySelectorAll('input, button, a[href]'),
@@ -317,6 +317,7 @@ describe('Login', () => {
         'Show password',
         'Forgot password?',
         'Log in',
+        'Try the demo',
       ]);
     });
 
@@ -372,6 +373,303 @@ describe('Login', () => {
     it('без флага (обычный заход, старт без cookie) сообщения нет', () => {
       create('', '');
       expect(snackOpen).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('«Try the demo»', () => {
+    const DEMO = '/api/auth/demo';
+    const DEMO_USER = {
+      ...USER,
+      firstName: 'Demo',
+      lastName: 'User',
+      demoExpiresAt: '2026-12-17T10:00:00.000Z',
+    };
+    const NOTE = 'No sign-up needed. The demo is deleted after 24 hours.';
+
+    const demoButton = () =>
+      fixture.nativeElement.querySelector('button[mat-stroked-button]') as HTMLButtonElement;
+    const alerts = () =>
+      [...fixture.nativeElement.querySelectorAll('[role="alert"]')] as HTMLElement[];
+    const demoAlert = () => alerts()[1];
+    const status = () => fixture.nativeElement.querySelector('[role="status"]') as HTMLElement;
+    const note = () => fixture.nativeElement.querySelector('#demo-note') as HTMLElement | null;
+    const spinner = () => demoButton().querySelector('mat-spinner, mat-progress-spinner');
+    const clickDemo = () => {
+      demoButton().click();
+      fixture.detectChanges();
+    };
+    const fail = (status: number, body: object = {}) =>
+      httpMock.expectOne(DEMO).flush(body, { status, statusText: 'x' });
+
+    afterEach(() => vi.useRealTimers());
+
+    it('кнопка вне <form>, type=button, после «Log in»; между ними текст «or»', () => {
+      create('', '');
+      expect(demoButton().textContent).toContain('Try the demo');
+      expect(demoButton().type).toBe('button');
+      expect(form().contains(demoButton())).toBe(false);
+      expect(
+        button().compareDocumentPosition(demoButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      const or = [...fixture.nativeElement.querySelectorAll('span')].find(
+        (el) => (el as HTMLElement).textContent!.trim() === 'or',
+      ) as HTMLElement;
+      expect(or).toBeTruthy();
+      expect(or.getAttribute('aria-hidden')).toBeNull();
+      expect(button().compareDocumentPosition(or) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(
+        or.compareDocumentPosition(demoButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('в Tab-порядке «Try the demo» сразу после «Log in»', () => {
+      create('', '');
+      const tabbable = [
+        ...fixture.nativeElement.querySelectorAll('a[href], button, input'),
+      ] as HTMLElement[];
+      const names = tabbable.map((el) => el.textContent!.trim() || el.getAttribute('name'));
+      const logIn = names.indexOf('Log in');
+      expect(names[logIn + 1]).toBe('Try the demo');
+    });
+
+    it('подпись связана с кнопкой через aria-describedby', () => {
+      create('', '');
+      expect(demoButton().getAttribute('aria-describedby')).toBe('demo-note');
+      expect(visibleText(note())).toBe(NOTE);
+    });
+
+    describe('прокрутка к ошибке', () => {
+      // В jsdom scrollIntoView нет: подставляем на время теста.
+      let scroll: ReturnType<typeof vi.fn>;
+      beforeEach(() => {
+        scroll = vi.fn();
+        Element.prototype.scrollIntoView = scroll as never;
+      });
+      afterEach(() => {
+        delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      });
+
+      it('ошибка демо: слот прокручен в видимую область (nearest, без плавности), фокус на кнопке', () => {
+        create('', '');
+        demoButton().focus();
+        clickDemo();
+        expect(scroll).not.toHaveBeenCalled();
+        fail(503, { code: 'DEMO_UNAVAILABLE' });
+        fixture.detectChanges();
+        expect(scroll).toHaveBeenCalledTimes(1);
+        expect(scroll).toHaveBeenCalledWith({ block: 'nearest', behavior: 'instant' });
+        expect(scroll.mock.contexts[0]).toBe(demoAlert().parentElement);
+        expect(document.activeElement).toBe(demoButton());
+      });
+
+      it('успех: прокрутки нет', () => {
+        create('', '');
+        clickDemo();
+        httpMock.expectOne(DEMO).flush({ token: 't', user: DEMO_USER });
+        fixture.detectChanges();
+        expect(scroll).not.toHaveBeenCalled();
+      });
+    });
+
+    it('клик: один POST /api/auth/demo, успех кладёт сессию и открывает /category', () => {
+      create('', '');
+      clickDemo();
+      const req = httpMock.expectOne(DEMO);
+      expect(req.request.method).toBe('POST');
+      req.flush({ token: 'demo-tok', user: DEMO_USER });
+      expect(auth.token()).toBe('demo-tok');
+      expect(auth.isDemo()).toBe(true);
+      expect(navigate).toHaveBeenCalledWith(['/category']);
+    });
+
+    it('пока запрос в пути, повторные клики второго запроса не дают', () => {
+      create('', '');
+      clickDemo();
+      clickDemo();
+      clickDemo();
+      httpMock.expectOne(DEMO).flush({ token: 't', user: DEMO_USER });
+    });
+
+    it('пустая форма: клик не показывает ошибки полей и не шлёт вход', () => {
+      create('', '');
+      clickDemo();
+      expect(fixture.nativeElement.textContent).not.toContain('Email is required');
+      expect(fixture.nativeElement.textContent).not.toContain('Password is required');
+      httpMock.expectNone(LOGIN);
+      httpMock.expectOne(DEMO).flush({ token: 't', user: DEMO_USER });
+    });
+
+    it('пока создаётся демо: обе кнопки aria-disabled, фокус на «Try the demo», Enter вход не шлёт', () => {
+      create('a@b.co', 'pw');
+      demoButton().focus();
+      clickDemo();
+      expect(demoButton().getAttribute('aria-disabled')).toBe('true');
+      expect(button().getAttribute('aria-disabled')).toBe('true');
+      expect(demoButton().disabled).toBe(false);
+      expect(document.activeElement).toBe(demoButton());
+      form().dispatchEvent(new Event('submit'));
+      httpMock.expectNone(LOGIN);
+      httpMock.expectOne(DEMO).flush({ token: 't', user: DEMO_USER });
+    });
+
+    it('статус «Creating your demo…» заполнен на время запроса и пуст после', () => {
+      create('', '');
+      expect(visibleText(status())).toBe('');
+      expect(status().classList).toContain('sr-only');
+      clickDemo();
+      expect(visibleText(status())).toBe('Creating your demo…');
+      fail(503, { code: 'DEMO_UNAVAILABLE' });
+      fixture.detectChanges();
+      expect(visibleText(status())).toBe('');
+    });
+
+    it('пока идёт вход: «Try the demo» aria-disabled, без спиннера и без запроса демо', () => {
+      create('a@b.co', 'pw');
+      component.onLogin();
+      fixture.detectChanges();
+      expect(demoButton().getAttribute('aria-disabled')).toBe('true');
+      expect(spinner()).toBeNull();
+      demoButton().click();
+      httpMock.expectNone(DEMO);
+      httpMock.expectOne(LOGIN).flush({ token: 't', user: USER });
+    });
+
+    it('спиннер появляется через 200 мс, не раньше', () => {
+      vi.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+      });
+      create('', '');
+      clickDemo();
+      vi.advanceTimersByTime(199);
+      fixture.detectChanges();
+      expect(spinner()).toBeNull();
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(spinner()).not.toBeNull();
+      expect(spinner()!.getAttribute('aria-hidden')).toBe('true');
+      fail(503, { code: 'DEMO_UNAVAILABLE' });
+      fixture.detectChanges();
+      expect(spinner()).toBeNull();
+    });
+
+    it('быстрый ответ: спиннер не мигает', () => {
+      vi.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+      });
+      create('', '');
+      clickDemo();
+      vi.advanceTimersByTime(100);
+      httpMock.expectOne(DEMO).flush({ token: 't', user: DEMO_USER });
+      vi.advanceTimersByTime(500);
+      fixture.detectChanges();
+      expect(spinner()).toBeNull();
+    });
+
+    describe('ошибки', () => {
+      it.each([
+        [
+          429,
+          { code: 'DEMO_BUSY' },
+          'Too many demos right now. Try again later or create an account.',
+        ],
+        [
+          503,
+          { code: 'DEMO_UNAVAILABLE' },
+          'The demo is unavailable right now. Try again later or create an account.',
+        ],
+        [500, {}, 'The demo is unavailable right now. Try again later or create an account.'],
+        [
+          403,
+          { error: 'Forbidden' },
+          'The demo is unavailable right now. Try again later or create an account.',
+        ],
+      ])('%s: свой текст в отдельной области role=alert вместо подписи', (code, body, text) => {
+        create('', '');
+        clickDemo();
+        fail(code, body);
+        fixture.detectChanges();
+        expect(visibleText(demoAlert())).toBe(text);
+        // не область входа: та пуста, а ошибка демо стоит ниже формы
+        expect(visibleText(alerts()[0])).toBe('');
+        expect(form().contains(demoAlert())).toBe(false);
+        expect(note()).toBeNull();
+        expect(demoButton().hasAttribute('aria-describedby')).toBe(false);
+        expect(demoButton().getAttribute('aria-disabled')).not.toBe('true');
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
+      it('сеть: тот же запасной текст', () => {
+        create('', '');
+        clickDemo();
+        httpMock.expectOne(DEMO).error(new ProgressEvent('error'));
+        fixture.detectChanges();
+        expect(visibleText(demoAlert())).toBe(
+          'The demo is unavailable right now. Try again later or create an account.',
+        );
+      });
+
+      it('после ошибки можно нажать ещё раз: ошибка очищается в момент клика', () => {
+        create('', '');
+        clickDemo();
+        fail(429, { code: 'DEMO_BUSY' });
+        fixture.detectChanges();
+        expect(visibleText(demoAlert())).not.toBe('');
+        clickDemo();
+        expect(visibleText(demoAlert())).toBe('');
+        expect(note()).not.toBeNull();
+        httpMock.expectOne(DEMO).flush({ token: 't', user: DEMO_USER });
+        expect(navigate).toHaveBeenCalledWith(['/category']);
+      });
+
+      it('ошибка не уходит в formError, а правка полей её не снимает', () => {
+        create('', '');
+        clickDemo();
+        fail(429, { code: 'DEMO_BUSY' });
+        fixture.detectChanges();
+        expect(component.formError()).toBe('');
+        component.form.patchValue({ email: 'x@y.co' });
+        fixture.detectChanges();
+        expect(visibleText(demoAlert())).not.toBe('');
+      });
+
+      it('клик по демо очищает formError, отправка входа очищает ошибку демо', () => {
+        create('a@b.co', 'bad');
+        component.onLogin();
+        httpMock
+          .expectOne(LOGIN)
+          .flush({ error: 'Invalid credentials' }, { status: 401, statusText: 'x' });
+        expect(component.formError()).toBe('Invalid credentials');
+        clickDemo();
+        expect(component.formError()).toBe('');
+        fail(429, { code: 'DEMO_BUSY' });
+        fixture.detectChanges();
+        expect(visibleText(demoAlert())).not.toBe('');
+        component.onLogin();
+        fixture.detectChanges();
+        expect(visibleText(demoAlert())).toBe('');
+        expect(note()).not.toBeNull();
+        httpMock.expectOne(LOGIN).flush({ token: 't', user: USER });
+      });
+    });
+
+    describe('конец демо', () => {
+      it('demoEnded: snackbar про демо вместо «session has expired», один раз, флаги сняты', () => {
+        auth.sessionExpired.set(true);
+        auth.demoEnded.set(true);
+        create('', '');
+        expect(snackOpen).toHaveBeenCalledTimes(1);
+        expect(snackOpen).toHaveBeenCalledWith(
+          'Your demo has ended. Start a new one or create an account.',
+          'Close',
+          { politeness: 'assertive' },
+        );
+        expect(auth.sessionExpired()).toBe(false);
+        expect(auth.demoEnded()).toBe(false);
+
+        fixture.destroy();
+        create('', '');
+        expect(snackOpen).toHaveBeenCalledTimes(1);
+      });
     });
   });
 });

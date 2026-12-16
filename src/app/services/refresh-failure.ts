@@ -13,10 +13,14 @@ export function handleRefreshFailure(auth: AuthService, router: Router, refreshE
   const isObject = typeof refreshErr === 'object' && refreshErr !== null;
   if (isObject && handledRefreshErrors.has(refreshErr)) return;
   if (isObject) handledRefreshErrors.add(refreshErr);
+  // Демо ли это, узнаём до очистки сессии: после неё профиля уже нет.
+  const wasDemo = auth.isDemo();
   auth.clearSession();
   // Сообщение показывает страница логина: snackbar (Material) не должен попадать
   // в initial-чанк, куда входит этот код. Только на 401: таймаут и сбой сети
   // — не «сессия истекла», а временная проблема.
-  auth.sessionExpired.set(isObject && (refreshErr as { status?: number }).status === 401);
+  const expired = isObject && (refreshErr as { status?: number }).status === 401;
+  auth.sessionExpired.set(expired);
+  auth.demoEnded.set(expired && wasDemo);
   router.navigate(['/auth/login']);
 }

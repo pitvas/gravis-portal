@@ -13,8 +13,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { Subject, catchError, exhaustMap, of } from 'rxjs';
+import { Subject, catchError, exhaustMap, map, of } from 'rxjs';
 import { AuthService } from '../../services/auth';
+import { demoDeletedIn } from '../../services/demo';
 import { SearchField } from '../search-field/search-field';
 
 const APP_NAME = 'Gravis';
@@ -28,7 +29,8 @@ const APP_NAME = 'Gravis';
 })
 export class Header {
   private readonly auth = inject(AuthService);
-  private readonly logout$ = new Subject<void>();
+  // Куда уйти после выхода: у «Create account» в демо это шаг регистрации, у остальных — логин.
+  private readonly logout$ = new Subject<string>();
 
   // Кнопку-гамбургер показываем только там, где есть сайдбар (MainLayout).
   readonly showMenuButton = input(false);
@@ -60,8 +62,11 @@ export class Header {
 
   readonly appName = APP_NAME;
   readonly user = this.auth.currentUser;
+  // Демо узнаём по профилю: меню и подпись аватара другие, пароля у демо нет.
+  readonly isDemo = computed(() => !!this.user()?.demoExpiresAt);
   readonly initial = computed(() => {
     const u = this.user();
+    if (u?.demoExpiresAt) return 'D';
     return u?.firstName?.charAt(0).toUpperCase() ?? '?';
   });
   readonly fullName = computed(() => {
@@ -72,6 +77,7 @@ export class Header {
   // Email вынесен сюда из меню: блок с именем внутри role="menu" скрыт от AT.
   readonly accountLabel = computed(() => {
     const u = this.user();
+    if (u?.demoExpiresAt) return 'Account menu for Demo account';
     return u ? `Account menu for ${this.fullName()} (${u.email})` : 'Account menu';
   });
 
@@ -85,6 +91,11 @@ export class Header {
 
   readonly isLoggingOut = signal(false);
 
+  // «Deleted in N hours» считается при каждом открытии меню, а не тикает, пока оно открыто: так
+  // скринридер, который читает его вместе с первым пунктом, и зрячий видят одно и то же.
+  // Material шлёт menuOpened до того, как первый пункт получил фокус (afterNextRender).
+  readonly demoLeft = signal('');
+
   constructor() {
     // Выход — запись: `takeUntilDestroyed` стоит перед `exhaustMap`, поэтому уничтожение Header
     // гасит только новые клики, а уже отправленный POST /logout доходит до конца. Иначе (например,
@@ -94,11 +105,17 @@ export class Header {
     this.logout$
       .pipe(
         takeUntilDestroyed(),
-        exhaustMap(() => this.auth.logout().pipe(catchError(() => of(null)))),
+        exhaustMap((target) =>
+          this.auth.logout().pipe(
+            catchError(() => of(null)),
+            map(() => target),
+          ),
+        ),
       )
       // Редирект и после уничтожения Header: полная перезагрузка сбрасывает in-memory сторы
-      // прежнего пользователя, а после «Sign out» человек в любом случае должен оказаться на логине.
-      .subscribe(() => this.redirectToLogin());
+      // прежнего пользователя, а после выхода человек в любом случае должен оказаться на странице
+      // входа или регистрации.
+      .subscribe((target) => this.redirect(target));
   }
 
   // После закрытия drawer фокус возвращается на гамбургер, который его открыл.
@@ -127,16 +144,23 @@ export class Header {
     queueMicrotask(() => this.changePasswordRequested.emit(avatar));
   }
 
-  onLogout(): void {
-    if (this.isLoggingOut()) return;
-    this.isLoggingOut.set(true);
-    this.logout$.next();
+  onMenuOpened(): void {
+    const expiresAt = this.user()?.demoExpiresAt;
+    if (expiresAt) this.demoLeft.set(demoDeletedIn(expiresAt, Date.now()));
   }
 
-  // Навигацию делает interceptor только при 401; здесь — явный logout, поэтому
-  // тоже ведём в /auth/login. Простой full reload — самый надёжный способ
+  // «Sign out» и «Leave demo» ведут на логин, «Create account» в демо — на регистрацию. Для
+  // демо это удаление аккаунта; вопроса перед ним нет намеренно (docs/specs/demo.md).
+  onLogout(target = '/auth/login'): void {
+    if (this.isLoggingOut()) return;
+    this.isLoggingOut.set(true);
+    this.logout$.next(target);
+  }
+
+  // Навигацию делает interceptor только при 401; здесь — явный logout, поэтому ведём на
+  // страницу входа или регистрации. Простой full reload — самый надёжный способ
   // сбросить любые in-memory сторы (categories/cards) без лишнего кода.
-  private redirectToLogin(): void {
-    window.location.href = '/auth/login';
+  private redirect(path: string): void {
+    window.location.href = path;
   }
 }

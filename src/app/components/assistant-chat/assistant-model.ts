@@ -39,6 +39,8 @@ export class AssistantDraft {
   readonly target: DraftTarget;
   readonly cards;
   readonly state = signal<DraftState>('active');
+  // Особый текст ошибки сохранения (лимит демо); null — обычный «Couldn't create the cards».
+  readonly saveMessage = signal<string | null>(null);
   // Заполнено в состоянии saved.
   readonly saved = signal<SavedResult | null>(null);
   // Названия убранных пользователем карточек, по порядку.
@@ -83,6 +85,8 @@ export type TurnState =
 export type TurnError =
   | { kind: 'reply' }
   | { kind: 'limit'; retryAfterSec: number | null }
+  // Лимит помощника в демо: срока нет, повторять нечего.
+  | { kind: 'demoLimit' }
   | { kind: 'unavailable' }
   | { kind: 'tooLong' };
 
