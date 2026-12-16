@@ -17,6 +17,8 @@ SPA для изучения слов карточками: категории �
   `functions/`, `tests/`; `npm run typecheck:functions` — `tsc --noEmit` по `tsconfig.functions.json`.
 - `npm run check` — lint + typecheck:functions + тесты + сборка; `npm run format` — prettier по `src/`, `functions/`, `tests/`.
 - Husky-хуки: pre-commit = lint-staged (eslint --fix + prettier), pre-push = тесты + `npm run build`.
+- CI (`.github/workflows/ci.yml`): `npm ci --ignore-scripts` + `npm run check` на PR в `dev` и `main` и на push в них. PR мёржим
+  только с зелёным CI. Новая проверка добавляется в `npm run check`, а не в workflow; чужие actions закреплены по SHA.
 - Телеметрию postinstall-скриптов `@hashbrownai/*` выключает `do-not-track=true` в `.npmrc` (не удалять); при установке
   дополнительно ставь `HASHBROWN_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1`. Версии этих пакетов закреплены точно (до 1.0 минорные версии ломают API).
 - Форматирование — prettier (`.prettierrc`).
