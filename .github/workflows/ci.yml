@@ -1,0 +1,38 @@
+# Та же проверка, что `npm run check` локально: линт, типы, тесты и prod-сборка.
+# Husky-хуки можно обойти (--no-verify) или не поставить, этот прогон — нет.
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, types, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # postinstall @hashbrownai/* отправляет телеметрию: скрипты не запускаем, переменные — на случай, если запустятся.
+      HASHBROWN_TELEMETRY_DISABLED: '1'
+      DO_NOT_TRACK: '1'
+      NG_CLI_ANALYTICS: 'false'
+    steps:
+      # Действия закреплены по SHA: тег в чужом репозитории можно переставить.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
