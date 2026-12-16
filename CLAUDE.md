@@ -60,6 +60,11 @@ SPA для изучения слов карточками: категории �
     (ответ — обычный текст, только интерполяция); остальное — компоненты.
   - `services/assistant-panel.ts` — открыта ли панель, метка нового, тексты для live-региона в `MainLayout`.
   - Имя, email и заметки сохранённых карточек модели не отправляем.
+- Демо без регистрации (спека `docs/specs/demo.md`): «Try the demo» на странице входа создаёт временный аккаунт
+  (`AuthService.startDemo()`, `POST /api/auth/demo`). Демо узнаём только по `user.demoExpiresAt` (`AuthService.isDemo`);
+  меню аватара в нём своё: срок, «Create account», «Leave demo», оба пункта сразу удаляют демо через `logout`. Тексты и
+  коды — `services/demo.ts` (без Material и hashbrown: его читают Header и страница входа). Числа пределов — только в
+  `../gravis-api/docs/demo.md`.
 - `src/app/services/` — HTTP и состояние на signals:
   - `auth.ts` — access-токен только в памяти (signal), профиль в localStorage лишь как
     кэш UI; при старте `init()` восстанавливает сессию через `/api/auth/refresh` (httpOnly-cookie);

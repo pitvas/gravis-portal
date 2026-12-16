@@ -17,6 +17,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { EMPTY, Observable, Subject, catchError, exhaustMap, map } from 'rxjs';
 import { Card } from '../../services/cards';
+import { DEMO_FULL_TEXT, isDemoFull } from '../../services/demo';
 import { focusFirstInvalid } from '../../services/form-focus';
 
 // Лимиты и проверка «не только пробелы» — как в createCardSchema на сервере.
@@ -111,8 +112,8 @@ export class AddCardDialog {
         exhaustMap((card) =>
           this.data.save(card).pipe(
             map(() => card),
-            catchError(() => {
-              this.onSaveFailed();
+            catchError((err) => {
+              this.onSaveFailed(err);
               return EMPTY;
             }),
           ),
@@ -142,10 +143,14 @@ export class AddCardDialog {
     this.submit$.next(card);
   }
 
-  private onSaveFailed(): void {
+  private onSaveFailed(err: unknown): void {
     if (this.destroyed) return;
     this.isSaving.set(false);
     this.dialogRef.disableClose = false;
-    this.saveError.set(`Failed to ${this.isEditMode ? 'update' : 'add'} card. Please try again.`);
+    this.saveError.set(
+      isDemoFull(err)
+        ? DEMO_FULL_TEXT
+        : `Failed to ${this.isEditMode ? 'update' : 'add'} card. Please try again.`,
+    );
   }
 }

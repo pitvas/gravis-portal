@@ -6,9 +6,9 @@ A web app for learning words with flashcards. You keep cards in categories, prac
 
 **[Open the app](https://gravis-portal.pages.dev)** · [Feature specs](docs/specs/README.md) · [Design system](docs/design-system.md) · [AI agent harness](#the-ai-agent-harness)
 
-![The assistant drafts ten Spanish cards, the user checks them, presses Create and opens the new category](docs/images/assistant.gif)
+No sign-up needed: press **Try the demo** on the sign-in page. You get your own temporary account with two ready-made categories.
 
-A new account starts with two ready-made categories, so you can try the game right after signing up.
+![The assistant drafts ten Spanish cards, the user checks them, presses Create and opens the new category](docs/images/assistant.gif)
 
 ## What it does
 

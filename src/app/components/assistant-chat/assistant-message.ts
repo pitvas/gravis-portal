@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { ASSISTANT_DEMO_LIMIT_TEXT } from '../../services/demo';
 import { AssistantDraftCard } from './assistant-draft-card';
 import { AssistantTurn } from './assistant-model';
 import { AssistantStore } from './assistant-store';
@@ -23,6 +24,7 @@ export class AssistantMessage {
   readonly retried = output<void>();
 
   private readonly store = inject(AssistantStore);
+  protected readonly demoLimitText = ASSISTANT_DEMO_LIMIT_TEXT;
 
   // «Retry» только у последнего хода с ошибкой ответа; у прежних остаётся текст без кнопки.
   protected readonly canRetry = computed(() => this.store.retryTurn() === this.turn());

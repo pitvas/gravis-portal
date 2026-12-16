@@ -88,6 +88,15 @@
               <span class="min-w-0">Daily message limit reached. {{ limitText() }}</span>
             </div>
           }
+          @case ('demoLimit') {
+            <div
+              role="alert"
+              class="bg-bg-card rounded-xl border border-gray-200 shadow-sm p-3 flex items-start gap-2 text-sm text-error-700"
+            >
+              <mat-icon aria-hidden="true" class="shrink-0 !text-error-700">error</mat-icon>
+              <span class="min-w-0">{{ demoLimitText }}</span>
+            </div>
+          }
           @case ('unavailable') {
             <div
               role="alert"
