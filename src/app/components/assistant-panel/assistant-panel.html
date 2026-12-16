@@ -1,0 +1,86 @@
+@if (state.open() && overlay()) {
+  <!-- Затемнение — мышиный оверлей закрытия; клавиатурный эквивалент — Esc (onEscape), поэтому в
+       порядок табуляции оверлей не добавляем -->
+  <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+  <div class="fixed inset-0 z-40 bg-black/40" (click)="closed.emit()"></div>
+}
+
+<!-- Закрытая панель скрыта через visibility (вне Tab и дерева доступности); стили выезда и сдвига —
+     в assistant-panel.scss. Оболочка в DOM всегда: на неё указывает aria-controls кнопки шапки. -->
+<aside
+  #aside
+  [id]="panelId"
+  role="dialog"
+  aria-label="Assistant"
+  [attr.aria-modal]="overlay() ? 'true' : 'false'"
+  [cdkTrapFocus]="state.open() && overlay()"
+  class="panel fixed inset-y-0 right-0 z-50 flex flex-col w-full min-[640px]:w-[400px] max-w-full overflow-hidden bg-bg-main border-l border-gray-200 lg:static lg:z-auto lg:shrink-0"
+  [class.panel-open]="state.open()"
+>
+  <header
+    class="flex items-center gap-2 h-14 shrink-0 px-3 sm:px-4 bg-bg-card border-b border-gray-200"
+  >
+    <h2
+      #heading
+      tabindex="-1"
+      class="min-w-0 flex-1 truncate text-base font-semibold text-text-primary"
+    >
+      Assistant
+    </h2>
+    <!-- Порядок Tab: заголовок → New chat → закрытие. Кнопки нет, пока чанк не загружен; в пустом
+         чате она aria-disabled (остаётся в Tab). disabledInteractive клик не гасит: проверяем сами -->
+    @if (content(); as chat) {
+      <button
+        type="button"
+        mat-button
+        class="shrink-0"
+        disabledInteractive
+        [disabled]="!chat.canStartNewChat()"
+        (click)="chat.canStartNewChat() && chat.startNewChat()"
+      >
+        New chat
+      </button>
+    }
+    <button
+      type="button"
+      (click)="closed.emit()"
+      class="shrink-0 w-9 h-9 rounded-lg flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-gray-100 border-0 bg-transparent cursor-pointer"
+      aria-label="Close assistant"
+    >
+      <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M6 18L18 6M6 6l12 12"
+        />
+      </svg>
+    </button>
+  </header>
+
+  <div class="flex flex-1 min-h-0 min-w-0 flex-col">
+    <!-- Чат создаётся здесь после загрузки чанка и остаётся в DOM при закрытой панели: его
+         уничтожает только MainLayout -->
+    <ng-container #chatHost />
+    @if (status() === 'error') {
+      <div class="p-3 sm:p-4">
+        <div
+          role="alert"
+          class="bg-bg-card rounded-xl border border-gray-200 p-6 flex flex-col gap-3"
+        >
+          <p class="text-text-secondary text-sm">
+            Couldn't load the assistant. Check your connection and try again.
+          </p>
+          <div>
+            <button type="button" mat-flat-button color="primary" (click)="onRetry()">Retry</button>
+          </div>
+        </div>
+      </div>
+    } @else if (status() === 'loading' && spinnerShown()) {
+      <div class="flex flex-col items-center justify-center gap-3 py-16">
+        <mat-spinner [diameter]="40" aria-hidden="true" />
+        <p class="text-text-muted text-sm">Loading assistant…</p>
+      </div>
+    }
+  </div>
+</aside>

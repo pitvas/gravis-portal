@@ -13,7 +13,7 @@ describe('Header (доступность)', () => {
   let fixture: ComponentFixture<Header>;
   const el = () => fixture.nativeElement as HTMLElement;
 
-  function create(user: typeof USER | null, inputs: Record<string, boolean> = {}): void {
+  function create(user: typeof USER | null, inputs: Record<string, boolean | string> = {}): void {
     TestBed.configureTestingModule({
       providers: [{ provide: AuthService, useValue: { currentUser: signal(user) } }],
     });
@@ -50,11 +50,97 @@ describe('Header (доступность)', () => {
     });
   });
 
-  it('колокольчик: aria-hidden, без cursor-pointer', () => {
-    create(USER, { showNotifications: true });
-    const bell = el().querySelector('[aria-hidden="true"].rounded-full.bg-primary-100')!;
-    expect(bell).not.toBeNull();
-    expect(bell.className).not.toContain('cursor-pointer');
+  describe('кнопка помощника', () => {
+    const button = () => el().querySelector<HTMLButtonElement>('button[aria-label="Assistant"]')!;
+
+    it('колокольчика нет, кнопка настоящая: <button>, имя «Assistant», вне aria-hidden', () => {
+      create(USER, { showAssistant: true });
+      expect(el().querySelector('[aria-hidden="true"].rounded-full.bg-primary-100')).toBeNull();
+      expect(button().type).toBe('button');
+      expect(button().closest('[aria-hidden="true"]')).toBeNull();
+    });
+
+    it('иконка — речевой пузырь, aria-hidden, внутри кнопки', () => {
+      create(USER, { showAssistant: true });
+      const svg = button().querySelector('svg')!;
+      expect(svg.getAttribute('aria-hidden')).toBe('true');
+      expect(svg.querySelector('path')!.getAttribute('d')).toBe(
+        'M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z',
+      );
+    });
+
+    it('aria-expanded и aria-controls отражают входы', () => {
+      create(USER, { showAssistant: true });
+      fixture.componentRef.setInput('assistantControls', 'assistant-panel');
+      fixture.detectChanges();
+      expect(button().getAttribute('aria-expanded')).toBe('false');
+      expect(button().getAttribute('aria-controls')).toBe('assistant-panel');
+      fixture.componentRef.setInput('assistantOpen', true);
+      fixture.detectChanges();
+      expect(button().getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('закрыта: primary-100 / primary-500; открыта: primary-500 / белый', () => {
+      create(USER, { showAssistant: true });
+      expect(button().classList).toContain('bg-primary-100');
+      expect(button().classList).toContain('text-primary-500');
+      fixture.componentRef.setInput('assistantOpen', true);
+      fixture.detectChanges();
+      expect(button().classList).toContain('bg-primary-500');
+      expect(button().classList).toContain('text-white');
+      expect(button().classList).not.toContain('bg-primary-100');
+    });
+
+    it('клик отдаёт assistantToggle', () => {
+      create(USER, { showAssistant: true });
+      let toggles = 0;
+      fixture.componentInstance.assistantToggle.subscribe(() => toggles++);
+      button().click();
+      expect(toggles).toBe(1);
+    });
+
+    it('метка нового: точка aria-hidden и aria-describedby на sr-only «New reply», только пока метка видна', () => {
+      create(USER, { showAssistant: true });
+      expect(button().hasAttribute('aria-describedby')).toBe(false);
+      expect(el().querySelector('.ring-white')).toBeNull();
+
+      fixture.componentRef.setInput('assistantUnread', true);
+      fixture.detectChanges();
+      const id = button().getAttribute('aria-describedby')!;
+      const desc = el().querySelector(`#${id}`)!;
+      expect(desc.textContent!.trim()).toBe('New reply');
+      expect(desc.classList).toContain('sr-only');
+      expect(el().querySelector('.ring-white')!.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('метка не показывается при открытой панели', () => {
+      create(USER, { showAssistant: true });
+      fixture.componentRef.setInput('assistantUnread', true);
+      fixture.componentRef.setInput('assistantOpen', true);
+      fixture.detectChanges();
+      expect(button().hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('focusAssistantButton ставит фокус на кнопку', () => {
+      create(USER, { showAssistant: true });
+      document.body.appendChild(el());
+      fixture.componentInstance.focusAssistantButton();
+      expect(document.activeElement).toBe(button());
+      el().remove();
+    });
+
+    it('без showAssistant (AuthLayout) кнопки нет', () => {
+      create(null);
+      expect(el().querySelector('button[aria-label="Assistant"]')).toBeNull();
+    });
+
+    it('кнопка стоит левее аватара', () => {
+      create(USER, { showAssistant: true, showUserMenu: true });
+      const nodes = [...el().querySelectorAll('button')];
+      expect(nodes.indexOf(button())).toBeLessThan(
+        nodes.findIndex((b) => b.getAttribute('aria-haspopup') === 'menu'),
+      );
+    });
   });
 
   it('декоративный круг слева скрыт от скринридера и содержит молнию, а не «гамбургер»', () => {
@@ -249,7 +335,7 @@ describe('Header (доступность)', () => {
     });
   });
 
-  it('режим AuthLayout: ни поиска, ни колокольчика, ни аватара', () => {
+  it('режим AuthLayout: ни поиска, ни помощника, ни аватара', () => {
     create(null);
     expect(el().querySelector('input')).toBeNull();
     expect(el().querySelector('button[aria-haspopup="menu"]')).toBeNull();

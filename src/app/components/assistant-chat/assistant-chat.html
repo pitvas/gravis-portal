@@ -1,0 +1,60 @@
+<div class="relative flex flex-1 min-h-0 min-w-0 flex-col">
+  <!-- Прокручиваемый список: фокусируемый регион, иначе его не прокрутить с клавиатуры. Сам он не
+       live-регион: объявления идут через постоянный role="status" в MainLayout. -->
+  <div
+    #list
+    role="region"
+    aria-label="Conversation"
+    tabindex="0"
+    (scroll)="onScroll()"
+    class="flex-1 min-h-0 min-w-0 overflow-y-auto p-3 sm:p-4 scroll-pb-14 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-700"
+  >
+    <div #content class="min-w-0">
+      @if (store.isEmpty()) {
+        <h3 class="m-0 mb-2 text-base font-semibold text-text-primary">How can I help?</h3>
+        <p class="m-0 text-sm text-text-secondary">
+          Ask how Gravis works, or have me prepare a category or cards. Nothing is saved until you
+          press Create.
+        </p>
+        <ul role="list" class="list-none m-0 mt-4 p-0 flex flex-col gap-2">
+          @for (suggestion of suggestions(); track suggestion) {
+            <li>
+              <button
+                type="button"
+                (click)="ask(suggestion)"
+                class="w-full min-h-11 text-left px-4 py-3 rounded-xl bg-bg-card border border-gray-200 text-sm text-text-primary hover:border-primary-300 cursor-pointer"
+              >
+                {{ suggestion }}
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <!-- role="list": list-style: none в Safari снимает семантику списка -->
+        <ol role="list" class="list-none m-0 p-0 flex flex-col gap-3">
+          @for (turn of store.turns(); track turn.id) {
+            <li class="min-w-0">
+              <app-assistant-message [turn]="turn" (retried)="focusInputTarget()" />
+            </li>
+          }
+        </ol>
+      }
+    </div>
+  </div>
+
+  @if (showJump()) {
+    <div class="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+      <button
+        type="button"
+        mat-button
+        class="pointer-events-auto !bg-bg-card !border !border-gray-200 !shadow-sm"
+        (click)="jumpToLatest()"
+      >
+        <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+        Jump to latest
+      </button>
+    </div>
+  }
+</div>
+
+<app-assistant-composer (submitted)="focusInputTarget()" (newChatRequested)="startNewChat()" />
