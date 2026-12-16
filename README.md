@@ -121,6 +121,8 @@ The hook protects against an agent's mistakes. It is not a security boundary, an
 
 ## Run it locally
 
+The backend is in a private repository, so the full app does not run from this repo alone. To try it, [open the live version](https://gravis-portal.pages.dev). Locally you can run the interface up to the sign-in page and all the checks.
+
 You need Node 24 (see [`.node-version`](.node-version)).
 
 ```bash
@@ -128,7 +130,7 @@ npm ci
 npm start        # http://localhost:4200
 ```
 
-The dev server forwards `/api` to `http://localhost:3000`. Without the API you get the sign-in pages, but you cannot sign in. The checks need no backend:
+The dev server forwards `/api` to `http://localhost:3000`, where the API would run. The checks need no backend:
 
 ```bash
 npm test         # unit tests for the app and the proxy
