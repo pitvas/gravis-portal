@@ -28,7 +28,7 @@
 **Пределы.** У демо меньше места и меньше запросов к помощнику, чем у обычного аккаунта. Числа — в документации API (`gravis-api/docs/demo.md`), в интерфейсе их не называем.
 
 ## UI
-Всё строится из готовых паттернов [design-system.md](../design-system.md): 10.1 (auth-карточка), 10.3 (область ошибки), 10.4 (кнопки), 10.6 (диалоги), 10.8 (snackbar), 10.9 (меню аватара), 10.22–10.23 (чат и черновик). Новый паттерн один: 10.24 «Альтернативное действие под основным» (план); вариант меню для демо описан в 10.9 (план). Новых цветов, шрифтов, радиусов и теней нет.
+Всё строится из готовых паттернов [design-system.md](../design-system.md): 10.1 (auth-карточка), 10.3 (область ошибки), 10.4 (кнопки), 10.6 (диалоги), 10.8 (snackbar), 10.9 (меню аватара), 10.22–10.23 (чат и черновик). Новый паттерн один: 10.24 «Альтернативное действие под основным»; вариант меню для демо описан в 10.9. Новых цветов, шрифтов, радиусов и теней нет.
 
 ### 1. Страница входа
 Блок идёт ниже `</form>` на странице `login.html`, внутри `app-auth-card`. Кнопка «Try the demo» стоит **вне `<form>`** и имеет `type="button"`: Enter в полях отправляет только вход, ошибки полей от неё не появляются, форма и её `isSubmitting` с ней не связаны.
@@ -86,6 +86,8 @@
 | ошибка демо (`DEMO_BUSY`, `DEMO_UNAVAILABLE`, сеть, `5xx`, остальное) | вместо подписи — текст ошибки из таблицы «Тексты» цветом `error-700`; обе кнопки снова активны | фокус на «Try the demo»; нажать ещё раз можно, ошибка очищается в момент клика |
 | ошибка входа | как в [auth.md](auth.md#логин): область над «Log in»; «Try the demo» не затронута | всё |
 | успех | переход на `/category`, фокус на `<h1>` (общий механизм `route-focus`) | — |
+
+После показа ошибки слот прокручивается в видимую область (`scrollIntoView({ block: 'nearest' })`, без плавности; фокус остаётся на кнопке): на 320×568 и при зуме 200 % он иначе лежит за нижним краем.
 
 Слот ошибки показывает одну из двух надписей: подпись или ошибку. Пока ошибка видна, `aria-describedby` кнопки не ссылается на скрытую подпись (атрибут снимается вместе с ней), ошибку объявляет `role="alert"`.
 
@@ -219,10 +221,12 @@ Snackbar остаётся: тот же `NotifyService.error` (п. 10.8: «Close�
 - [ ] README портала: «No sign-up needed: press **Try the demo** on the sign-in page…» вместо фразы про две категории у нового аккаунта.
 
 ## Статус и расхождения
-Спека и макет согласованы 2026-12-16, код в работе. Порядок выпуска: сначала API, потом портал — иначе кнопка появится раньше, чем заработает.
+Реализовано 2026-12-16. Проверено в Chromium с локальным API (320–1280 px, окно 640×400, `forced-colors`), удаление по сроку — на локальной MongoDB. Порядок выпуска: сначала API, потом портал — иначе кнопка появится раньше, чем заработает.
 
 Решено не делать в первой версии: перенос карточек в настоящий аккаунт, вопрос перед выходом, напоминание вне меню, ссылку, которая создаёт демо сама (её открывали бы роботы).
 
+- Скринридеры (NVDA, VoiceOver) вручную не проверялись.
+
 ## Связанные файлы
-Портал: `pages/auth/login/`, `components/header/`, `services/{auth,auth-errors,refresh-failure}.ts`, `components/{add-category-dialog,add-card-dialog}/`, `components/assistant-chat/assistant-store.ts`.
-API: `routes/auth.routes.ts`, `services/{auth.service,session,starter-content,batch-write,categories.service,cards.service}.ts`, `services/assistant/usage.ts`, `models/{user,category,card}.model.ts`, `config/env.ts`, `docs/demo.md`.
+Портал: `services/demo.ts` (тексты и коды), `pages/auth/login/`, `components/{header,auth-layout}/`, `services/{auth,auth-errors,refresh-failure}.ts`, `components/{add-category-dialog,add-card-dialog}/`, `components/assistant-chat/assistant-store.ts`.
+API: `routes/auth.routes.ts`, `services/{demo.service,demo-limits,keyed-queue,auth.service,session,starter-content,batch-write,categories.service,cards.service}.ts`, `services/assistant/usage.ts`, `models/{user,category,card}.model.ts`, `config/env.ts`, `docs/demo.md`.
