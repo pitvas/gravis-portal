@@ -261,11 +261,11 @@ describe('Header (доступность)', () => {
 
     beforeEach(() => {
       stubWebStorage();
-      // jsdom не выполняет навигацию по location.href: подменяем location заглушкой,
-      // которая записывает присвоенные адреса (код прода при этом не меняется).
+      // jsdom не выполняет навигацию: подменяем location заглушкой, которая
+      // записывает адреса из location.replace (присваивание href выход не использует) (код прода при этом не меняется).
       hrefs = [];
       vi.stubGlobal('location', {
-        set href(v: string) {
+        replace: (v: string) => {
           hrefs.push(v);
         },
       });
@@ -363,7 +363,7 @@ describe('Header (доступность)', () => {
       vi.setSystemTime(NOW);
       hrefs = [];
       vi.stubGlobal('location', {
-        set href(v: string) {
+        replace: (v: string) => {
           hrefs.push(v);
         },
       });

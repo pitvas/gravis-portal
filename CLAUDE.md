@@ -82,6 +82,9 @@ SPA для изучения слов карточками: категории �
     interceptor-ов — `auth-interceptors.ts` (`AUTH_INTERCEPTORS`, его же берёт `app.config.ts`): lock-interceptor
     стоит ПОСЛЕ `authInterceptor`, иначе на 401 `refresh()` ждёт замок, который держит сам запрос, и оба
     виснут;
+  - `page-restore.ts` — страница приложения, восстановленная браузером из back/forward cache без сессии, перезагружается:
+    навигации Angular при этом нет, и `authGuard` сам не запустится. Выход по той же причине идёт через `location.replace`;
+    проверять «Назад» — в полном Chrome: headless-shell такой кэш не поддерживает;
   - `auth-flow.ts` — состояние флоу регистрации и сброса (email, токен, метка конца кулдауна
     «Resend code», черновик поля email; только в памяти) и запросы кодов; `auth-errors.ts` — тексты
     ошибок по `code` API (одна таблица, N минут из `Retry-After`); `auth-forms.ts` — email-паттерн,
