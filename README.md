@@ -43,7 +43,7 @@ Sign-up with an email code, sign-in, password reset, and a password change that 
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
   B["Browser<br/>Angular app"] -->|"pages and /api/*"| P[Cloudflare Pages]
   P -->|"/api/*"| F["Pages Function<br/>proxy"]
   F --> A[Express API]
@@ -81,13 +81,16 @@ flowchart LR
 I build Gravis with AI coding agents (Claude Code). An agent writes code quickly, but it also forgets conventions, skips checks and reports success too early. So I built a harness around it, and it lives in this repository: the agents get their context from files, each has a narrow role, and the rules that matter most are also enforced by tools, so they do not depend on the prompt.
 
 ```mermaid
-flowchart LR
+flowchart TB
   H["Me<br/>goals, decisions, approval"] --> S["Spec<br/>acceptance criteria"]
-  S --> D["ui-designer<br/>layout, states, texts"]
-  D --> C["portal-developer<br/>code and tests"]
-  C --> R["ui-reviewer<br/>UX and accessibility"]
-  R -->|findings| C
-  R --> G["Hooks and CI<br/>lint, types, tests, build"]
+  S --> AG
+  subgraph AG[Subagents]
+    direction LR
+    D["ui-designer<br/>layout, states, texts"] --> C["portal-developer<br/>code and tests"]
+    C --> R["ui-reviewer<br/>UX and accessibility"]
+    R -->|findings| C
+  end
+  AG --> G["Hooks and CI<br/>lint, types, tests, build"]
   G --> P[Pull request]
 ```
 
