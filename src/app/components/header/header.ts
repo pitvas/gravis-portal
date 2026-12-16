@@ -159,8 +159,10 @@ export class Header {
 
   // Навигацию делает interceptor только при 401; здесь — явный logout, поэтому ведём на
   // страницу входа или регистрации. Простой full reload — самый надёжный способ
-  // сбросить любые in-memory сторы (categories/cards) без лишнего кода.
+  // сбросить любые in-memory сторы (categories/cards) без лишнего кода. replace, а не
+  // href: страница приложения не остаётся в истории, и «Назад» после выхода не
+  // возвращает её (страховка для bfcache — services/page-restore.ts).
   private redirect(path: string): void {
-    window.location.href = path;
+    window.location.replace(path);
   }
 }
