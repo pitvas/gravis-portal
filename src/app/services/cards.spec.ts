@@ -211,3 +211,53 @@ describe('CardsService', () => {
     });
   });
 });
+
+describe('CardsService.addCards (пачка)', () => {
+  let service: CardsService;
+  let httpMock: HttpTestingController;
+  const DRAFT = [{ title: 'knife', definition: 'a blade' }, { ...A }];
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(CardsService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  it('POST /api/cards/:categoryId/batch с { cards }, ответ { items }', () => {
+    let res: unknown;
+    service.addCards('cat1', DRAFT).subscribe((r) => (res = r));
+    const req = httpMock.expectOne(`${API}/cat1/batch`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ cards: DRAFT });
+    const items = [
+      { id: 'k1', title: 'knife', definition: 'a blade', notes: '' },
+      { id: 'k2', ...A },
+    ];
+    req.flush({ items }, { status: 201, statusText: 'Created' });
+    expect(res).toEqual({ items });
+  });
+
+  it('успех шлёт changed$ (add, категория записи)', () => {
+    const seen: unknown[] = [];
+    service.changed$.subscribe((c) => seen.push(c));
+    service.addCards('cat1', DRAFT).subscribe();
+    httpMock
+      .expectOne(`${API}/cat1/batch`)
+      .flush({ items: [{ id: 'k1', ...A }] }, { status: 201, statusText: 'Created' });
+    expect(seen).toEqual([{ kind: 'add', id: 'k1', categoryId: 'cat1' }]);
+  });
+
+  it('ошибка доходит до подписчика, changed$ молчит', () => {
+    const seen: unknown[] = [];
+    service.changed$.subscribe((c) => seen.push(c));
+    let status = 0;
+    service.addCards('cat1', DRAFT).subscribe({ error: (e) => (status = e.status) });
+    httpMock.expectOne(`${API}/cat1/batch`).flush(null, { status: 404, statusText: 'Not Found' });
+    expect(status).toBe(404);
+    expect(seen).toEqual([]);
+  });
+});

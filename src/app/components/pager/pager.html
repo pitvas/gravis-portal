@@ -1,7 +1,7 @@
 @if (visible()) {
   <nav aria-label="Pagination" class="mt-6 flex justify-center">
-    <!-- md+: ‹ номера › -->
-    <ul role="list" class="hidden md:flex items-center gap-2 m-0 p-0 list-none">
+    <!-- контейнер main >= 480 px: ‹ номера › (ширина контейнера, а не окна: рядом может стоять панель помощника) -->
+    <ul role="list" class="hidden @min-[30rem]:flex items-center gap-2 m-0 p-0 list-none">
       <li>
         <ng-container *ngTemplateOutlet="prev" />
       </li>
@@ -32,10 +32,10 @@
       </li>
     </ul>
 
-    <!-- < 768 px: ‹ 3 of 9 › -->
+    <!-- уже 480 px: ‹ 3 of 9 › -->
     <ul
       role="list"
-      class="flex md:hidden flex-wrap justify-center items-center gap-2 m-0 p-0 list-none"
+      class="flex @min-[30rem]:hidden flex-wrap justify-center items-center gap-2 m-0 p-0 list-none"
     >
       <li>
         <ng-container *ngTemplateOutlet="prev" />

@@ -96,11 +96,14 @@ describe('Pager', () => {
         .forEach((b) => expect(b.type).toBe('button'));
     });
 
-    it('переключение рядов — CSS: широкий hidden md:flex, узкий md:hidden', () => {
+    it('переключение рядов — по ширине контейнера main (30rem = 480 px), а не окна', () => {
       create(3, 9);
       expect(wide().classList.contains('hidden')).toBe(true);
-      expect(wide().classList.contains('md:flex')).toBe(true);
-      expect(narrow().classList.contains('md:hidden')).toBe(true);
+      expect(wide().classList.contains('@min-[30rem]:flex')).toBe(true);
+      expect(narrow().classList.contains('@min-[30rem]:hidden')).toBe(true);
+      // Окно и панель помощника больше не влияют на выбор ряда.
+      expect(wide().classList.contains('md:flex')).toBe(false);
+      expect(narrow().classList.contains('md:hidden')).toBe(false);
     });
 
     it('номера «Page N», текущий с aria-current="page", многоточие aria-hidden', () => {

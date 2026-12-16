@@ -17,6 +17,8 @@ SPA для изучения слов карточками: категории �
   `functions/`, `tests/`; `npm run typecheck:functions` — `tsc --noEmit` по `tsconfig.functions.json`.
 - `npm run check` — lint + typecheck:functions + тесты + сборка; `npm run format` — prettier по `src/`, `functions/`, `tests/`.
 - Husky-хуки: pre-commit = lint-staged (eslint --fix + prettier), pre-push = тесты + `npm run build`.
+- Телеметрию postinstall-скриптов `@hashbrownai/*` выключает `do-not-track=true` в `.npmrc` (не удалять); при установке
+  дополнительно ставь `HASHBROWN_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1`. Версии этих пакетов закреплены точно (до 1.0 минорные версии ломают API).
 - Форматирование — prettier (`.prettierrc`).
 - Node: `.node-version` (24.22.1) и `engines` в package.json — Angular 22 требует Node `^22.22.3 || ^24.15.0 || >=26`; Cloudflare Pages берёт версию из `.node-version`.
 
@@ -43,6 +45,19 @@ SPA для изучения слов карточками: категории �
   `mat-form-field`). Диалог смены пароля открывает `MainLayout` по событию пункта «Change password»
   из `Header` (тот общий с `AuthLayout`, импортировать диалог в него нельзя: код попал бы на страницы
   входа); `restoreFocus` — кнопка-аватар, которую Header отдаёт в событии.
+- Помощник (чат-бот, спека `docs/specs/assistant.md`): модель, системная инструкция и инструменты — в API
+  (`POST /api/assistant`), портал показывает ответ и сам выполняет инструменты (читает категории и карточки,
+  показывает черновик). Пишет в базу только кнопка «Create» в черновике.
+  - `components/assistant-panel/` — оболочка в `MainLayout`: режимы по ширине, фокус, «New chat». Чат она грузит
+    динамическим `import()` при первом открытии (`ASSISTANT_CHAT_LOADER`): статический импорт из
+    `assistant-chat/` утянет hashbrown в чанк `MainLayout`. Чат живёт, пока жив layout: закрытие панели ответ не прерывает.
+  - `components/assistant-chat/` — `assistant-store.ts` (ходы, история для модели, черновики, предел сообщений;
+    о фокусе и прокрутке не знает, сообщает `events$`), `assistant-adapter.ts` (единственное место с hashbrown:
+    Bearer, один `refresh()` на `401`, отмена), `assistant-context.ts` (блок `<context>`: открытая категория и
+    судьба черновика), `assistant-draft.ts` (приводит карточки модели к пределам API), `reply-text.ts`
+    (ответ — обычный текст, только интерполяция); остальное — компоненты.
+  - `services/assistant-panel.ts` — открыта ли панель, метка нового, тексты для live-региона в `MainLayout`.
+  - Имя, email и заметки сохранённых карточек модели не отправляем.
 - `src/app/services/` — HTTP и состояние на signals:
   - `auth.ts` — access-токен только в памяти (signal), профиль в localStorage лишь как
     кэш UI; при старте `init()` восстанавливает сессию через `/api/auth/refresh` (httpOnly-cookie);
@@ -92,8 +107,12 @@ SPA для изучения слов карточками: категории �
 - Асинхронность — RxJS по скиллу `portal-rxjs`: сервис возвращает Observable и сам не подписывается,
   компонент собирает один `pipe` с `takeUntilDestroyed`, в `subscribe` — только синхронный финал.
   Вложенные подписки, `await` и Promise поверх Observable не пропускает линт.
+  Исключение — `assistant-adapter.ts`: hashbrown требует Promise от транспорта и инструментов, наружу файл
+  отдаёт только Observable.
 - HTTP-вызовы — только в сервисах. Контракт API пока продублирован вручную: меняя
   типы, сверяйся с `../gravis-api/src/services/*.service.ts` и `src/middleware/validate.ts`.
+- Изменилось поведение или название кнопки, которое видит пользователь, — поправь и текст, по которому отвечает
+  помощник: `../gravis-api/src/content/assistant-help.ts`. Иначе он будет объяснять то, чего уже нет.
 - Material — для диалогов, snackbar, меню, карточек; Tailwind — для раскладки.
 - Комментарии — на русском и объясняют «зачем», а не «что».
 - Известный баг в проде фиксируем тестом с ПРАВИЛЬНЫМ поведением, помеченным `it.fails(...)` и

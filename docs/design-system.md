@@ -45,7 +45,7 @@
 | Токен (Tailwind-утилита `*-<имя>`) | Hex | Назначение | Где используется |
 |---|---|---|---|
 | `primary-50` | `#f5f3ff` | подложка обратной стороны флип-карточки | `play-dialog.scss:91` |
-| `primary-100` | `#ede9fe` | круг-заглушка колокольчика | `header.html:70` |
+| `primary-100` | `#ede9fe` | подложка кнопки помощника, недоступная основная кнопка панели помощника | `header.html` |
 | `primary-200` | `#ddd6fe` | рамка карточки Play | `play-dialog.scss:65` |
 | `primary-300` | `#c4b5fd` | hover-рамка строки категории | `category.html` |
 | `primary-400`, `-800`, `-900` | `#a78bfa` `#4c1d95` `#3b0764` | в шкале, нигде не используются | — |
@@ -142,7 +142,7 @@ sentence case (раздел 11).
 | Кнопки Material (flat/text) | pill, 9999 px (замер), высота 40 px | state layer, без тени | Material |
 | Кнопки действий auth (filled, outlined) | 8 px, высота 48 px | outlined — рамка 1 px | `auth-card.scss` |
 | Icon-кнопки header/sidebar | `rounded-lg` 36×36 (`w-9 h-9`) | — | `header.html:12`, `sidebar.html:40` |
-| Логотип-круг 32×32, аватар и колокольчик 36×36 | `rounded-full` | — | `header.html:36,70,93` |
+| Логотип-круг 32×32, аватар и кнопка помощника 36×36 | `rounded-full` | — | `header.html` |
 | Поле ввода (outline) | 4 px (замер), высота 56 px | рамка `outline` 1 px, при ошибке `error` | Material |
 | Диалог | 28 px (`--mat-sys-corner-extra-large`) | M3 level3 | `styles.scss:48` |
 | Карточка Play (обе стороны) | 16 px | рамка 2 px `primary-200`, `box-shadow: 0 4px 12px rgba(0,0,0,.08)` | `play-dialog.scss:63-67` |
@@ -167,10 +167,10 @@ sentence case (раздел 11).
 | Шапка страницы списка | `flex flex-wrap items-center justify-between gap-3 mb-6`: H1 слева, кнопки справа; кнопки в `flex flex-wrap gap-3` | `category.html`, `cards.html` |
 | Порядок блоков страницы списка | шапка → `Results for "…"` (< 768 px, при запросе) → строка числа и порядка (п. 10.19, `mb-4`) → live-регион → `#results` → переключатель страниц (п. 10.20, `mt-6`); строка и переключатель вне `#results` | `category.html`, `cards.html` |
 | Список категорий | `ul.grid gap-3`; строка `px-5 py-4`, `gap-3` | `category.html` |
-| Сетка карточек | `grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4`; карточка `p-5` | `cards.html` |
+| Сетка карточек | `gap-4`, карточка `p-5`; число колонок зависит от ширины `main`, а не окна (`@container`): 1, от 480 px — 2, от 736 px — 3 | `cards.html` |
 | Auth-карточка | padding 30 px (< 640 px — 22 px) + рамка 2 px; зазор между полями дают subscript-области (20 px); подзаголовок → форма 28 px. Последнее поле перед кнопкой — `dynamic` с зарезервированной «зоной» сообщения (п. 10.1): 32 px от 640 px, 52 px ниже, чтобы карточка не прыгала. Зона у поля пароля над подтверждением — 36 px | `auth-card.scss` |
 | Диалоги | ширина `90vw`, `maxWidth` 400 px (категория, confirm) / 500 px (карточка, Play) | `category.ts`, `confirm-dialog.ts:17-18`, `cards.ts` |
-| Брейкпоинты | Tailwind: `md` = 768 px (sidebar/drawer, `md:p-6`), `lg` = 1024 px (3 колонки, поиск `lg:w-64`); `DESKTOP_QUERY (min-width: 768px)` | `main-layout.ts:19`, `cards.html` |
+| Брейкпоинты | Tailwind: `md` = 768 px (sidebar/drawer, `md:p-6`), `lg` = 1024 px (поиск `lg:w-64`); `DESKTOP_QUERY (min-width: 768px)`. Панель помощника: сдвигает контент от 1024 px, поверх — 640–1023, на всю ширину — < 640. Сетка карточек и ряд номеров `Pager` зависят от ширины `main` (container query), потому что открытая панель отнимает у контента 400 px при том же окне | `main-layout.ts:19`, `cards.html`, `pager.html` |
 
 Поведение на 320 px (замер `/auth/login`): горизонтального скролла нет (`scrollWidth` = 320),
 карточка 288 px, `main` `p-4`, поля и основная кнопка 240 px; на verify «Resend in 0:42» и
@@ -185,7 +185,7 @@ sentence case (раздел 11).
   `play-dialog.html:45`). Размер по умолчанию Material (24 px); в кнопке Play 18 px
   (`cards.html`), в «Show Notes» `!text-base` (`cards.html`).
 - **Inline SVG** (24×24 viewBox, `stroke="currentColor"`, `stroke-width="2"`, round caps,
-  `aria-hidden="true"`): молния-логотип, гамбургер, закрыть, колокольчик, поиск, плюс, папка
+  `aria-hidden="true"`): молния-логотип, гамбургер, закрыть, речевой пузырь (помощник), поиск, плюс, папка
   sidebar (`header.html:15-28,38-51`, `sidebar.html:19-32,77-90`, `category.html`).
   Размеры `w-4 h-4` (в круге/кнопке с текстом), `w-5 h-5` (самостоятельные).
 - Растровых картинок нет; `favicon.ico` в `public/`. Логотип = круг `primary-500` 32×32 с
@@ -207,6 +207,7 @@ sentence case (раздел 11).
 | `transition-colors` на hover (кнопки, строки, пункты) | Tailwind по умолчанию | не отключается | `category.html`, `sidebar.html:75` |
 | Material (диалог, меню, snackbar, ripple, тултип) | встроенные | на стороне Material | — |
 | Прокрутка `main` к началу списка после клика по странице (п. 10.20) | мгновенная (`scrollTop = 0`, без `smooth`) | движения нет | `list-page-controller.ts` |
+| Панель помощника поверх (< 1024 px) | `transform 200ms`, `visibility` как у drawer; при сдвиге (≥ 1024) — без анимации, чтобы не перестраивать сетку на каждом кадре; прокрутка чата мгновенная | `transition: none` | `assistant.md`, п. 10.21 |
 
 Таймеры: snackbar успеха 5 с, ошибка — без автозакрытия (`notify.ts:4,14-21`); тултип Play —
 показ/скрытие с задержкой 1000 мс (`cards.ts`). Автоанимаций при загрузке страницы нет.
@@ -218,7 +219,7 @@ sentence case (раздел 11).
 | Фокус-кольцо | `outline: 2px solid primary-700`, `outline-offset: 2px`; кнопки Material (`.mat-mdc-button-base:focus-visible`), остальные `a`/`button` — `:where(a, button):focus-visible` в `@layer base` (нулевая специфичность, перебивается компонентом/утилитой) | `styles.scss:73-76,98-103` |
 | Пункты `mat-menu` | то же, `offset: -2px` (панель режет overflow) | `styles.scss:83-86` |
 | Исключения | флип-карточка Play и прокручиваемый список ответов — `3px primary-500`, `offset -2/-3px` внутрь; строка категории — кольцо на `::after` по всей строке | `play-dialog.scss:27-35,83-87`, `category.html` |
-| Программный фокус | `main` и `main h1[tabindex=-1]` без outline | `styles.scss:107-110` |
+| Программный фокус | `main` и `main h1[tabindex=-1]` без outline; блоки результата в чате (п. 10.23) — с кольцом по `:focus-visible`: после действия с клавиатуры иначе не видно, где фокус | `styles.scss:107-110`, `assistant-draft-card.html` |
 | Фокус после навигации | на `h1` в `main`, иначе на `main`; не при первой навигации и не при смене query/fragment | `route-focus.ts:17-24,40-50` |
 | Заголовок страницы | auth: `<h1 tabindex="-1">` в `app-auth-card`, описан номером шага (`aria-describedby`); списки: `<h1>` в шапке страницы; у каждого маршрута `title` «… – Gravis» | `login.html:4`, `app.routes.ts:21,27,33,40,55,60` |
 | Невалидная отправка | все поля touched, фокус на первое `input/select/textarea.ng-invalid` формы | `form-focus.ts:4-8` |
@@ -229,7 +230,6 @@ sentence case (раздел 11).
 | Live-регионы | постоянный пустой `role="status"`, текст меняется внутри: списки (`aria-live="polite"`, `statusMessage`), «Saving…» в диалогах, `announcement` в Play; `role="alert"` — только область ошибки формы/диалога | `category.html`, `add-category-dialog.html:25,30`, `play-dialog.html:5` |
 | Accessible names | иконка-кнопка — `aria-label` с объектом: «Edit category {name}», «Delete card {title}», «Toggle navigation menu», «Close menu»; аватар — «Account menu for {fullName} ({email})»; декор — `aria-hidden` | `category.html`, `cards.html`, `header.html:13`, `sidebar.html:41` |
 | Счётчик символов | визуальное «6/100» `aria-hidden`, рядом `sr-only` «6 of 100 characters» | `add-category-dialog.html:18-21` |
-| Заглушки | колокольчик — `aria-hidden`, вне Tab | `header.html:67` |
 | Disabled | кнопки действия формы — `disabledInteractive`; Play-кнопка — `aria-disabled` + тултип; стрелки переключателя на краю — `aria-disabled` (п. 10.20). Add Category/Card доступны всегда | `login.html:63-64`, `cards.html`, `pager.html` |
 | Зоны нажатия | Material-кнопки 40 px; icon-кнопки header/sidebar 36×36 (`w-9 h-9`); строка категории — вся строка (stretched link) | `header.html:12`, `category.html` |
 | Reduced motion | см. раздел 8 | — |
@@ -460,9 +460,9 @@ Add Category и Add Card доступны всегда, в том числе п�
 
 `<header class="flex items-center justify-between bg-bg-card px-4 md:px-6 py-4 border-b
 border-gray-200">`: слева — гамбургер (`<md`, 36×36, `aria-label="Toggle navigation menu"`),
-логотип-круг (`md+`, 32×32, декор) и «Gravis»; справа — поиск (`md+`, п. 10.18), колокольчик
-(заглушка), аватар с меню. Блоки включаются `input()`: `showMenuButton`, `showDesktopBrand`,
-`showSearch`, `showNotifications`, `showUserMenu`. AuthLayout: ни одного опционального блока,
+логотип-круг (`md+`, 32×32, декор) и «Gravis»; справа — поиск (`md+`, п. 10.18), кнопка помощника
+(п. 10.21), аватар с меню. Блоки включаются `input()`: `showMenuButton`, `showDesktopBrand`,
+`showSearch`, `showAssistant`, `showUserMenu`. AuthLayout: ни одного опционального блока,
 круг + «Gravis» на десктопе, «Gravis» на мобильном. MainLayout: все блоки, на `md+` бренд
 скрыт (он в sidebar). См. `app-shell.md:23`; `header.html:1-114`.
 
@@ -562,15 +562,29 @@ text-text-primary pl-3 pr-9 appearance-none`, шеврон-`svg` 16 px `text-tex
 ### 10.20 Переключатель страниц
 
 **Когда:** под списком, если страниц больше одной. Не `MatPaginator`: свой компонент `Pager`. **Состав:**
-`<nav aria-label="Pagination">` и два ряда (CSS-переключение по `md`, 768 px). `md+`: `‹ номера ›` — `<button
+`<nav aria-label="Pagination">` и два ряда (CSS-переключение по ширине `main`, container query). От 480 px: `‹ номера ›` — `<button
 type="button">` `h-10 min-w-10 rounded-lg border`, номер «Page N», текущий — `aria-current="page"`,
 `bg-primary-500 text-white font-semibold` (5.70:1, как кнопки Add), остальные `bg-bg-card border-gray-200
 text-text-primary hover:bg-gray-100`. Номера — не более 7 слотов (`1 2 3 4 5 … 9`, `1 … 4 5 6 … 9`,
 `1 … 5 6 7 8 9`): ширина ряда не прыгает, многоточие (`aria-hidden`) скрывает минимум две страницы. Уже
-768 px: `‹ 3 of 9 ›`, стрелки 44×44. Стрелки на краю — `aria-disabled` (`opacity-50` на иконке, а не на
+480 px: `‹ 3 of 9 ›`, стрелки 44×44. Стрелки на краю — `aria-disabled` (`opacity-50` на иконке, а не на
 кнопке: иначе бледнеет и кольцо фокуса; без hover), остаются в Tab. Кнопки, а не ссылки: при поиске страница в адрес не попадает. В `forced-colors` текущая страница —
 `Highlight`/`HighlightText` с `forced-color-adjust: none`: иначе браузер кладёт под цифру свою подложку, и
 она сливается с текстом. Правила номеров, состояния и фокус — `lists.md`.
+
+### 10.21 Панель помощника
+
+**Когда:** вторичная область справа, которая живёт рядом со страницей и не блокирует её (чат помощника, `assistant.md`). **Состав:** оболочка в `MainLayout` (всегда в DOM, `id` для `aria-controls`) → шапка панели (`h2` «Assistant», «New chat», закрытие 36×36) → список сообщений (`flex-1 overflow-y-auto`, `bg-bg-main`) → нижняя зона (`bg-bg-card`, `border-t`): поле и строка о данных. Рамка, отступы и кольцо фокуса поля — на обёртке, у `textarea` своих отступов нет: cdk autosize считает высоту строки по самому полю. Содержимое — лениво подгружаемый чанк; пока он грузится, оболочка показывает спиннер (п. 10.11).
+
+Режимы по ширине окна: `>= 1024` — ряд `main | панель 400 px`, панель под шапкой, не модальная, `main` — контейнер для container queries; `640–1023` — `fixed` справа 400 px поверх с затемнением (как drawer, п. 9), фон `inert`, `cdkTrapFocus`, `aria-modal="true"`; `< 640` — на всю ширину. Кнопка в шапке: 36×36 `rounded-full`, закрыта — `bg-primary-100 text-primary-500` (4.80:1), открыта — `bg-primary-500 text-white`, метка нового — точка `bg-primary-700 ring-2 ring-white` с sr-only описанием; в `forced-colors` фон точки сбрасывается, поэтому у неё системный цвет. Кнопки панели — Material, `--mat-sys-primary` = `primary-500` (как на auth). Закрытая панель — `visibility: hidden`. Размеры, макеты и фокус — `assistant.md`, «UI».
+
+### 10.22 Сообщения чата
+
+Пользователь — `bg-primary-500 text-white rounded-xl`, справа, до 85 % ширины; прозрачная рамка 1 px, чтобы в `forced-colors` пузырь остался виден. Помощник — белая карточка `bg-bg-card rounded-xl border border-gray-200 shadow-sm`, как строка списка, на всю ширину. `text-sm`, перенос `break-words [overflow-wrap:anywhere]`, текст без markdown (`pre-line`, строки `1. …` — `<ol>`). Ожидание — спиннер 16 px + «Thinking…» (не точки и не шиммер). Остановлено — строка `text-xs text-text-secondary`. Список сообщений не live-регион: объявления идут в один постоянный `role="status"`; ошибки — `role="alert"` на вставленном элементе (иконка `error` + `text-error-700`). Прокрутка — только мгновенная, к низу, пока пользователь сам не прокрутил вверх (тогда «Jump to latest»).
+
+### 10.23 Черновик карточек
+
+Блок внутри чата для результата, который пользователь подтверждает кнопкой: белая карточка (как 10.22) с заголовком `h3` «N cards for "name"», строками `title / definition / Notes: …` (`border-t border-gray-100`, кнопка «Remove card {title}» 36×36 справа), внизу Cancel (`mat-button`, слева) и Create (`mat-flat-button`, справа). Больше 10 строк — показаны 10, остальные за «Show all N cards» (`aria-expanded`). Итоги заменяют блок целиком: «N cards added to {name}» (`check_circle` `success-700` + ссылка), «Draft cancelled», «This category no longer exists…», «Replaced by a newer draft». Первые три получают фокус, если он был в черновике или нигде, и тогда отдельно не объявляются; если фокус в другом месте, он остаётся там, а итог объявляет live-регион. Ошибка сохранения — внутри блока, Create становится «Retry». Не путать с диалогом формы (10.6): здесь нет полей, а подтверждение живёт в потоке.
 
 ## 11. Тексты интерфейса
 
@@ -599,6 +613,7 @@ text-text-primary hover:bg-gray-100`. Номера — не более 7 сло�
 | Snackbar после смены/сброса пароля | «Password changed. Sign in with your new password» (сброс), «Password changed. Other devices were signed out» (смена): `Password changed` + что дальше; вместо «… successfully», когда у результата есть следствие | `auth.md`, «Snackbar» |
 | Кнопки навигации auth | «Back» (стрелка `arrow_back` + текст), «Resend code», «Forgot password?», «Change password» (шаг сброса и пункт меню), «Change» (диалог) | `auth.md` |
 | Title страницы | «{Название} – Gravis» (en dash) | «Log in – Gravis» |
+| Помощник | кнопка и имена — «Assistant» (кнопка и диалог), «Close assistant»; действия в чате — «New chat», «Send», «Stop», «Create», «Cancel», «Retry», «Jump to latest»; итог — «N cards added to {name}»; лимит — «Daily message limit reached. Try again in {N} h.» | `assistant.md`, «UI» |
 
 Тон: нейтральный, без восклицаний и извинений, без «пожалуйста» (единственное «Please try
 again» — в ошибках диалогов). Обращение на «you/your». Имя действия сохраняется в цепочке:
@@ -618,7 +633,7 @@ again» — в ошибках диалогов). Обращение на «you/y
    в референсе — светлая подложка и вертикальная полоса слева.
 4. Header: в референсе слева заголовок страницы с подзаголовком, справа круглые иконки-кнопки
    поиска и уведомлений, кнопка Download, аватар с шевроном; в коде — бренд/гамбургер слева,
-   поле поиска, круг-колокольчик и аватар (код).
+   поле поиска, кнопка помощника и аватар (код).
 5. Группа «Other» (Setting, Help, Logout) внизу sidebar есть в референсе; в коде одна группа
    «Main», выход — в меню аватара (код).
 

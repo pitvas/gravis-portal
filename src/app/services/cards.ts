@@ -16,6 +16,9 @@ export interface CardItem extends Card {
   id: string;
 }
 
+// Карточка черновика помощника: заметок может не быть (API подставит пустые).
+export type DraftCard = Pick<Card, 'title' | 'definition'> & { notes?: string };
+
 // totalAll — сколько карточек в категории всего, без учёта запроса: по нему считается Play.
 export interface CardsPage extends ListPage<CardItem> {
   totalAll: number;
@@ -86,6 +89,16 @@ export class CardsService {
     return this.http
       .post<{ id: string } & Card>(`${API_URL}/${categoryId}`, card)
       .pipe(tap((res) => this.changes.next({ kind: 'add', id: res.id, categoryId })));
+  }
+
+  // Пачка из черновика помощника: сохраняется целиком или не сохраняется (контракт API).
+  // Успех — один changed$ на всю пачку: страница перезапрашивает список один раз.
+  addCards(categoryId: string, cards: DraftCard[]): Observable<{ items: CardItem[] }> {
+    return this.http
+      .post<{ items: CardItem[] }>(`${API_URL}/${categoryId}/batch`, { cards })
+      .pipe(
+        tap((res) => this.changes.next({ kind: 'add', id: res.items[0]?.id ?? '', categoryId })),
+      );
   }
 
   deleteCard(categoryId: string, cardId: string): Observable<{ success: boolean }> {

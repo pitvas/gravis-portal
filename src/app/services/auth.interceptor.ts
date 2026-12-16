@@ -12,10 +12,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from './auth';
-
-// Ошибка общего refresh приходит к каждому ждавшему как один и тот же объект.
-// Очистку сессии и переход на логин делаем один раз на ошибку, а не по разу на запрос.
-const handledRefreshErrors = new WeakSet<object>();
+import { handleRefreshFailure } from './refresh-failure';
 
 function addBearer(req: HttpRequest<unknown>, token: string) {
   return req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
@@ -48,16 +45,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // /refresh. Иначе любая ошибка повтора выглядела бы как провал refresh
         // и выкидывала бы пользователя на логин при свежем токене.
         catchError((refreshErr) => {
-          const isObject = typeof refreshErr === 'object' && refreshErr !== null;
-          if (!isObject || !handledRefreshErrors.has(refreshErr)) {
-            if (isObject) handledRefreshErrors.add(refreshErr);
-            auth.clearSession();
-            // Сообщение показывает страница логина: snackbar (Material) не должен попадать
-            // в initial-чанк, куда входит этот interceptor. Только на 401: таймаут и сбой сети
-            // — не «сессия истекла», а временная проблема.
-            auth.sessionExpired.set(isObject && refreshErr.status === 401);
-            router.navigate(['/auth/login']);
-          }
+          // Очистка сессии и переход на логин: один раз на ошибку (см. refresh-failure.ts).
+          handleRefreshFailure(auth, router, refreshErr);
           return throwError(() => refreshErr);
         }),
         // Повтор идёт через next (ниже по цепочке), а не через этот интерцептор,

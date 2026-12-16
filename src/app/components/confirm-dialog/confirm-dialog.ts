@@ -5,6 +5,10 @@ import { MatButtonModule } from '@angular/material/button';
 export interface ConfirmDialogData {
   title: string;
   message: string;
+  // Подпись кнопки согласия; без неё — «Delete».
+  confirmLabel?: string;
+  // false — обычное (не красное) действие, например «New chat»; без поля кнопка красная.
+  destructive?: boolean;
 }
 
 export const CONFIRM_MESSAGE_ID = 'confirm-dialog-message';
