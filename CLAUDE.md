@@ -144,7 +144,8 @@ SPA для изучения слов карточками: категории �
 остаточные риски и внутренние слабости API описываем только там (`docs/security-review.md`,
 `docs/asvs-auth.md`), а не в спеках, коммитах и PR портала.
 
-Branch protection на GitHub не настроена, поэтому правила страхует хук
+На GitHub включена защита `dev` и `main`: изменения только через PR с зелёным CI, без force-push и удаления ветки, правила
+действуют и на владельца. Что в `main` попадает только `dev`, GitHub не проверяет, это и остальное страхует хук
 `.claude/hooks/guard-bash.sh`: блокирует push в `dev`/`main`, force-push, PR и merge
 в `main` не из `dev`, `reset --hard`, `clean -f`, `branch -D` и чтение `.env`.
 
