@@ -17,6 +17,8 @@ SPA для изучения слов карточками: категории �
   `functions/`, `tests/`; `npm run typecheck:functions` — `tsc --noEmit` по `tsconfig.functions.json`.
 - `npm run check` — lint + typecheck:functions + тесты + сборка; `npm run format` — prettier по `src/`, `functions/`, `tests/`.
 - Husky-хуки: pre-commit = lint-staged (eslint --fix + prettier), pre-push = тесты + `npm run build`.
+- CI (`.github/workflows/ci.yml`): `npm ci --ignore-scripts` + `npm run check` на PR в `dev` и `main` и на push в них. PR мёржим
+  только с зелёным CI. Новая проверка добавляется в `npm run check`, а не в workflow; чужие actions закреплены по SHA.
 - Телеметрию postinstall-скриптов `@hashbrownai/*` выключает `do-not-track=true` в `.npmrc` (не удалять); при установке
   дополнительно ставь `HASHBROWN_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1`. Версии этих пакетов закреплены точно (до 1.0 минорные версии ломают API).
 - Форматирование — prettier (`.prettierrc`).
@@ -142,7 +144,8 @@ SPA для изучения слов карточками: категории �
 остаточные риски и внутренние слабости API описываем только там (`docs/security-review.md`,
 `docs/asvs-auth.md`), а не в спеках, коммитах и PR портала.
 
-Branch protection на GitHub не настроена, поэтому правила страхует хук
+На GitHub включена защита `dev` и `main`: изменения только через PR с зелёным CI, без force-push и удаления ветки, правила
+действуют и на владельца. Что в `main` попадает только `dev`, GitHub не проверяет, это и остальное страхует хук
 `.claude/hooks/guard-bash.sh`: блокирует push в `dev`/`main`, force-push, PR и merge
 в `main` не из `dev`, `reset --hard`, `clean -f`, `branch -D` и чтение `.env`.
 
